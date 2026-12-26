@@ -3,6 +3,14 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// 签名材料只由 CI Secrets 注入；本地无环境变量时不挂签名，保证 assembleRelease 仍可构建
+val releaseKeystoreFile = System.getenv("RELEASE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+val releaseSigningReady = listOf(
+    "RELEASE_KEYSTORE_PASSWORD",
+    "RELEASE_KEY_ALIAS",
+    "RELEASE_KEY_PASSWORD",
+).all { !System.getenv(it).isNullOrBlank() } && releaseKeystoreFile != null
+
 android {
     namespace = "com.zjh1934.phoneguard"
     compileSdk = 35
@@ -11,17 +19,35 @@ android {
         applicationId = "com.zjh1934.phoneguard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0-m1m2"
+        // 覆盖安装保数据验证时由 CI 传入不同 versionCode；发版 versionName 与 Release tag 对齐
+        versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1
+        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.0"
     }
 
     buildFeatures {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (releaseSigningReady) {
+            create("release") {
+                storeFile = file(releaseKeystoreFile!!)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isDebuggable = true
+        }
+        release {
+            isMinifyEnabled = false
+            if (releaseSigningReady) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -37,6 +63,9 @@ android {
 
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
+
+    // AndroidX SwipeRefreshLayout（Apache-2.0）：规格要求的下拉刷新
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 
     // Shizuku 官方 API（RikkaApps/Shizuku-API，Maven Central，MIT）
     // api：Shizuku/Sui binder 状态、版本与权限检查；provider：官方要求的 ShizukuProvider 支持

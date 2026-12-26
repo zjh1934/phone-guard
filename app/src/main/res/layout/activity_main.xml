@@ -1,50 +1,148 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="20dp">
+    android:background="@color/page_bg"
+    android:fitsSystemWindows="true">
 
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipeRefresh"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:id="@+id/pageContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/page_padding"
+                android:paddingTop="@dimen/page_padding"
+                android:paddingEnd="@dimen/page_padding"
+                android:paddingBottom="160dp">
+
+                <include
+                    android:id="@+id/pageStatus"
+                    layout="@layout/page_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
+
+                <include
+                    android:id="@+id/pageControl"
+                    layout="@layout/page_control"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <include
+                    android:id="@+id/pageInstructions"
+                    layout="@layout/page_instructions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+                <include
+                    android:id="@+id/pageMine"
+                    layout="@layout/page_mine"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+        </ScrollView>
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+    <!-- 白胶囊底栏：悬浮在底部安全区上方，与右下主操作键不相连 -->
     <LinearLayout
+        android:id="@+id/bottomBar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:layout_gravity="bottom"
+        android:layout_marginStart="@dimen/bar_margin"
+        android:layout_marginEnd="@dimen/bar_margin"
+        android:layout_marginBottom="@dimen/bar_bottom_margin"
+        android:background="@drawable/bg_capsule"
+        android:elevation="6dp"
+        android:orientation="horizontal"
+        android:padding="4dp">
 
         <TextView
-            android:id="@+id/selfCheckText"
-            android:layout_width="match_parent"
+            android:id="@+id/tabStatus"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:lineSpacingExtra="4dp"
-            android:textSize="14sp" />
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="@string/tab_status"
+            android:textColor="@color/tab_text_selected"
+            android:textSize="@dimen/text_caption" />
 
-        <Button
-            android:id="@+id/shizukuGuideButton"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tabControl"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/guide_shizuku_open"
-            android:visibility="gone" />
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="@string/tab_control"
+            android:textColor="@color/tab_text_normal"
+            android:textSize="@dimen/text_caption" />
 
-        <Button
-            android:id="@+id/accessibilityGuideButton"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tabInstructions"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/guide_accessibility"
-            android:visibility="gone" />
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="@string/tab_instructions"
+            android:textColor="@color/tab_text_normal"
+            android:textSize="@dimen/text_caption" />
 
-        <Button
-            android:id="@+id/usageStatsGuideButton"
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/tabMine"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="@string/guide_usage_stats"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/deviceAdminGuideButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/guide_device_admin"
-            android:visibility="gone" />
-
+            android:layout_weight="1"
+            android:gravity="center"
+            android:padding="8dp"
+            android:text="@string/tab_mine"
+            android:textColor="@color/tab_text_normal"
+            android:textSize="@dimen/text_caption" />
     </LinearLayout>
 
-</ScrollView>
+    <!-- 右下独立浮起主操作键，与底栏分离 -->
+    <Button
+        android:id="@+id/mainAction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="@dimen/fab_bottom_margin"
+        android:background="@drawable/bg_fab"
+        android:elevation="8dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:paddingStart="16dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp"
+        android:stateListAnimator="@null"
+        android:text="@string/action_lock_now"
+        android:textColor="@color/tab_text_selected"
+        android:textSize="@dimen/text_caption" />
+
+    <include
+        android:id="@+id/lockOverlay"
+        layout="@layout/view_lock_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="12dp"
+        android:visibility="gone" />
+
+</FrameLayout>

@@ -10,18 +10,22 @@ import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import rikka.shizuku.Shizuku
 
 /**
- * M2 深化：单 Activity 端侧自检页。
- * 四项真实状态由 SelfCheck 读取；未就绪项显示一步到位的开启引导按钮。
- * 界面保持简单占位风格，UI 设计规格由总工另行下发。
+ * M4 轮：四页签界面（总工规格）。
+ * 状态页读 SelfCheck 的真实状态；管控/指令/我的为结构占位，但导航真实可切。
+ * 不含任何通道、规则包或管控业务逻辑。
  */
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_CODE_SHIZUKU_PERMISSION = 1001
         private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
+        private const val LEVEL_READY = 0
+        private const val LEVEL_PENDING = 1
+        private const val LEVEL_ERROR = 2
     }
 
     // Shizuku-API 官方 demo 写法：binder 生命周期与授权结果监听器，onCreate 注册 / onDestroy 移除
@@ -30,20 +34,61 @@ class MainActivity : AppCompatActivity() {
     private val permissionResultListener =
         Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
 
+    private var locked = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        findViewById<Button>(R.id.shizukuGuideButton).setOnClickListener { guideShizuku() }
-        findViewById<Button>(R.id.accessibilityGuideButton).setOnClickListener {
+        val pages = listOf(
+            findViewById<View>(R.id.pageStatus),
+            findViewById<View>(R.id.pageControl),
+            findViewById<View>(R.id.pageInstructions),
+            findViewById<View>(R.id.pageMine),
+        )
+        val tabs = listOf(
+            findViewById<TextView>(R.id.tabStatus),
+            findViewById<TextView>(R.id.tabControl),
+            findViewById<TextView>(R.id.tabInstructions),
+            findViewById<TextView>(R.id.tabMine),
+        )
+        tabs.forEachIndexed { index, tab ->
+            tab.setOnClickListener {
+                pages.forEachIndexed { i, page ->
+                    page.visibility = if (i == index) View.VISIBLE else View.GONE
+                }
+                tabs.forEachIndexed { i, t ->
+                    if (i == index) {
+                        t.setBackgroundResource(R.drawable.bg_tab_selected)
+                        t.setTextColor(getColor(R.color.tab_text_selected))
+                    } else {
+                        t.setBackgroundResource(0)
+                        t.setTextColor(getColor(R.color.tab_text_normal))
+                    }
+                }
+            }
+        }
+        tabs[0].setBackgroundResource(R.drawable.bg_tab_selected)
+        pages[0].visibility = View.VISIBLE
+
+        // 下拉刷新 + onResume 自动刷新
+        val swipe = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
+        swipe.setOnRefreshListener {
+            refresh()
+            swipe.isRefreshing = false
+        }
+
+        // 四行能力的引导键：一步直达对应系统设置页
+        findViewById<Button>(R.id.guideShizuku).setOnClickListener { guideShizuku() }
+        findViewById<Button>(R.id.guideAccessibility).setOnClickListener {
             open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
-        findViewById<Button>(R.id.usageStatsGuideButton).setOnClickListener {
+        findViewById<Button>(R.id.guideUsageStats).setOnClickListener {
             val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
             intent.data = Uri.fromParts("package", packageName, null)
             open(intent)
         }
-        findViewById<Button>(R.id.deviceAdminGuideButton).setOnClickListener {
+        findViewById<Button>(R.id.guideDeviceAdmin).setOnClickListener {
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
             intent.putExtra(
                 DevicePolicyManager.EXTRA_DEVICE_ADMIN,
@@ -56,6 +101,21 @@ class MainActivity : AppCompatActivity() {
             open(intent)
         }
 
+        // 右下独立浮起主操作键：立即锁机 / 申请解锁随状态切换
+        val mainAction = findViewById<Button>(R.id.mainAction)
+        val lockOverlay = findViewById<View>(R.id.lockOverlay)
+        mainAction.setOnClickListener {
+            locked = true
+            mainAction.text = getString(R.string.action_request_unlock)
+            lockOverlay.visibility = View.VISIBLE
+        }
+        findViewById<Button>(R.id.lockRequest).setOnClickListener {
+            locked = false
+            mainAction.text = getString(R.string.action_lock_now)
+            lockOverlay.visibility = View.GONE
+            refresh()
+        }
+
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
@@ -63,7 +123,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        refresh() // 从系统设置页返回后刷新真实状态
+        refresh() // 从系统设置页返回后自动复检
     }
 
     override fun onDestroy() {
@@ -75,21 +135,69 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         val s = SelfCheck.read(this)
-        findViewById<TextView>(R.id.selfCheckText).text = buildSelfCheckText(s)
-
         val shizukuReady = s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11
-        val shizukuButton = findViewById<Button>(R.id.shizukuGuideButton)
-        shizukuButton.visibility = if (shizukuReady) View.GONE else View.VISIBLE
-        shizukuButton.text = when {
-            !s.shizukuServiceRunning || s.shizukuPreV11 -> getString(R.string.guide_shizuku_open)
-            else -> getString(R.string.guide_shizuku_permission)
+        val deniedForever = s.shizukuServiceRunning && !s.shizukuPermissionGranted &&
+            runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
+        val flags = listOf(
+            shizukuReady,
+            s.accessibilityEnabled,
+            s.usageStatsGranted,
+            s.deviceAdminActive,
+        )
+        val notReady = flags.count { !it }
+        findViewById<TextView>(R.id.guardSummary).text = when {
+            notReady == 0 -> getString(R.string.guard_ready)
+            notReady == flags.size -> getString(R.string.guard_none)
+            else -> getString(R.string.guard_partial, notReady)
         }
-        findViewById<Button>(R.id.accessibilityGuideButton).visibility =
+
+        applyDot(
+            findViewById(R.id.dotShizuku),
+            when {
+                shizukuReady -> LEVEL_READY
+                s.shizukuPreV11 || deniedForever -> LEVEL_ERROR
+                else -> LEVEL_PENDING
+            },
+        )
+        applyDot(findViewById(R.id.dotAccessibility), levelOf(s.accessibilityEnabled))
+        applyDot(findViewById(R.id.dotUsageStats), levelOf(s.usageStatsGranted))
+        applyDot(findViewById(R.id.dotDeviceAdmin), levelOf(s.deviceAdminActive))
+
+        findViewById<TextView>(R.id.detailShizuku).text = getString(
+            when {
+                !s.shizukuServiceRunning -> R.string.shizuku_service_off
+                s.shizukuPreV11 -> R.string.shizuku_pre_v11
+                !s.shizukuPermissionGranted -> R.string.shizuku_permission_off
+                else -> R.string.shizuku_ready
+            },
+        )
+        val shizukuGuide = findViewById<Button>(R.id.guideShizuku)
+        shizukuGuide.visibility = if (shizukuReady) View.GONE else View.VISIBLE
+        shizukuGuide.text = getString(
+            if (s.shizukuServiceRunning && !s.shizukuPreV11 && !s.shizukuPermissionGranted) {
+                R.string.guide_authorize
+            } else {
+                R.string.guide_open
+            },
+        )
+        findViewById<Button>(R.id.guideAccessibility).visibility =
             if (s.accessibilityEnabled) View.GONE else View.VISIBLE
-        findViewById<Button>(R.id.usageStatsGuideButton).visibility =
+        findViewById<Button>(R.id.guideUsageStats).visibility =
             if (s.usageStatsGranted) View.GONE else View.VISIBLE
-        findViewById<Button>(R.id.deviceAdminGuideButton).visibility =
+        findViewById<Button>(R.id.guideDeviceAdmin).visibility =
             if (s.deviceAdminActive) View.GONE else View.VISIBLE
+    }
+
+    private fun levelOf(ready: Boolean): Int = if (ready) LEVEL_READY else LEVEL_PENDING
+
+    private fun applyDot(dot: View, level: Int) {
+        dot.setBackgroundResource(
+            when (level) {
+                LEVEL_READY -> R.drawable.dot_ready
+                LEVEL_ERROR -> R.drawable.dot_error
+                else -> R.drawable.dot_pending
+            },
+        )
     }
 
     /**
@@ -127,32 +235,4 @@ class MainActivity : AppCompatActivity() {
     private fun open(intent: Intent) {
         runCatching { startActivity(intent) }
     }
-
-    private fun buildSelfCheckText(s: SelfCheckState): String = buildString {
-        appendLine("phone-guard · 端侧自检页")
-        appendLine("阶段：M2 深化 / 自检真实化（不碰通道）")
-        appendLine()
-        appendLine("包名：$packageName")
-        appendLine("版本：${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        appendLine("构建类型：${BuildConfig.BUILD_TYPE}")
-        appendLine()
-        appendLine("端侧能力真实状态（返回本页自动刷新）")
-        appendLine("${mark(s.shizukuServiceRunning)} Shizuku 服务运行：${yesNo(s.shizukuServiceRunning)}")
-        val permissionText =
-            if (!s.shizukuServiceRunning) "未知（服务未运行）" else yesNo(s.shizukuPermissionGranted)
-        appendLine("${mark(s.shizukuPermissionGranted)} Shizuku 已授权：$permissionText")
-        appendLine("${mark(s.accessibilityEnabled)} 无障碍服务：${yesNo(s.accessibilityEnabled)}")
-        appendLine("${mark(s.usageStatsGranted)} UsageStats 使用情况访问权限：${yesNo(s.usageStatsGranted)}")
-        appendLine("${mark(s.deviceAdminActive)} 设备管理员：${yesNo(s.deviceAdminActive)}")
-        if (s.shizukuPreV11) appendLine("  提示：Shizuku < v11 不受支持")
-        if (!s.shizukuServiceRunning && !s.shizukuManagerInstalled) {
-            appendLine("  提示：未检测到 Shizuku 管理器（Sui 场景除外）")
-        }
-        appendLine()
-        appendLine("构建：GitHub Actions CI → debug APK artifact")
-        appendLine("覆盖安装保数据：固定包名 + 固定签名（发布签名待后续接入）")
-    }
-
-    private fun mark(ok: Boolean): String = if (ok) "[x]" else "[ ]"
-    private fun yesNo(ok: Boolean): String = if (ok) "是" else "否"
 }

@@ -1,36 +1,42 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**M2 深化 / 端侧自检真实化（只做端侧，不碰通道）—— 本轮收工**
-本轮交付物：**单 Activity 自检页四项真实状态读取 + 一步到位开启引导按钮**
+当前阶段：**发版链路 + 固定发布签名 + 四页签 UI 落地**
+本轮交付物：**CI 自动发 Release、签名材料 Secrets 化、总工规格四页签界面**
 
 ## 做了什么
 
-- 自检页四项由占位改为真实状态读取：Shizuku（服务是否运行 + 是否已授权）、无障碍服务（是否开启）、UsageStats（使用情况访问权限是否授予）、设备管理员（是否激活）；未就绪项显示一步到位引导按钮，就绪项按钮自动隐藏。
-- 借鉴开源/官方实现，未手搓轮子：Shizuku 采用官方 `RikkaApps/Shizuku-API` 13.1.5 的 `api` + `provider` 依赖与 `DemoActivity`/README Guide 写法（`pingBinder`、`checkPermission`、`addBinderReceivedListenerSticky`、`addBinderDeadListener`、`addRequestPermissionResultListener`）；其余三项采用 AOSP SettingsLib `AccessibilityUtils`、`AppOpsManager.OPSTR_GET_USAGE_STATS` 通行写法、Android 官方设备管理指南与 AOSP `DataWiper` 示例。来源与用途逐条写入 `CODEMAP.md`。
-- 为让状态读取成立，补最小声明：`ShizukuProvider`、`PACKAGE_USAGE_STATS` 权限、无障碍服务占位类 + 最小配置（不读窗口内容、不执行手势）、设备管理员接收器占位类 + 空策略集；均为空实现/最小配置，**不承载任何通道或管控逻辑**。
-- 刷新机制：`onResume()` 重读（从系统设置页返回）+ Shizuku 三个监听器回调（onCreate 注册、onDestroy 移除，官方 demo 写法）。
-- 引导落点：无障碍 / UsageStats / 设备管理员分别跳 `ACTION_ACCESSIBILITY_SETTINGS`、`ACTION_USAGE_ACCESS_SETTINGS`、`ACTION_ADD_DEVICE_ADMIN`（附 `EXTRA_ADD_EXPLANATION`）；Shizuku 无对应系统设置页，服务未运行拉起/获取 Shizuku 管理器，已运行未授权按官方示例一步 `requestPermission`；跳转统一 `runCatching` 防定制 ROM 缺页崩溃。
-- 界面保持简单占位风格（ScrollView + 等宽文本 + 原生 Button），未自行发挥视觉设计；`CODEMAP.md` 随结构变化同步，`README.md` 口径同步。
-- CI 增加「失败时把关键错误行转成 check-run annotations」步骤：出站策略拒绝日志正文下载时，仍可从 API 读到构建错误；`CODEMAP.md` 的 CI 链路已同步，业务代码未因此改动。
+- 发版链路：CI 新增 `release` job，收工提交带 `[release]` 时自动按已有 `v0.*` tag 递增版本（首个 `v0.1.0`）、打 tag、创建 GitHub Release 并上传 `phone-guard-vX.Y.Z.apk`；正文取 `docs/RELEASE_NOTES.md`，写明本版变化与真机验证清单。普通 push 只构建不复发版。
+- 固定发布签名：生成 RSA 2048 / JKS 发布 keystore；签名材料仅以四个 CI Secrets 名称注入（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`），CI 在 runner 临时目录还原，仓库内无任何签名文件与口令。公开证书指纹与核验命令记在 `docs/SIGNING.md`。
+- 覆盖安装保数据的静态验证：CI 用同一 keystore 分别出 `versionCode=1` 与 `versionCode=2` 的 release APK，用 `apksigner verify --print-certs` 比对证书 SHA-256、用 `aapt2 dump badging` 比对包名，确认「同签名同包名」；真机覆盖安装待验。
+- 四页签界面：白胶囊底栏（状态/管控/指令/我的）+ 右下独立浮起主操作键；状态页为守护在岗一句人话 + 四项能力状态行（名称 + 状态点 + 未就绪小引导键）+ 今日娱乐时长占位 + 当前模式；其余三页结构占位但导航真实可切。主操作键在「立即锁机 / 申请解锁」间随状态切换，全屏锁机界面显示解锁条件与剩余时间占位 + 申请解锁入口。
+- 视觉与交互按总工规格：浅色底、白卡片圆角 16dp、轻阴影；就绪绿 / 待处理橙 / 异常红；字号 17/15/13sp；底栏浮于安全区上方、选中项深色胶囊底；不堆图标、不放大标题、不做全宽大按钮；下拉刷新 + `onResume` 自动刷新，引导一步直达设置、返回自动复检。
+- 借鉴来源已入 `CODEMAP.md`：AndroidX SwipeRefreshLayout（Apache-2.0）、`softprops/action-gh-release@v2`（MIT），以及既有 Shizuku / AOSP / 官方设备管理写法；界面用原生 View 实现，未引入 UI 框架。
+- `README.md`、`CODEMAP.md`、`.gitignore` 同步；签名材料防护规则已加入忽略清单。
+
+## keystore 备份方式（不写口令本身）
+
+- keystore 文件仅在沙盒外置路径 `/data/workspace/release.keystore`，口令与别名信息在沙盒外置文件 `/data/workspace/.release_signing`；二者**均未进入仓库、未回显**，且被 `.gitignore` 规则再次挡住。
+- CI 侧备份即上述四个 Actions Secrets；Secret 为只写不可读，值不在任何日志、artifact 或 Release 说明里。
+- 长期备份要求：由用户/总工把 keystore 文件做**离线冷备**（加密 U 盘或密码管理器附件），并把 store 口令、key 口令、别名**分开保管**、不与 keystore 放同一处；需要重建 CI 时从备份重新写入四个 Secrets 即可。密钥丢失或换 keystore 即无法覆盖安装升级（系统会视为新应用，数据不可续用）。
+- 公开的证书 SHA-256 指纹见 `docs/SIGNING.md`，用于比对而不属于机密；核验方式也写在该文件。
 
 ## 验证到哪层
 
-- **静态**：Kotlin/XML/Gradle 与官方 API 签名逐项核对；XML 良构、`@string` 与 `R.id` 引用一致性、仓库内凭据零命中检查通过；`CODEMAP.md` 与实际结构对齐。
-- **CI（成功）**：`addf0e5` → run **51974272657**（https://github.com/zjh1934/phone-guard/actions/runs/51974272657）`completed / success`；`Assemble debug APK` 与 `Upload debug APK artifact` 均 success，产出 `phone-guard-debug-apk`（2,916,137 字节）。该 run 的应用源码与首个代码提交 `09b6ab9` 完全一致（两者差异仅 CI 注解步骤）。本文件收工回填的连续 push 由同一 workflow 再复验。
-- **CI（首次失败）**：`09b6ab9` → run 51973983524，`Assemble debug APK` exit code 1，仅上传 `ci-build-log`（4,881 字节）；日志正文与 artifact 下载端点均被出站策略以 `policy_default_denied` 拒绝，**未读到具体报错行**。因两次 run 应用源码完全相同、仅工作流多一个失败注解步骤，判定为偶发（依赖下载/构建缓存类）而非代码缺陷；不作更细归因。
-- **真机待验**：四项真实状态的设备侧表现、四个引导按钮跳转、`onResume` 刷新、Shizuku 授权回调均需真机验证；沙盒无 Android SDK 35 / JDK 17 且构建域名不可达，本轮不具备真机条件，CI 只验证编译与打包。
+- **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`R.id` 引用一致性、Kotlin 与 Gradle 配置逐项核对；`CODEMAP.md` 与实际结构、依赖来源对齐；仓库内凭据与签名材料零命中检查通过。
+- **CI / 发版**：本轮 push 的 debug 构建、签名 release 构建、同签名同包名比对、Release 创建与 APK 上传结果待回填。
+- **真机待验**：从 Releases 下载安装、四项状态与小引导键返回复检、四页签切换、主操作键与锁机全屏界面、下拉刷新、**覆盖安装保数据（不卸载、不清数据）**；清单已写入 `docs/RELEASE_NOTES.md`。
 
 ## 卡在哪
 
-- 真机验证未做：Shizuku 需设备已装并启动 Shizuku/Sui，无障碍与 UsageStats 需用户在系统设置页显式授权，设备管理员需用户激活；CI 不能验证运行时状态。
-- 首次 CI 失败的具体报错行不可读（出站策略拒绝 blob/results 主机）；已加注解步骤提升后续可诊断性，但不能补回本次日志原文。
-- Shizuku 无对应系统设置页，其「一步到位引导」为拉起管理器或官方 API 授权弹窗，与其它三项跳设置页语义不同；部分定制 ROM 设置页缺失时的跳转成功率待真机确认。
-- 通道相关（Workers 中继、邮件兜底、ntfy 唤醒、私有仓归档、指令签名与规则包验签回滚）按传令**不碰**，仍为规划态；固定发布签名与覆盖安装保数据未建立，当前仅 debug 构建；Actions v4 系 Node 20 弃用告警仍在（仅告警）。
+- 真机验证未做，沙盒无 Android SDK 35 / JDK 17 且构建域名不可达；CI 只做静态与构建层验证，「同签名同包名」是覆盖安装的前提证明，不等于真机数据保全已验证。
+- 管控 / 指令 / 我的三页按要点为结构占位（名单增删、指令日志、日志导出等未接入），主操作键与锁机界面为 UI 状态占位，无真实管控逻辑。
+- 通道（Workers 中继、邮件兜底、ntfy 唤醒、私有仓归档）、指令签名与规则包验签回滚仍为规划态。
+- CI 日志正文下载端点被出站策略拒绝（沿用上轮的 check-run annotations 诊断）；Actions v4 系 Node 20 弃用告警仍在，仅告警。
 
 ## 下一步
 
-1. 真机验证四项状态读取与四个引导按钮（含 Shizuku 授权回调、从设置页返回刷新、定制 ROM 缺页表现）。
-2. 等待总工下发 UI 设计规格后再动界面；本轮不做视觉调整。
-3. 待总工放行通道轮次后，按里程碑推进签名体系、规则包验签回滚与端侧能力接入；首个工程目标仍为固定发布签名与覆盖安装保数据验证。
-4. 任何代码结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
+1. 回填本文件 CI run 地址、Release 地址与 APK 直链。
+2. 真机按 `docs/RELEASE_NOTES.md` 清单逐项验证，重点是覆盖安装保数据。
+3. 每轮收工继续以 `[release]` 提交发版，版本号自动递增；用户只从 Releases 页下包。
+4. 待总工放行后续轮次，推进签名体系与规则包验签回滚、端侧四大能力真实接入与通道；任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。

@@ -2,8 +2,10 @@
 
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
-> 当前阶段：**M2 深化 / 端侧自检真实化**。通道（Workers 中继、邮件兜底、ntfy 唤醒、归档）仍为规划态，**不碰通道**。
+> 当前阶段：**发版链路 + 固定发布签名 + 四页签 UI 落地**。通道（Workers 中继、邮件兜底、ntfy 唤醒、归档）仍为规划态。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
+>
+> **下载 APK：只从 [Releases](https://github.com/zjh1934/phone-guard/releases) 页取最新版本的 `phone-guard-vX.Y.Z.apk`**，不用 Actions artifact。
 
 ## 架构分层
 
@@ -30,9 +32,9 @@
 
 ## 本轮骨架
 
-- Android 工程（Kotlin，单 Activity 自检页真实读取 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态，未就绪项提供一步到位引导按钮，界面保持简单占位风格），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
-- `.github/workflows/android-ci.yml`：检出 → JDK 17 → runner 预置 `sdkmanager` 装 platform 35 → Gradle → `assembleDebug` → 上传 `app-debug.apk` 为 artifact。
-- 四份规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`。
+- Android 工程（Kotlin，四页签界面：白胶囊底栏 + 右下独立浮起主操作键；状态页真实读取 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态，未就绪项提供一步到位引导按钮；其余三页结构占位但导航真实可切），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
+- `.github/workflows/android-ci.yml`：debug 构建上传 artifact；收工提交带 `[release]` 时用 CI Secrets 注入的 keystore 出签名 release APK、比对同签名同包名、自动打 tag 并创建 GitHub Release 上传 APK。
+- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
 
 本地构建（需 Android SDK 35 与 JDK 17）：
 
@@ -45,5 +47,7 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 
 ## 里程碑
 
-- **M1+M2 起步（本轮）**：规划与仓库骨架、CI 打 debug APK。
-- 后续：签名体系与规则包验签回滚 → Shizuku/无障碍/UsageStats/设备管理员接入 → Workers 中继与邮件兜底 + ntfy 唤醒 → 私有仓归档 → 固定签名覆盖安装与数据保全验证。
+- M1+M2 起步：规划与仓库骨架、CI 打 debug APK。
+- M2 深化：端侧自检真实化（四项真实状态 + 一步到位引导）。
+- **本轮**：自动发版链路、固定发布签名与同签名同包名验证、四页签 UI 落地。
+- 后续：固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚 → Shizuku/无障碍/UsageStats/设备管理员真实接入 → Workers 中继与邮件兜底 + ntfy 唤醒 → 私有仓归档。

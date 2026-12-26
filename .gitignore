@@ -10,4 +10,7 @@
 .cxx
 *.jks
 *.keystore
+*.p12
+.release_signing
+release-signing*
 /build.log

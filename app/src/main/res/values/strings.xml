@@ -1,6 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">phone-guard</string>
+
+    <!-- 底栏与主操作键 -->
+    <string name="tab_status">状态</string>
+    <string name="tab_control">管控</string>
+    <string name="tab_instructions">指令</string>
+    <string name="tab_mine">我的</string>
+    <string name="action_lock_now">立即锁机</string>
+    <string name="action_request_unlock">申请解锁</string>
+
+    <!-- 状态页 -->
+    <string name="guard_ready">守护在岗，四项能力都开了</string>
+    <string name="guard_partial">还差 %1$d 项没开，守护暂时帮不上忙</string>
+    <string name="guard_none">四项都还没开，先去开启</string>
+    <string name="refresh_hint">下拉刷新或返回本页会自动复检</string>
+    <string name="section_capabilities">四项能力</string>
+    <string name="cap_shizuku">Shizuku 服务与授权</string>
+    <string name="cap_accessibility">无障碍服务</string>
+    <string name="cap_usage_stats">使用情况访问</string>
+    <string name="cap_device_admin">设备管理员</string>
+    <string name="guide_open">去开启</string>
+    <string name="guide_authorize">去授权</string>
+    <string name="dot_desc">状态点</string>
+    <string name="cap_ready">已就绪</string>
+    <string name="cap_not_ready">未就绪</string>
+    <string name="shizuku_service_off">服务没在跑</string>
+    <string name="shizuku_permission_off">服务在跑，还没授权</string>
+    <string name="shizuku_pre_v11">Shizuku 版本太旧，不支持</string>
+    <string name="shizuku_ready">服务在跑，已授权</string>
+    <string name="section_today">今日娱乐时长</string>
+    <string name="today_placeholder">—（占位，待真机接入）</string>
+    <string name="section_mode">当前管控模式</string>
+    <string name="mode_placeholder">日常（占位）</string>
+
+    <!-- 管控页（结构占位，导航真实） -->
+    <string name="control_apps">娱乐应用名单</string>
+    <string name="control_apps_hint">暂无应用（结构占位）</string>
+    <string name="control_add">添加</string>
+    <string name="control_rules">时段规则</string>
+    <string name="control_rules_hint">未设置（结构占位）</string>
+    <string name="control_lock_switch">锁机开关</string>
+    <string name="control_lock_switch_hint">关闭（结构占位）</string>
+
+    <!-- 指令页（结构占位） -->
+    <string name="instructions_recent">最近指令记录</string>
+    <string name="instructions_columns">时间 / 内容 / 执行结果 / 回执状态</string>
+    <string name="instructions_empty">暂无指令记录（结构占位）</string>
+    <string name="instructions_log_hint">点开看日志（结构占位）</string>
+
+    <!-- 我的页（结构占位） -->
+    <string name="mine_section">工程信息</string>
+    <string name="mine_channel">通道状态</string>
+    <string name="mine_channel_value">规划态，未接入</string>
+    <string name="mine_rule_version">规则包版本</string>
+    <string name="mine_rule_version_value">—</string>
+    <string name="mine_log_export">日志导出</string>
+    <string name="mine_log_export_value">占位，待接入</string>
+    <string name="mine_about">关于</string>
+    <string name="mine_about_value">phone-guard · 工程骨架</string>
+
+    <!-- 全屏锁机界面（占位） -->
+    <string name="lock_title">已锁机（界面占位）</string>
+    <string name="lock_condition">解锁条件：待规则包下发（占位）</string>
+    <string name="lock_remaining">剩余时间：—（占位）</string>
+    <string name="lock_request">申请解锁</string>
+
+    <!-- 引导与系统设置 -->
     <string name="guide_shizuku_open">打开 / 获取 Shizuku</string>
     <string name="guide_shizuku_permission">请求 Shizuku 授权</string>
     <string name="guide_accessibility">打开无障碍设置</string>
