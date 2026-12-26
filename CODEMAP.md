@@ -69,7 +69,7 @@ app/
 
 ## CI 链路
 
-`push/PR → main` 或 `workflow_dispatch` → `actions/checkout@v4` → `actions/setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `gradle/actions/setup-gradle@v4`(读 wrapper) → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`，不依赖 wrapper 脚本执行位）→ 失败上传 `ci-build-log` / 成功上传 `phone-guard-debug-apk`（`actions/upload-artifact@v4`）。
+`push/PR → main` 或 `workflow_dispatch` → `actions/checkout@v4` → `actions/setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `gradle/actions/setup-gradle@v4`(读 wrapper) → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`，不依赖 wrapper 脚本执行位）→ 成功上传 `phone-guard-debug-apk`；失败上传 `ci-build-log` 并把关键错误行转成 check-run annotations（供日志正文不可读时诊断）。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
