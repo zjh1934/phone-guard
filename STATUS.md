@@ -2,10 +2,11 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第五轮：琳守命名与 Logo、正式图标、今日娱乐时长、本地日志系统 —— 本轮收工**
-本轮交付物：**Release `v0.1.3`，签名 APK 从 Releases 页下载**
+本轮交付物：**Release `v0.1.3` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.3 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.3/phone-guard-v0.1.3.apk**
 
 ## 做了什么
 
+- **发版链路本轮实跑**：收工提交带 `[release]` → CI 成功 → 从已有 `v0.*` tag 自动递增（`v0.1.2` → `v0.1.3`）、打 tag、创建 GitHub Release 并上传 `phone-guard-v0.1.3.apk`（2,639,662 字节）；成功 CI run **https://github.com/zjh1934/phone-guard/actions/runs/51982656927** （两个 job 全 success）；正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
 - **中文名『琳守』**：桌面显示名（`app_name`）、关于页（`mineAboutValue` 显示「琳守 v0.1.3」）、README 标题同步；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
 - **Logo 与启动图标**：圆角盾牌轮廓内嵌一颗心、心尖化作锁孔，蓝白配色；矢量自适应图标前景/背景（`ic_launcher_foreground.xml` / `ic_launcher_background.xml`）+ `mipmap-anydpi-v26` 自适应图标 + 默认密度 PNG，全部用代码绘制；192/96/48px 效果图自检小尺寸可辨认。
 - **正式页签图标**：状态=盾牌、管控=锁、指令=纸飞机、我的=人像，自绘线性矢量，不再使用几何图形图标；主操作键蓝底白锁图标。
@@ -26,7 +27,7 @@
 ## 验证到哪层
 
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、Kotlin 与 Gradle 配置逐项核对；`CODEMAP.md` 与实际结构、内置包名表、依赖来源对齐；仓库内凭据与签名材料零命中；全仓禁词零命中；用代码渲染 Logo 与五个正式图标的效果图自检配色、形状与小尺寸可辨认。
-- **CI / 发版**：收工提交带 `[release]` → CI 自动递增 `v0.1.3`、打 tag、创建 GitHub Release 并上传签名 APK；成功 run 与资产字节待回填。
+- **CI / 发版**：run 51982656927 两个 job 全部 success —— debug `assembleDebug` + artifact（`phone-guard-debug-apk`，2,986,133 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.3`、`assembleRelease`、`apksigner verify`、同签名同包名比对、tag 创建、Release 发布与 APK 资产上传（2,639,662 字节）。本轮无失败 run。
 - **真机待验**：桌面显示名与 Logo、正式页签图标、无顶部搜索框与人话状态文案、主操作抽屉三项点击反馈、今日娱乐时长真实值、名单勾选持久化、指令记录列表、我的页四行与日志导出分享、**覆盖安装保数据（不卸载、不清数据）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.3 Release 正文。沙盒无 Android SDK 35 / JDK 17，CI 只证明编译与打包。
 
 ## 卡在哪
