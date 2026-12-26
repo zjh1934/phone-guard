@@ -98,6 +98,7 @@ app/
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签图标 + 文字、选中项浅蓝胶囊底；右下独立蓝色圆形主操作键与底栏分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；分段筛选 chip 组选中蓝边浅蓝底；弹窗底部抽屉式；设置类页面搜索框 + 分组白卡列表（标题 + 副标题 + 右箭头）；不堆图标、不放大标题、不做全宽大按钮。
 - 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读（从设置页返回）+ Shizuku 三个监听器回调；引导一步直达设置，返回自动复检；状态页 chip 组按就绪/待处理过滤四项能力行。
+- 四页卡片行同构：状态页 / 管控页 / 指令页 / 我的页 / 动作抽屉的列表行均为「左侧小圆角图标块（浅蓝底单字）→ 标题 + 副标题 → 右侧（状态胶囊 / 小键 / 右箭头）」；图标块与右箭头用 TextView 文字块 / 字符实现，不引入图标库、不堆图标；指令页日志入口为非全宽小键。
 - 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。
 - 管控 / 指令 / 我的三页为结构占位（导航真实可切）；管控页娱乐应用名单增删与指令页日志弹窗是 `MainActivity` 内的本地临时 UI 状态（不持久化、重启不保留），主操作键与全屏锁机界面为 UI 状态占位，**不含通道、规则包、管控业务逻辑**。
 
