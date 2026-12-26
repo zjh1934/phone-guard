@@ -161,9 +161,10 @@ jobs:
           [ -n "$A" ] && [ "$A" = "$B" ] || { echo "::error::signing certificate differs between versions"; exit 1; }
           AAPT=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt2 | sort | tail -1)
           if [ -x "$AAPT" ]; then
-            P1=$("$AAPT" dump badging "$RUNNER_TEMP/base.apk" | grep -m1 '^package:' | sed -E "s/.*name='([^']+)'.*/\1/")
-            P2=$("$AAPT" dump badging "$RUNNER_TEMP/next.apk" | grep -m1 '^package:' | sed -E "s/.*name='([^']+)'.*/\1/")
-            echo "package base=$P1 next=$P2"
+            P1=$("$AAPT" dump packagename "$RUNNER_TEMP/base.apk" 2>/dev/null | tail -1 | tr -d '\r\n')
+            P2=$("$AAPT" dump packagename "$RUNNER_TEMP/next.apk" 2>/dev/null | tail -1 | tr -d '\r\n')
+            echo "::notice::package base=[$P1] next=[$P2]"
+            [ -n "$P1" ] || { echo "::error::aapt2 could not read package name"; exit 1; }
             [ "$P1" = "com.zjh1934.phoneguard" ] && [ "$P2" = "$P1" ] || { echo "::error::package name differs"; exit 1; }
           fi
           cp "$RUNNER_TEMP/base.apk" "$APK"
