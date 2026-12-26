@@ -45,7 +45,7 @@ app/
 
 ## CI 链路
 
-`push/PR → main` 或 `workflow_dispatch` → `actions/checkout@v4` → `actions/setup-java@v4`(17) → `android-actions/setup-android@v3` + 接受 licenses/装 platform 35 → `gradle/actions/setup-gradle@v4`(读 wrapper) → `./gradlew assembleDebug` → `actions/upload-artifact@v4`。
+`push/PR → main` 或 `workflow_dispatch` → `actions/checkout@v4` → `actions/setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 35 → `gradle/actions/setup-gradle@v4`(读 wrapper) → `./gradlew assembleDebug` → `actions/upload-artifact@v4`。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
