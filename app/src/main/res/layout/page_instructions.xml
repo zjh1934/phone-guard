@@ -4,9 +4,22 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
+    <EditText
+        android:id="@+id/instructionsSearch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_search"
+        android:hint="@string/search_hint"
+        android:padding="12dp"
+        android:singleLine="true"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_caption"
+        android:textSize="@dimen/text_secondary" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
@@ -15,17 +28,46 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/instructions_recent"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/instructions_columns"
+            android:text="@string/instructions_group_title"
             android:textColor="@color/text_caption"
             android:textSize="@dimen/text_caption" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/instructions_recent"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/instructions_group_subtitle"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"
@@ -39,11 +81,12 @@
             android:id="@+id/instructionsLogHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/card_gap"
             android:background="@drawable/bg_small_button"
-            android:padding="8dp"
+            android:gravity="center_vertical"
+            android:padding="10dp"
             android:text="@string/instructions_log_hint"
-            android:textColor="@color/text_caption"
+            android:textColor="@color/tab_text_selected"
             android:textSize="@dimen/text_caption" />
     </LinearLayout>
 

@@ -4,9 +4,22 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
+    <EditText
+        android:id="@+id/mineSearch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_search"
+        android:hint="@string/search_hint"
+        android:padding="12dp"
+        android:singleLine="true"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_caption"
+        android:textSize="@dimen/text_secondary" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
@@ -15,69 +28,157 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/mine_section"
+            android:text="@string/mine_group_title"
             android:textColor="@color/text_caption"
             android:textSize="@dimen/text_caption" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/mine_channel"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_channel"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_channel_value"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/mine_channel_value"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
+            android:layout_marginTop="@dimen/card_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_rule_version"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_rule_version_value"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/mine_rule_version"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
+            android:layout_marginTop="@dimen/card_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_log_export"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_log_export_value"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/mine_rule_version_value"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
+            android:layout_marginTop="@dimen/card_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/mine_log_export"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/mine_log_export_value"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_about"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/mine_about"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_about_value"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/mine_about_value"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

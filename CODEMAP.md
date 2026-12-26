@@ -31,28 +31,42 @@ app/
     ├── AndroidManifest.xml         MainActivity + ShizukuProvider + 无障碍服务 + 设备管理员接收器
     │                              + PACKAGE_USAGE_STATS 权限声明
     ├── java/com/zjh1934/phoneguard/
-    │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、主操作键与全屏锁机层
+    │   ├── MainActivity.kt        四页签导航、chip 筛选、真实状态刷新、引导、底部抽屉与锁机层
     │   ├── SelfCheck.kt           四项真实状态读取（Shizuku/无障碍/UsageStats/设备管理员）
     │   ├── GuardAccessibilityService.kt  无障碍服务占位（空实现，仅供状态检测）
     │   └── GuardDeviceAdminReceiver.kt   设备管理员接收器占位（空实现，仅供状态检测）
     └── res/
         ├── layout/
-        │   ├── activity_main.xml   SwipeRefreshLayout + 白胶囊底栏 + 独立浮起主操作键 + 锁机层 include
-        │   ├── page_status.xml     守护一句人话 + 四项能力状态行 + 今日娱乐时长 + 当前模式
-        │   ├── page_control.xml   娱乐应用名单可增删容器 / 时段规则 / 锁机开关（结构占位）
-        │   ├── page_instructions.xml 最近指令记录 + 点开日志入口（结构占位）
-        │   ├── page_mine.xml      通道状态 / 规则包版本 / 日志导出 / 关于（结构占位）
+        │   ├── activity_main.xml  顶部标题 + 右上圆形按钮、SwipeRefreshLayout、白胶囊底栏
+        │   │                      （四页签图标+文字，选中浅蓝胶囊底）、蓝色圆形主操作键、
+        │   │                      动作抽屉 / 日志抽屉 / 锁机层 include
+        │   ├── page_status.xml     大状态卡一句人话 + chip 组 + 四项能力行（图标块/状态点/
+        │   │                      状态胶囊/引导键）+ 今日娱乐时长 + 当前模式
+        │   ├── page_control.xml   chip 组 + 搜索框 + 分组白卡列表 + 名单增删（结构占位）
+        │   ├── page_instructions.xml 搜索框 + 分组白卡列表 + 点开日志入口（结构占位）
+        │   ├── page_mine.xml      设置类搜索框 + 分组白卡列表（标题+副标题+右箭头，占位）
+        │   ├── view_action_sheet.xml 底部抽屉式动作弹窗（立即锁机/申请解锁/重新自检）
+        │   ├── view_log_sheet.xml 底部抽屉式指令日志弹窗（结构占位）
         │   └── view_lock_overlay.xml 全屏锁机界面：解锁条件 + 剩余时间 + 申请解锁入口（占位）
         ├── drawable/
-        │   ├── bg_card.xml        白卡片圆角 16dp
+        │   ├── bg_card.xml        白卡片圆角 24dp
         │   ├── bg_capsule.xml     白色胶囊底栏
-        │   ├── bg_tab_selected.xml 选中项深色胶囊底
+        │   ├── bg_tab_selected.xml 选中项浅蓝胶囊底
         │   ├── bg_small_button.xml 小引导键 / 小入口键
-        │   ├── bg_fab.xml         右下独立浮起主操作键
+        │   ├── bg_fab.xml         蓝色圆形主操作键
+        │   ├── bg_chip.xml / bg_chip_selected.xml chip 未选中 / 选中（蓝边浅蓝底）
+        │   ├── bg_circle_button.xml / bg_icon_block.xml / bg_search.xml / bg_sheet.xml
+        │   │                      右上圆形按钮 / 行内小圆角图标块 / 搜索框 / 抽屉上圆角
+        │   ├── bg_status_pill_ready.xml / bg_status_pill_pending.xml / bg_status_pill_hint.xml
+        │   │                      绿=正常 / 橙=待处理 / 灰=提示 状态胶囊
+        │   ├── ic_tab_status.xml / ic_tab_control.xml / ic_tab_instructions.xml / ic_tab_mine.xml
+        │   │                      四页签自绘矢量图标（不引入图标库）
+        │   ├── ic_capability.xml / ic_add.xml / ic_more.xml / ic_search.xml / ic_chevron.xml
+        │   │                      图标块 / 主操作键 / 圆形按钮 / 搜索 / 右箭头自绘矢量
         │   └── dot_ready.xml / dot_pending.xml / dot_error.xml  绿/橙/红状态点
         └── values/
-            ├── colors.xml         浅色底、白卡片、绿/橙/红状态色、文字色
-            ├── dimens.xml         圆角 16dp、字号 17/15/13sp、点尺寸与边距
+            ├── colors.xml         蓝色主题、浅色底、白卡片、状态色与文字色
+            ├── dimens.xml         圆角 24dp、字号 17/15/13sp、图标块与圆形键尺寸
             ├── strings.xml        全量人话文案与占位说明
             └── styles.xml         Theme.PhoneGuard（AppCompat DayNight NoActionBar）
 ```
@@ -74,15 +88,16 @@ app/
 - 无障碍是否开启：AOSP SettingsLib `AccessibilityUtils#getEnabledServicesFromSettings`（读 `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES`，按 `ComponentName` 匹配）。
 - UsageStats 权限：`AppOpsManager.checkOpNoThrow(OPSTR_GET_USAGE_STATS, ...)` 通行开源写法（对照 AOSP `UsageStatsService#hasPermission` 的 `MODE_DEFAULT` 回落语义）。
 - 设备管理员：Android 官方「通过设备管理政策增强安全性」`isAdminActive` + `ACTION_ADD_DEVICE_ADMIN`/`EXTRA_ADD_EXPLANATION`，以及 AOSP `samples/DataWiper/MyAdmin.java`。
-- 界面结构（状态点、胶囊底栏、卡片、下拉刷新）用 Android 原生 View + AndroidX SwipeRefreshLayout 实现，规格来自总工，未引入 UI 框架或图标库。
+- 界面结构（状态点、胶囊底栏、卡片、下拉刷新）用 Android 原生 View + AndroidX SwipeRefreshLayout 实现，未引入 UI 框架或图标库。
+- **界面语言参照：FluxDown**（用户提供的视觉参照物，仅用于同构落地：悬浮胶囊四页签、浅蓝选中、独立蓝色圆形主操作键、24dp 白卡片、图标块 + 状态胶囊、顶部标题 + 右上圆形按钮、chip 组、底部抽屉、设置类搜索框 + 分组白卡列表）。仅作视觉参照，**未引入其代码、依赖或素材**；页签图标与行内图标均为本工程自绘矢量 / 文字块，无外部图标库。
 
 ## 关键约定
 
 - 包名固定 `com.zjh1934.phoneguard`，后续不得变更（覆盖安装保数据的前提）。
 - `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
-- 视觉规格：浅色底、白卡片圆角 16dp、轻阴影；就绪绿 / 待处理橙 / 异常红；字号 17/15/13sp；白胶囊底栏悬浮安全区上方、选中项深色胶囊底；右下独立浮起主操作键与底栏不相连；不堆图标、不放大标题、不做全宽大按钮。
-- 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读（从设置页返回）+ Shizuku 三个监听器回调；引导一步直达设置，返回自动复检。
+- 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签图标 + 文字、选中项浅蓝胶囊底；右下独立蓝色圆形主操作键与底栏分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；分段筛选 chip 组选中蓝边浅蓝底；弹窗底部抽屉式；设置类页面搜索框 + 分组白卡列表（标题 + 副标题 + 右箭头）；不堆图标、不放大标题、不做全宽大按钮。
+- 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读（从设置页返回）+ Shizuku 三个监听器回调；引导一步直达设置，返回自动复检；状态页 chip 组按就绪/待处理过滤四项能力行。
 - 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。
 - 管控 / 指令 / 我的三页为结构占位（导航真实可切）；管控页娱乐应用名单增删与指令页日志弹窗是 `MainActivity` 内的本地临时 UI 状态（不持久化、重启不保留），主操作键与全屏锁机界面为 UI 状态占位，**不含通道、规则包、管控业务逻辑**。
 

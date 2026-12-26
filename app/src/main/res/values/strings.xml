@@ -2,11 +2,20 @@
 <resources>
     <string name="app_name">phone-guard</string>
 
+    <!-- 顶部标题与圆形按钮 -->
+    <string name="header_status">状态</string>
+    <string name="header_control">管控</string>
+    <string name="header_instructions">指令</string>
+    <string name="header_mine">我的</string>
+    <string name="header_more_desc">更多</string>
+
     <!-- 底栏与主操作键 -->
     <string name="tab_status">状态</string>
     <string name="tab_control">管控</string>
     <string name="tab_instructions">指令</string>
     <string name="tab_mine">我的</string>
+    <string name="tab_icon_desc">页签图标</string>
+    <string name="main_action_desc">主操作</string>
     <string name="action_lock_now">立即锁机</string>
     <string name="action_request_unlock">申请解锁</string>
 
@@ -23,8 +32,14 @@
     <string name="guide_open">去开启</string>
     <string name="guide_authorize">去授权</string>
     <string name="dot_desc">状态点</string>
+    <string name="pill_ready">正常</string>
+    <string name="pill_pending">待处理</string>
+    <string name="pill_hint">提示</string>
     <string name="cap_ready">已就绪</string>
     <string name="cap_not_ready">未就绪</string>
+    <string name="cap_accessibility_sub">界面识别与动作执行</string>
+    <string name="cap_usage_stats_sub">使用情况访问权限</string>
+    <string name="cap_device_admin_sub">防卸载保护</string>
     <string name="shizuku_service_off">服务没在跑</string>
     <string name="shizuku_permission_off">服务在跑，还没授权</string>
     <string name="shizuku_pre_v11">Shizuku 版本太旧，不支持</string>
@@ -33,6 +48,9 @@
     <string name="today_placeholder">—（占位，待真机接入）</string>
     <string name="section_mode">当前管控模式</string>
     <string name="mode_placeholder">日常（占位）</string>
+    <string name="chip_all">全部</string>
+    <string name="chip_ready">已就绪</string>
+    <string name="chip_pending">待处理</string>
 
     <!-- 管控页（结构占位，导航真实） -->
     <string name="control_apps">娱乐应用名单</string>
@@ -45,6 +63,10 @@
     <string name="control_rules_hint">未设置（结构占位）</string>
     <string name="control_lock_switch">锁机开关</string>
     <string name="control_lock_switch_hint">关闭（结构占位）</string>
+    <string name="control_chip_apps">应用</string>
+    <string name="control_chip_rules">规则</string>
+    <string name="control_group_title">管控设置</string>
+    <string name="control_group_subtitle">结构占位，业务未接入</string>
 
     <!-- 指令页（结构占位） -->
     <string name="instructions_recent">最近指令记录</string>
@@ -53,8 +75,11 @@
     <string name="instructions_log_hint">点开看日志（结构占位）</string>
     <string name="instructions_log_title">指令日志</string>
     <string name="instructions_log_body">时间 / 内容 / 执行结果 / 回执状态：暂无记录（结构占位）</string>
+    <string name="search_hint">搜索</string>
+    <string name="instructions_group_title">指令通道</string>
+    <string name="instructions_group_subtitle">规划态，未接入</string>
 
-    <!-- 我的页（结构占位） -->
+    <!-- 我的页（设置类：搜索框 + 分组白卡列表） -->
     <string name="mine_section">工程信息</string>
     <string name="mine_channel">通道状态</string>
     <string name="mine_channel_value">规划态，未接入</string>
@@ -64,6 +89,21 @@
     <string name="mine_log_export_value">占位，待接入</string>
     <string name="mine_about">关于</string>
     <string name="mine_about_value">phone-guard · 工程骨架</string>
+    <string name="mine_group_title">设置与信息</string>
+
+    <!-- 底部抽屉式弹窗 -->
+    <string name="sheet_title">主操作</string>
+    <string name="sheet_subtitle">选择一项（界面占位，不含管控逻辑）</string>
+    <string name="sheet_lock">立即锁机</string>
+    <string name="sheet_lock_sub">显示全屏锁机界面占位</string>
+    <string name="sheet_unlock">申请解锁</string>
+    <string name="sheet_unlock_sub">关闭锁机界面占位</string>
+    <string name="sheet_refresh">重新自检</string>
+    <string name="sheet_refresh_sub">立即刷新四项能力状态</string>
+    <string name="chevron_desc">进入</string>
+    <string name="sheet_log_title">指令日志</string>
+    <string name="sheet_log_sub">时间 / 内容 / 执行结果 / 回执状态</string>
+    <string name="sheet_log_body">暂无记录（结构占位）</string>
 
     <!-- 全屏锁机界面（占位） -->
     <string name="lock_title">已锁机（界面占位）</string>

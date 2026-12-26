@@ -4,27 +4,99 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
+    <!-- 设置类同构：搜索框（结构占位，未接过滤逻辑） -->
+    <EditText
+        android:id="@+id/controlSearch"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_search"
+        android:hint="@string/search_hint"
+        android:padding="12dp"
+        android:singleLine="true"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_caption"
+        android:textSize="@dimen/text_secondary" />
+
+    <!-- 分段筛选胶囊 chip 组：选中蓝边浅蓝底 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/controlChipApps"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_chip_selected"
+            android:paddingStart="16dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="7dp"
+            android:text="@string/control_chip_apps"
+            android:textColor="@color/tab_text_selected"
+            android:textSize="@dimen/text_caption" />
+
+        <TextView
+            android:id="@+id/controlChipRules"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_chip"
+            android:paddingStart="16dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="7dp"
+            android:text="@string/control_chip_rules"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_caption" />
+    </LinearLayout>
+
+    <!-- 分组白卡：应用 -->
+    <LinearLayout
+        android:id="@+id/controlGroupApps"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
         android:padding="@dimen/card_padding">
 
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/control_apps"
+            android:textColor="@color/text_caption"
+            android:textSize="@dimen/text_caption" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="@string/control_apps"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_body" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_group_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_group_subtitle"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
 
             <Button
                 android:id="@+id/controlAdd"
@@ -39,7 +111,7 @@
                 android:paddingBottom="6dp"
                 android:stateListAnimator="@null"
                 android:text="@string/control_add"
-                android:textColor="@color/text_primary"
+                android:textColor="@color/tab_text_selected"
                 android:textSize="@dimen/text_caption" />
         </LinearLayout>
 
@@ -59,54 +131,98 @@
             android:orientation="vertical" />
     </LinearLayout>
 
+    <!-- 分组白卡：规则（标题 + 副标题 + 右箭头） -->
     <LinearLayout
+        android:id="@+id/controlGroupRules"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/card_gap"
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
-        android:padding="@dimen/card_padding">
+        android:padding="@dimen/card_padding"
+        android:visibility="gone">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/control_rules"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
+            android:text="@string/control_chip_rules"
+            android:textColor="@color/text_caption"
+            android:textSize="@dimen/text_caption" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/control_rules_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
-    </LinearLayout>
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
-        android:background="@drawable/bg_card"
-        android:elevation="2dp"
-        android:orientation="vertical"
-        android:padding="@dimen/card_padding">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <TextView
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_rules"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_rules_hint"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/control_lock_switch"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
+            android:layout_marginTop="@dimen/card_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/control_lock_switch_hint"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_lock_switch"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_lock_switch_hint"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

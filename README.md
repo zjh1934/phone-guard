@@ -32,7 +32,7 @@
 
 ## 本轮骨架
 
-- Android 工程（Kotlin，四页签界面：白胶囊底栏 + 右下独立浮起主操作键；状态页真实读取 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态，未就绪项提供一步到位引导按钮；其余三页结构占位但导航真实可切），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
+- Android 工程（Kotlin，按 **FluxDown 界面语言**同构落地四页签：白色悬浮胶囊底栏「图标 + 文字」、选中浅蓝胶囊底、右下独立蓝色圆形主操作键、24dp 大圆角白卡、行内图标块 + 状态胶囊（绿/橙/灰）、顶部标题 + 右上圆形按钮、chip 筛选组、底部抽屉式弹窗、设置类搜索框 + 分组白卡列表；蓝色主题、字号 17/15/13sp，不堆图标、不放大标题、不做全宽大按钮。状态页真实读取 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态，未就绪项提供一步到位引导按钮；其余三页结构占位但导航真实可切），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
 - `.github/workflows/android-ci.yml`：debug 构建上传 artifact；收工提交带 `[release]` 时用 CI Secrets 注入的 keystore 出签名 release APK、比对同签名同包名、自动打 tag 并创建 GitHub Release 上传 APK。
 - 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
 

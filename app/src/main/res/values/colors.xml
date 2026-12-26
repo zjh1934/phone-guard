@@ -1,17 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="page_bg">#F4F6F8</color>
+    <color name="page_bg">#F5F7FB</color>
     <color name="card_bg">#FFFFFFFF</color>
     <color name="text_primary">#1F2329</color>
     <color name="text_secondary">#5B6472</color>
     <color name="text_caption">#8A94A2</color>
+
+    <!-- 蓝色主题（FluxDown 界面语言） -->
+    <color name="primary_blue">#3B7DFF</color>
+    <color name="blue_tint">#E8F0FF</color>
+    <color name="blue_tint_deep">#DCE9FF</color>
+    <color name="tab_selected_bg">#E8F0FF</color>
+    <color name="tab_text_selected">#2F6BFF</color>
+    <color name="tab_text_normal">#8A94A2</color>
+
+    <!-- 状态色：绿=正常 / 橙=待处理 / 红=异常 / 灰=提示 -->
     <color name="status_ready">#22A06B</color>
+    <color name="status_ready_bg">#E6F6EC</color>
     <color name="status_pending">#E8912A</color>
+    <color name="status_pending_bg">#FFF2E0</color>
     <color name="status_error">#D64545</color>
-    <color name="tab_selected_bg">#1F2329</color>
-    <color name="tab_text_selected">#FFFFFFFF</color>
-    <color name="tab_text_normal">#5B6472</color>
-    <color name="small_button_bg">#EEF1F5</color>
+    <color name="status_hint">#8A94A2</color>
+    <color name="status_hint_bg">#F0F2F5</color>
+
+    <color name="small_button_bg">#E8F0FF</color>
+    <color name="icon_block_bg">#E8F0FF</color>
     <color name="divider">#EBEEF2</color>
-    <color name="fab_bg">#1F2329</color>
+    <color name="search_bg">#F0F3F8</color>
+    <color name="sheet_scrim">#66000000</color>
 </resources>

@@ -24,7 +24,37 @@
                 android:paddingStart="@dimen/page_padding"
                 android:paddingTop="@dimen/page_padding"
                 android:paddingEnd="@dimen/page_padding"
-                android:paddingBottom="160dp">
+                android:paddingBottom="180dp">
+
+                <!-- 顶部大标题左对齐 + 右上圆形图标按钮 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/card_gap"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/headerTitle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/header_status"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_body"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/headerMore"
+                        android:layout_width="@dimen/circle_button_size"
+                        android:layout_height="@dimen/circle_button_size"
+                        android:background="@drawable/bg_circle_button"
+                        android:contentDescription="@string/header_more_desc"
+                        android:gravity="center"
+                        android:text="⋯"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="@dimen/text_body" />
+                </LinearLayout>
 
                 <include
                     android:id="@+id/pageStatus"
@@ -57,7 +87,7 @@
         </ScrollView>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-    <!-- 白胶囊底栏：悬浮在底部安全区上方，与右下主操作键不相连 -->
+    <!-- 白色悬浮胶囊底栏：图标 + 文字，选中项浅蓝胶囊底 -->
     <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="match_parent"
@@ -71,78 +101,167 @@
         android:orientation="horizontal"
         android:padding="4dp">
 
-        <TextView
+        <LinearLayout
             android:id="@+id/tabStatus"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:background="@drawable/bg_tab_selected"
             android:gravity="center"
-            android:padding="8dp"
-            android:text="@string/tab_status"
-            android:textColor="@color/tab_text_selected"
-            android:textSize="@dimen/text_caption" />
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="6dp">
 
-        <TextView
+            <ImageView
+                android:id="@+id/tabIconStatus"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/tab_icon_desc"
+                android:src="@drawable/ic_tab_status" />
+
+            <TextView
+                android:id="@+id/tabLabelStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/tab_status"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/tabControl"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="8dp"
-            android:text="@string/tab_control"
-            android:textColor="@color/tab_text_normal"
-            android:textSize="@dimen/text_caption" />
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="6dp">
 
-        <TextView
+            <ImageView
+                android:id="@+id/tabIconControl"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/tab_icon_desc"
+                android:src="@drawable/ic_tab_control" />
+
+            <TextView
+                android:id="@+id/tabLabelControl"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/tab_control"
+                android:textColor="@color/tab_text_normal"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/tabInstructions"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="8dp"
-            android:text="@string/tab_instructions"
-            android:textColor="@color/tab_text_normal"
-            android:textSize="@dimen/text_caption" />
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="6dp">
 
-        <TextView
+            <ImageView
+                android:id="@+id/tabIconInstructions"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/tab_icon_desc"
+                android:src="@drawable/ic_tab_instructions" />
+
+            <TextView
+                android:id="@+id/tabLabelInstructions"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/tab_instructions"
+                android:textColor="@color/tab_text_normal"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/tabMine"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:padding="8dp"
-            android:text="@string/tab_mine"
-            android:textColor="@color/tab_text_normal"
-            android:textSize="@dimen/text_caption" />
+            android:orientation="vertical"
+            android:paddingStart="4dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="6dp">
+
+            <ImageView
+                android:id="@+id/tabIconMine"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@string/tab_icon_desc"
+                android:src="@drawable/ic_tab_mine" />
+
+            <TextView
+                android:id="@+id/tabLabelMine"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/tab_mine"
+                android:textColor="@color/tab_text_normal"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- 右下独立浮起主操作键，与底栏分离 -->
+    <!-- 右下独立蓝色圆形主操作键，与胶囊底栏分离 -->
     <Button
         android:id="@+id/mainAction"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_width="@dimen/fab_size"
+        android:layout_height="@dimen/fab_size"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="20dp"
+        android:layout_marginEnd="24dp"
         android:layout_marginBottom="@dimen/fab_bottom_margin"
         android:background="@drawable/bg_fab"
+        android:contentDescription="@string/main_action_desc"
         android:elevation="8dp"
         android:minWidth="0dp"
         android:minHeight="0dp"
-        android:paddingStart="16dp"
-        android:paddingTop="10dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="10dp"
+        android:padding="0dp"
         android:stateListAnimator="@null"
-        android:text="@string/action_lock_now"
-        android:textColor="@color/tab_text_selected"
-        android:textSize="@dimen/text_caption" />
+        android:text="+"
+        android:textColor="@color/card_bg"
+        android:textSize="@dimen/text_body" />
+
+    <!-- 底部抽屉式弹窗：默认隐藏，点击主操作键 / 右上圆形按钮 / 日志入口拉起 -->
+    <include
+        android:id="@+id/actionSheetOverlay"
+        layout="@layout/view_action_sheet"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="14dp"
+        android:visibility="gone" />
+
+    <!-- 指令日志：点开后底部抽屉式弹窗 -->
+    <include
+        android:id="@+id/logSheet"
+        layout="@layout/view_log_sheet"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="14dp"
+        android:visibility="gone" />
 
     <include
         android:id="@+id/lockOverlay"
         layout="@layout/view_lock_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:elevation="12dp"
+        android:elevation="18dp"
         android:visibility="gone" />
 
 </FrameLayout>
