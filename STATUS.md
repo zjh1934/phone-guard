@@ -46,4 +46,7 @@
 - 交付物逐项核验：四份文档、`app/` 单 Activity 自检页（Shizuku / 无障碍 / UsageStats / 设备管理员四项占位）、Gradle wrapper 与构建脚本、`.github/workflows/android-ci.yml`（push `main` → `assembleDebug` → `phone-guard-debug-apk` artifact）均在 `main` 落盘，逐项对齐传令要求。
 - CI 历史核验：失败 2 次（run 51971860470 SDK 步骤；run 51972024746 `Assemble debug APK` exit code 126，wrapper 无执行位），修复后连续成功；最新成功 run 的 `Assemble debug APK` 与 `Upload debug APK artifact` 两步均 success，artifact `phone-guard-debug-apk` 约 2.88 MB 且未过期。
 - 诊断手段边界：CI 日志下载端点（`results-receiver.actions.githubusercontent.com` / `productionresultssa*.blob.core.windows.net`）被出站策略以 `policy_default_denied` 拒绝，失败原因依据 job step 结论、check-run annotations 与修复后实跑验证推定，**未读到失败步骤日志原文**；工作区 `ci_logs.zip` 实为该 403 拒绝 JSON，不是构建日志，不作为证据使用。
-- 本轮 push 触发的 CI 复验结果：见收工时回填的 run 结论。
+- 本轮 push 触发的 CI 复验结果：**成功**。`40fbe84` → run 51973017394（https://github.com/zjh1934/phone-guard/actions/runs/51973017394）`completed / success`；`Assemble debug APK` 与 `Upload debug APK artifact` 两步均 success，产出 `phone-guard-debug-apk` artifact（2,884,974 字节，未过期）。
+- 结构未变化，本轮**不需要**改动 `CODEMAP.md`；`README.md` / `docs/ARCHITECTURE.md` 亦无口径变化，未动。
+- 卡点：CI 日志正文因出站策略不可读（同上），本轮结论以 run / job / step / artifact 的 API 状态为准；沙盒仍无 Android SDK 35 与 JDK 17，未本地出包；发布签名与业务代码仍是后续轮次。
+- 下一步：按「下一步」1–4 项推进，首个目标为固定发布签名与覆盖安装保数据验证。
