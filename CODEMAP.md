@@ -88,7 +88,7 @@ app/
 
 ## CI 链路与发版链路
 
-`push/PR → main` 或 `workflow_dispatch`；`permissions: contents: write`（打 tag 与发 Release 需要）。
+`push/PR → main` 或 `workflow_dispatch`；`permissions: contents: write`（打 tag 与发 Release 需要）；`concurrency: phone-guard-ci-${{ github.ref }}`（`cancel-in-progress: false`，串行化同分支运行，避免两个发版 job 争抢同一版本 tag）。
 
 1. **job `build-debug-apk`**：`actions/checkout@v4` → `setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `setup-gradle@v4` → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`）→ 成功上传 `phone-guard-debug-apk`；失败上传 `ci-build-log` 并把关键错误行转成 check-run annotations。
 2. **job `release`**（`needs` 上一 job，且**仅 push 且 commit message 含 `[release]`**）：全量 checkout → JDK / SDK / Gradle 同上 → 校验四个签名 Secrets 齐备 → 在 `$RUNNER_TEMP` 还原 keystore → 从已有 `v0.*` tag 计算下一版本号（首个 `v0.1.0`，之后补丁位 +1）→ `assembleRelease`（注入 versionCode/versionName）→ `apksigner verify --print-certs` → 用 `-PreleaseVersionCode=2` 再出一版并比对两版证书 SHA-256 与包名（同签名同包名静态验证）→ 复制为 `phone-guard-vX.Y.Z.apk` → `git tag` + push → `softprops/action-gh-release@v2` 以 `docs/RELEASE_NOTES.md` 为正文上传 APK；失败上传 `ci-release-build-log` + 错误注解。

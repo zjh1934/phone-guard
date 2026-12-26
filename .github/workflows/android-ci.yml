@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# 串行化同一分支的 CI，避免两个发版 job 同时争抢同一个版本 tag
+concurrency:
+  group: phone-guard-ci-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-debug-apk:
     name: Build debug APK
