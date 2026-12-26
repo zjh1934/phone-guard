@@ -21,7 +21,7 @@ android {
         targetSdk = 35
         // 覆盖安装保数据验证时由 CI 传入不同 versionCode；发版 versionName 与 Release tag 对齐
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.0"
+        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.3"
     }
 
     buildFeatures {
@@ -63,6 +63,9 @@ android {
 
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
+
+    // AndroidX core-ktx（Apache-2.0）：FileProvider 分享日志导出文本文件
+    implementation("androidx.core:core-ktx:1.13.1")
 
     // AndroidX SwipeRefreshLayout（Apache-2.0）：规格要求的下拉刷新
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")

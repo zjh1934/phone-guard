@@ -1,13 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 我的 = 人像：线性矢量，头部 + 肩部轮廓 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="@color/tab_text_normal"
-        android:pathData="M12,2 L22,12 L12,22 L2,12 Z" />
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,4.4 C14.2,4.4 15.9,6.1 15.9,8.3 C15.9,10.5 14.2,12.2 12,12.2 C9.8,12.2 8.1,10.5 8.1,8.3 C8.1,6.1 9.8,4.4 12,4.4 Z"
+        android:strokeColor="#FF8A94A2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
     <path
-        android:fillColor="@color/card_bg"
-        android:pathData="M12,9 C13.7,9 15,10.3 15,12 C15,13.7 13.7,15 12,15 C10.3,15 9,13.7 9,12 C9,10.3 10.3,9 12,9 Z" />
+        android:fillColor="@android:color/transparent"
+        android:pathData="M4.2,20.4 C4.2,16.9 7.5,15.2 12,15.2 C16.5,15.2 19.8,16.9 19.8,20.4"
+        android:strokeColor="#FF8A94A2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2" />
 </vector>

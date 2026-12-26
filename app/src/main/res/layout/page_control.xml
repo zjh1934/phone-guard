@@ -4,24 +4,10 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- 设置类同构：搜索框（结构占位，未接过滤逻辑） -->
-    <EditText
-        android:id="@+id/controlSearch"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_search"
-        android:hint="@string/search_hint"
-        android:padding="12dp"
-        android:singleLine="true"
-        android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_caption"
-        android:textSize="@dimen/text_secondary" />
-
     <!-- 分段筛选胶囊 chip 组：选中蓝边浅蓝底 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
         android:orientation="horizontal">
 
         <TextView
@@ -52,7 +38,7 @@
             android:textSize="@dimen/text_caption" />
     </LinearLayout>
 
-    <!-- 分组白卡：应用 -->
+    <!-- 分组白卡：娱乐应用名单，可增删并本地持久化 -->
     <LinearLayout
         android:id="@+id/controlGroupApps"
         android:layout_width="match_parent"

@@ -4,22 +4,9 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <EditText
-        android:id="@+id/mineSearch"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_search"
-        android:hint="@string/search_hint"
-        android:padding="12dp"
-        android:singleLine="true"
-        android:textColor="@color/text_primary"
-        android:textColorHint="@color/text_caption"
-        android:textSize="@dimen/text_secondary" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
@@ -33,6 +20,7 @@
             android:textSize="@dimen/text_caption" />
 
         <LinearLayout
+            android:id="@+id/mineRowChannel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/row_padding"
@@ -80,6 +68,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/mineRowRule"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/card_gap"
@@ -127,6 +116,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/mineRowLog"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/card_gap"
@@ -174,6 +164,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/mineRowAbout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/card_gap"
@@ -204,6 +195,7 @@
                     android:textSize="@dimen/text_secondary" />
 
                 <TextView
+                    android:id="@+id/mineAboutValue"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/mine_about_value"

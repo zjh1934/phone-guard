@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 底部抽屉式主操作弹窗：立即锁机 / 申请解锁 / 专注模式 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/actionSheetRoot"
     android:layout_width="match_parent"
@@ -46,21 +47,6 @@
             android:text="@string/sheet_subtitle"
             android:textColor="@color/text_caption"
             android:textSize="@dimen/text_caption" />
-
-        <!-- 添加应用等输入型抽屉共用 -->
-        <EditText
-            android:id="@+id/sheetInput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_padding"
-            android:background="@drawable/bg_search"
-            android:hint="@string/control_add_hint"
-            android:padding="12dp"
-            android:singleLine="true"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_caption"
-            android:textSize="@dimen/text_secondary"
-            android:visibility="gone" />
 
         <LinearLayout
             android:id="@+id/sheetRowLock"
@@ -163,7 +149,7 @@
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/sheetRowRefresh"
+            android:id="@+id/sheetRowFocus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/card_gap"
@@ -176,7 +162,7 @@
                 android:layout_height="@dimen/icon_block_size"
                 android:background="@drawable/bg_icon_block"
                 android:gravity="center"
-                android:text="刷"
+                android:text="专"
                 android:textColor="@color/tab_text_selected"
                 android:textSize="@dimen/text_caption" />
 
@@ -188,18 +174,18 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/sheetRowRefreshTitle"
+                    android:id="@+id/sheetRowFocusTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/sheet_refresh"
+                    android:text="@string/sheet_focus"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/text_secondary" />
 
                 <TextView
-                    android:id="@+id/sheetRowRefreshSub"
+                    android:id="@+id/sheetRowFocusSub"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/sheet_refresh_sub"
+                    android:text="@string/sheet_focus_sub"
                     android:textColor="@color/text_caption"
                     android:textSize="@dimen/text_caption" />
             </LinearLayout>

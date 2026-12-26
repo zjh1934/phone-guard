@@ -10,19 +10,27 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
-import android.widget.EditText
+import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import rikka.shizuku.Shizuku
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * 四页签界面（FluxDown 界面语言 / 总工规格）：
- * 白色悬浮胶囊底栏（图标 + 文字）+ 右下独立蓝色圆形主操作键；
- * 状态页读 SelfCheck 的真实状态；管控 / 指令 / 我的为结构占位，但导航真实可切。
- * 弹窗统一为底部抽屉式；不含任何通道、规则包或管控业务逻辑。
+ * 白色悬浮胶囊底栏（正式图标 + 文字）+ 右下独立蓝色圆形锁键；
+ * 状态页读 SelfCheck 的真实状态与 UsageStats 今日娱乐时长；
+ * 管控页名单本地持久化、指令页读本地指令日志、我的页四行真实可点。
+ * 弹窗统一为底部抽屉式；管控业务与通道留待后续轮次。
  */
 class MainActivity : AppCompatActivity() {
 
@@ -36,6 +44,7 @@ class MainActivity : AppCompatActivity() {
         private const val FILTER_ALL = 0
         private const val FILTER_READY = 1
         private const val FILTER_PENDING = 2
+        private const val MAX_INSTRUCTION_ROWS = 50
     }
 
     // Shizuku-API 官方 demo 写法：binder 生命周期与授权结果监听器，onCreate 注册 / onDestroy 移除
@@ -44,10 +53,9 @@ class MainActivity : AppCompatActivity() {
     private val permissionResultListener =
         Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
 
-    // 管控页娱乐应用名单：仅本页临时状态，不持久化、不涉业务逻辑
-    private val entertainmentApps = mutableListOf<String>()
     private var statusFilter = FILTER_ALL
     private var capabilityFlags = listOf(false, false, false, false)
+    private var lastCheck: SelfCheckState? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +66,7 @@ class MainActivity : AppCompatActivity() {
         setupGuides()
         setupControlChips()
         setupStatusChips()
+        setupMineRows()
 
         val swipe = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
         swipe.setOnRefreshListener {
@@ -65,20 +74,11 @@ class MainActivity : AppCompatActivity() {
             swipe.isRefreshing = false
         }
 
-        // 管控页：娱乐应用名单可增删（仅本页临时状态，弹窗为底部样式）
-        findViewById<Button>(R.id.controlAdd).setOnClickListener { showAddAppDialog() }
+        // 管控页：从已安装应用列表勾选，本地持久化
+        findViewById<Button>(R.id.controlAdd).setOnClickListener { showInstalledAppPicker() }
         renderAppList()
-
-        // 指令页：点开日志（底部抽屉式弹窗）
-        findViewById<View>(R.id.instructionsLogHint).setOnClickListener {
-            findViewById<View>(R.id.logSheet).visibility = View.VISIBLE
-        }
-        findViewById<View>(R.id.logSheet).setOnClickListener {
-            it.visibility = View.GONE
-        }
-        findViewById<View>(R.id.logSheetClose).setOnClickListener {
-            findViewById<View>(R.id.logSheet).visibility = View.GONE
-        }
+        renderInstructionList()
+        refreshTodayUsage()
 
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
@@ -88,6 +88,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refresh() // 从系统设置页返回后自动复检
+        renderAppList()
+        renderInstructionList()
+        refreshTodayUsage()
     }
 
     override fun onDestroy() {
@@ -152,37 +155,41 @@ class MainActivity : AppCompatActivity() {
         select(0)
     }
 
-    /** 主操作键 / 右上圆形按钮 → 底部抽屉；抽屉三项为界面占位动作 */
+    /** 主操作键 / 右上圆形按钮 → 底部抽屉；三项只做 UI 与点击反馈 */
     private fun setupSheets() {
         val sheet = findViewById<View>(R.id.actionSheetOverlay)
         val lockOverlay = findViewById<View>(R.id.lockOverlay)
-        val openSheet = {
-            sheet.visibility = View.VISIBLE
-        }
-        val closeSheet = {
-            sheet.visibility = View.GONE
-        }
-        findViewById<View>(R.id.mainAction).setOnClickListener { openSheet() }
-        findViewById<View>(R.id.headerMore).setOnClickListener { openSheet() }
+        val closeSheet = { sheet.visibility = View.GONE }
+        findViewById<View>(R.id.mainAction).setOnClickListener { sheet.visibility = View.VISIBLE }
+        findViewById<View>(R.id.headerMore).setOnClickListener { sheet.visibility = View.VISIBLE }
         findViewById<View>(R.id.sheetScrim).setOnClickListener { closeSheet() }
 
         findViewById<View>(R.id.sheetRowLock).setOnClickListener {
             lockOverlay.visibility = View.VISIBLE
             closeSheet()
+            onActionSelected(getString(R.string.sheet_lock))
         }
         findViewById<View>(R.id.sheetRowUnlock).setOnClickListener {
             lockOverlay.visibility = View.GONE
             closeSheet()
+            onActionSelected(getString(R.string.sheet_unlock))
             refresh()
         }
-        findViewById<View>(R.id.sheetRowRefresh).setOnClickListener {
+        findViewById<View>(R.id.sheetRowFocus).setOnClickListener {
             closeSheet()
-            refresh()
+            onActionSelected(getString(R.string.sheet_focus))
         }
         findViewById<View>(R.id.lockRequest).setOnClickListener {
             lockOverlay.visibility = View.GONE
             refresh()
         }
+    }
+
+    /** 三项点击反馈：Toast + 写指令层日志 + 刷新指令记录列表 */
+    private fun onActionSelected(name: String) {
+        Toast.makeText(this, getString(R.string.action_selected, name), Toast.LENGTH_SHORT).show()
+        LocalLog.write(this, LocalLog.Layer.INSTRUCTION, "$name · 点击反馈")
+        renderInstructionList()
     }
 
     /** 四行能力的引导键：一步直达对应系统设置页 */
@@ -271,8 +278,181 @@ class MainActivity : AppCompatActivity() {
             findViewById<View>(R.id.rowShizuku).visibility
     }
 
+    /** 我的页四行真实可点：通道状态 / 规则包版本 / 日志导出 / 关于 */
+    private fun setupMineRows() {
+        val version = "v${BuildConfig.VERSION_NAME}"
+        findViewById<TextView>(R.id.mineAboutValue).text =
+            "${getString(R.string.app_name)} $version"
+        findViewById<View>(R.id.mineRowChannel).setOnClickListener {
+            showInfoSheet(getString(R.string.mine_channel), getString(R.string.info_channel_body))
+        }
+        findViewById<View>(R.id.mineRowRule).setOnClickListener {
+            showInfoSheet(getString(R.string.mine_rule_version), getString(R.string.info_rule_body))
+        }
+        findViewById<View>(R.id.mineRowAbout).setOnClickListener {
+            showInfoSheet(getString(R.string.mine_about), getString(R.string.info_about_body, version))
+        }
+        findViewById<View>(R.id.mineRowLog).setOnClickListener { exportLogs() }
+    }
+
+    /** 通用信息底部抽屉 */
+    private fun showInfoSheet(title: String, body: String) {
+        val text = TextView(this).apply {
+            text = body
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 15f
+            setPadding(32, 24, 32, 8)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(ScrollView(this).apply { addView(text) })
+            .setPositiveButton(R.string.cancel, null)
+            .create()
+        makeBottomSheet(dialog)
+        dialog.show()
+    }
+
+    /** 一键导出分享文本文件：合并三层日志，经 FileProvider 发出 ACTION_SEND */
+    private fun exportLogs() {
+        runCatching {
+            LocalLog.trim(this)
+            val dir = File(cacheDir, "export").apply { mkdirs() }
+            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA).format(Date())
+            val file = File(dir, "linsou-log-$stamp.txt")
+            file.writeText(LocalLog.exportText(this))
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.export_subject))
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(send, getString(R.string.export_chooser)))
+            Toast.makeText(this, getString(R.string.export_done), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 从已安装应用列表勾选娱乐应用，保存后本地持久化 */
+    private fun showInstalledAppPicker() {
+        val apps = EntertainmentApps.installedApps(this)
+        val chosen = EntertainmentApps.selected(this).toMutableSet()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 16, 32, 8)
+        }
+        apps.forEach { app ->
+            val check = CheckBox(this).apply {
+                text = "${app.label}\n${app.pkg}"
+                isChecked = app.pkg in chosen
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 14f
+                setPadding(0, 12, 0, 12)
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) chosen.add(app.pkg) else chosen.remove(app.pkg)
+                }
+            }
+            box.addView(check)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.control_picker_title)
+            .setView(ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.control_save) { _, _ ->
+                EntertainmentApps.save(this, chosen)
+                renderAppList()
+                refreshTodayUsage()
+                LocalLog.write(this, LocalLog.Layer.GUARD, "娱乐应用名单已保存，共 ${chosen.size} 项")
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        makeBottomSheet(dialog)
+        dialog.show()
+    }
+
+    private fun makeBottomSheet(dialog: AlertDialog) {
+        dialog.setOnShowListener {
+            dialog.window?.setGravity(Gravity.BOTTOM)
+            dialog.window?.setBackgroundDrawableResource(R.drawable.bg_sheet)
+        }
+    }
+
+    /** 娱乐应用名单渲染：一行应用名 + 包名 + 小移除键，移除即写回本地 */
+    private fun renderAppList() {
+        val list = findViewById<LinearLayout>(R.id.controlAppList)
+        list.removeAllViews()
+        val packages = EntertainmentApps.selected(this).sorted()
+        findViewById<View>(R.id.controlAppsEmpty).visibility =
+            if (packages.isEmpty()) View.VISIBLE else View.GONE
+        packages.forEach { pkg ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 8, 0, 8)
+            }
+            val label = TextView(this).apply {
+                text = "${EntertainmentApps.labelOf(this@MainActivity, pkg)}\n$pkg"
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 15f
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f,
+                )
+            }
+            val remove = Button(this).apply {
+                text = getString(R.string.control_remove)
+                setBackgroundResource(R.drawable.bg_small_button)
+                setTextColor(getColor(R.color.tab_text_selected))
+                textSize = 13f
+                setMinWidth(0)
+                setMinimumWidth(0)
+                setMinHeight(0)
+                setMinimumHeight(0)
+                setPadding(24, 12, 24, 12)
+                stateListAnimator = null
+                setOnClickListener {
+                    val next = EntertainmentApps.selected(this@MainActivity).toMutableSet()
+                    next.remove(pkg)
+                    EntertainmentApps.save(this@MainActivity, next)
+                    renderAppList()
+                    refreshTodayUsage()
+                }
+            }
+            row.addView(label)
+            row.addView(remove)
+            list.addView(row)
+        }
+    }
+
+    /** 指令页：读取本地指令日志，逐行显示，无记录时人话空状态 */
+    private fun renderInstructionList() {
+        val list = findViewById<LinearLayout>(R.id.instructionsLogList)
+        list.removeAllViews()
+        val lines = LocalLog.instructionLines(this)
+        findViewById<View>(R.id.instructionsEmpty).visibility =
+            if (lines.isEmpty()) View.VISIBLE else View.GONE
+        lines.take(MAX_INSTRUCTION_ROWS).forEach { line ->
+            list.addView(TextView(this).apply {
+                text = line
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 13f
+                setPadding(0, 8, 0, 8)
+            })
+        }
+    }
+
+    /** 今日娱乐时长：UsageStats 统计，权限未授予时给人话提示 */
+    private fun refreshTodayUsage() {
+        val minutes = UsageStatsReader.todayEntertainmentMinutes(this)
+        findViewById<TextView>(R.id.todayUsage).text = if (minutes == null) {
+            getString(R.string.today_need_permission)
+        } else {
+            UsageStatsReader.format(minutes)
+        }
+    }
+
     private fun refresh() {
         val s = SelfCheck.read(this)
+        logPermissionChange(s)
         val shizukuReady = s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11
         val deniedForever = s.shizukuServiceRunning && !s.shizukuPermissionGranted &&
             runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
@@ -337,6 +517,30 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.guideDeviceAdmin).visibility =
             if (s.deviceAdminActive) View.GONE else View.VISIBLE
         applyStatusFilter()
+        refreshTodayUsage()
+    }
+
+    /** 守护日志：权限状态变化与应用启动（启动由 GuardApp 记录） */
+    private fun logPermissionChange(now: SelfCheckState) {
+        val before = lastCheck
+        lastCheck = now
+        if (before == null) {
+            LocalLog.write(this, LocalLog.Layer.GUARD, "权限状态读取：${describe(now)}")
+        } else if (before != now) {
+            LocalLog.write(
+                this,
+                LocalLog.Layer.GUARD,
+                "权限状态变化：${describe(before)} → ${describe(now)}",
+            )
+        }
+    }
+
+    private fun describe(s: SelfCheckState): String = buildString {
+        append("Shizuku=")
+        append(if (s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11) "就绪" else "未就绪")
+        append(" 无障碍=").append(if (s.accessibilityEnabled) "已开启" else "未开启")
+        append(" 使用情况=").append(if (s.usageStatsGranted) "已授权" else "未授权")
+        append(" 设备管理员=").append(if (s.deviceAdminActive) "已激活" else "未激活")
     }
 
     /** 绿=正常 / 橙=待处理 / 灰=提示 / 红=异常（异常沿用橙色底、红色字） */
@@ -380,71 +584,6 @@ class MainActivity : AppCompatActivity() {
                 else -> R.drawable.dot_pending
             },
         )
-    }
-
-    /** 娱乐应用名单渲染：一行一名 + 小移除键，字号沿用规格 17/15/13sp */
-    private fun renderAppList() {
-        val list = findViewById<LinearLayout>(R.id.controlAppList)
-        list.removeAllViews()
-        findViewById<View>(R.id.controlAppsEmpty).visibility =
-            if (entertainmentApps.isEmpty()) View.VISIBLE else View.GONE
-        entertainmentApps.forEach { name ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 8, 0, 8)
-            }
-            val label = TextView(this).apply {
-                text = name
-                setTextColor(getColor(R.color.text_primary))
-                textSize = 15f
-                layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f,
-                )
-            }
-            val remove = Button(this).apply {
-                text = getString(R.string.control_remove)
-                setBackgroundResource(R.drawable.bg_small_button)
-                setTextColor(getColor(R.color.tab_text_selected))
-                textSize = 13f
-                setMinWidth(0)
-                setMinimumWidth(0)
-                setMinHeight(0)
-                setMinimumHeight(0)
-                setPadding(24, 12, 24, 12)
-                stateListAnimator = null
-                setOnClickListener {
-                    entertainmentApps.remove(name)
-                    renderAppList()
-                }
-            }
-            row.addView(label)
-            row.addView(remove)
-            list.addView(row)
-        }
-    }
-
-    /** 添加应用：底部抽屉式弹窗（原生 Dialog 贴底 + 大圆角白卡背景） */
-    private fun showAddAppDialog() {
-        val input = EditText(this).apply { hint = getString(R.string.control_add_hint) }
-        val dialog = AlertDialog.Builder(this)
-            .setView(input)
-            .setPositiveButton(R.string.control_add) { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isNotEmpty() && !entertainmentApps.contains(name)) {
-                    entertainmentApps.add(name)
-                    renderAppList()
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.window?.setGravity(Gravity.BOTTOM)
-            dialog.window?.setBackgroundDrawableResource(R.drawable.bg_sheet)
-        }
-        dialog.show()
     }
 
     /**

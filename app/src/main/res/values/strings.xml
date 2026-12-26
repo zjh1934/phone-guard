@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">phone-guard</string>
+    <!-- 桌面显示名 / 应用名：中文名定为琳守，包名与英文仓名不变 -->
+    <string name="app_name">琳守</string>
 
     <!-- 顶部标题与圆形按钮 -->
     <string name="header_status">状态</string>
@@ -45,70 +46,73 @@
     <string name="shizuku_pre_v11">Shizuku 版本太旧，不支持</string>
     <string name="shizuku_ready">服务在跑，已授权</string>
     <string name="section_today">今日娱乐时长</string>
-    <string name="today_placeholder">—（占位，待真机接入）</string>
+    <string name="today_need_permission">需要开启使用情况访问</string>
+    <string name="today_zero">0 分钟</string>
     <string name="section_mode">当前管控模式</string>
-    <string name="mode_placeholder">日常（占位）</string>
+    <string name="mode_daily">日常</string>
     <string name="chip_all">全部</string>
     <string name="chip_ready">已就绪</string>
     <string name="chip_pending">待处理</string>
 
-    <!-- 管控页（结构占位，导航真实） -->
+    <!-- 管控页 -->
     <string name="control_apps">娱乐应用名单</string>
-    <string name="control_apps_hint">暂无应用（结构占位）</string>
+    <string name="control_apps_hint">暂无已选应用，点「添加」从已安装应用中勾选</string>
     <string name="control_add">添加</string>
-    <string name="control_add_hint">输入应用名（仅本页临时保存）</string>
     <string name="control_remove">移除</string>
+    <string name="control_picker_title">选择娱乐应用</string>
+    <string name="control_save">保存</string>
     <string name="cancel">取消</string>
     <string name="control_rules">时段规则</string>
-    <string name="control_rules_hint">未设置（结构占位）</string>
+    <string name="control_rules_hint">暂无规则</string>
     <string name="control_lock_switch">锁机开关</string>
-    <string name="control_lock_switch_hint">关闭（结构占位）</string>
+    <string name="control_lock_switch_hint">未开启</string>
     <string name="control_chip_apps">应用</string>
     <string name="control_chip_rules">规则</string>
     <string name="control_group_title">管控设置</string>
-    <string name="control_group_subtitle">结构占位，业务未接入</string>
+    <string name="control_group_subtitle">从已安装应用中勾选，本地保存</string>
 
-    <!-- 指令页（结构占位） -->
+    <!-- 指令页 -->
     <string name="instructions_recent">最近指令记录</string>
-    <string name="instructions_columns">时间 / 内容 / 执行结果 / 回执状态</string>
-    <string name="instructions_empty">暂无指令记录（结构占位）</string>
-    <string name="instructions_log_hint">点开看日志（结构占位）</string>
+    <string name="instructions_columns">时间 / 内容 / 结果</string>
+    <string name="instructions_empty">暂无指令记录</string>
     <string name="instructions_log_title">指令日志</string>
-    <string name="instructions_log_body">时间 / 内容 / 执行结果 / 回执状态：暂无记录（结构占位）</string>
-    <string name="search_hint">搜索</string>
-    <string name="instructions_group_title">指令通道</string>
-    <string name="instructions_group_subtitle">规划态，未接入</string>
+    <string name="instructions_log_body">来自本地指令日志，保留最近 14 天</string>
+    <string name="instructions_group_title">指令记录</string>
+    <string name="instructions_group_subtitle">来自本地指令日志</string>
 
-    <!-- 我的页（设置类：搜索框 + 分组白卡列表） -->
-    <string name="mine_section">工程信息</string>
-    <string name="mine_channel">通道状态</string>
-    <string name="mine_channel_value">规划态，未接入</string>
-    <string name="mine_rule_version">规则包版本</string>
-    <string name="mine_rule_version_value">—</string>
-    <string name="mine_log_export">日志导出</string>
-    <string name="mine_log_export_value">占位，待接入</string>
-    <string name="mine_about">关于</string>
-    <string name="mine_about_value">phone-guard · 工程骨架</string>
+    <!-- 我的页 -->
     <string name="mine_group_title">设置与信息</string>
+    <string name="mine_channel">通道状态</string>
+    <string name="mine_channel_value">通道未连接</string>
+    <string name="mine_rule_version">规则包版本</string>
+    <string name="mine_rule_version_value">暂无规则包</string>
+    <string name="mine_log_export">日志导出</string>
+    <string name="mine_log_export_value">导出最近 14 天日志</string>
+    <string name="mine_about">关于</string>
+    <string name="mine_about_value">琳守</string>
+    <string name="info_channel_body">指令通道未连接，本地功能可正常使用。</string>
+    <string name="info_rule_body">暂无规则包，当前使用本地默认设置。</string>
+    <string name="info_about_body">中文名：琳守\n包名：com.zjh1934.phoneguard\n版本：%1$s</string>
+    <string name="export_subject">琳守本地日志</string>
+    <string name="export_chooser">分享日志</string>
+    <string name="export_done">日志已生成</string>
 
     <!-- 底部抽屉式弹窗 -->
     <string name="sheet_title">主操作</string>
-    <string name="sheet_subtitle">选择一项（界面占位，不含管控逻辑）</string>
+    <string name="sheet_subtitle">选择一项操作</string>
     <string name="sheet_lock">立即锁机</string>
-    <string name="sheet_lock_sub">显示全屏锁机界面占位</string>
+    <string name="sheet_lock_sub">显示锁机界面</string>
     <string name="sheet_unlock">申请解锁</string>
-    <string name="sheet_unlock_sub">关闭锁机界面占位</string>
-    <string name="sheet_refresh">重新自检</string>
-    <string name="sheet_refresh_sub">立即刷新四项能力状态</string>
+    <string name="sheet_unlock_sub">关闭锁机界面</string>
+    <string name="sheet_focus">专注模式</string>
+    <string name="sheet_focus_sub">专注模式开关</string>
+    <string name="action_selected">已选择：%1$s</string>
     <string name="chevron_desc">进入</string>
-    <string name="sheet_log_title">指令日志</string>
-    <string name="sheet_log_sub">时间 / 内容 / 执行结果 / 回执状态</string>
-    <string name="sheet_log_body">暂无记录（结构占位）</string>
 
-    <!-- 全屏锁机界面（占位） -->
-    <string name="lock_title">已锁机（界面占位）</string>
-    <string name="lock_condition">解锁条件：待规则包下发（占位）</string>
-    <string name="lock_remaining">剩余时间：—（占位）</string>
+    <!-- 全屏锁机界面 -->
+    <string name="lock_title">已锁机</string>
+    <string name="lock_condition">解锁条件：等待申请解锁</string>
+    <string name="lock_remaining">剩余时间：未设置</string>
     <string name="lock_request">申请解锁</string>
 
     <!-- 引导与系统设置 -->
@@ -118,5 +122,5 @@
     <string name="guide_usage_stats">打开使用情况访问设置</string>
     <string name="guide_device_admin">激活设备管理员</string>
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
-    <string name="accessibility_service_description">自检占位服务，不读取窗口内容、不执行动作</string>
+    <string name="accessibility_service_description">琳守无障碍服务，用于读取界面状态</string>
 </resources>
