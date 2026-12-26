@@ -15,7 +15,7 @@ phone-guard/
 ├── settings.gradle.kts             插件仓库、依赖仓库、模块包含（:app）
 ├── build.gradle.kts                根构建：AGP 8.6.1 / Kotlin 2.0.20（apply false）
 ├── gradle.properties               Gradle JVM 参数、AndroidX 开关
-├── gradle/wrapper/                  Gradle 8.7 wrapper（properties + jar）
+├── gradle/wrapper/                  Gradle 8.9 wrapper（properties + jar）
 ├── gradlew / gradlew.bat           官方 wrapper 启动脚本（gradlew 已标记可执行）
 └── app/                           唯一 Android 模块
 ```
