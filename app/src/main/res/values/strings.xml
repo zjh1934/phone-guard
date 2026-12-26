@@ -38,6 +38,9 @@
     <string name="control_apps">娱乐应用名单</string>
     <string name="control_apps_hint">暂无应用（结构占位）</string>
     <string name="control_add">添加</string>
+    <string name="control_add_hint">输入应用名（仅本页临时保存）</string>
+    <string name="control_remove">移除</string>
+    <string name="cancel">取消</string>
     <string name="control_rules">时段规则</string>
     <string name="control_rules_hint">未设置（结构占位）</string>
     <string name="control_lock_switch">锁机开关</string>
@@ -48,6 +51,8 @@
     <string name="instructions_columns">时间 / 内容 / 执行结果 / 回执状态</string>
     <string name="instructions_empty">暂无指令记录（结构占位）</string>
     <string name="instructions_log_hint">点开看日志（结构占位）</string>
+    <string name="instructions_log_title">指令日志</string>
+    <string name="instructions_log_body">时间 / 内容 / 执行结果 / 回执状态：暂无记录（结构占位）</string>
 
     <!-- 我的页（结构占位） -->
     <string name="mine_section">工程信息</string>

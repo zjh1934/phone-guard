@@ -39,8 +39,8 @@ app/
         ├── layout/
         │   ├── activity_main.xml   SwipeRefreshLayout + 白胶囊底栏 + 独立浮起主操作键 + 锁机层 include
         │   ├── page_status.xml     守护一句人话 + 四项能力状态行 + 今日娱乐时长 + 当前模式
-        │   ├── page_control.xml   娱乐应用名单 / 时段规则 / 锁机开关（结构占位）
-        │   ├── page_instructions.xml 最近指令记录（结构占位）
+        │   ├── page_control.xml   娱乐应用名单可增删容器 / 时段规则 / 锁机开关（结构占位）
+        │   ├── page_instructions.xml 最近指令记录 + 点开日志入口（结构占位）
         │   ├── page_mine.xml      通道状态 / 规则包版本 / 日志导出 / 关于（结构占位）
         │   └── view_lock_overlay.xml 全屏锁机界面：解锁条件 + 剩余时间 + 申请解锁入口（占位）
         ├── drawable/
@@ -84,7 +84,7 @@ app/
 - 视觉规格：浅色底、白卡片圆角 16dp、轻阴影；就绪绿 / 待处理橙 / 异常红；字号 17/15/13sp；白胶囊底栏悬浮安全区上方、选中项深色胶囊底；右下独立浮起主操作键与底栏不相连；不堆图标、不放大标题、不做全宽大按钮。
 - 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读（从设置页返回）+ Shizuku 三个监听器回调；引导一步直达设置，返回自动复检。
 - 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。
-- 管控 / 指令 / 我的三页为结构占位（导航真实可切），主操作键与全屏锁机界面为 UI 状态占位，**不含通道、规则包、管控业务逻辑**。
+- 管控 / 指令 / 我的三页为结构占位（导航真实可切）；管控页娱乐应用名单增删与指令页日志弹窗是 `MainActivity` 内的本地临时 UI 状态（不持久化、重启不保留），主操作键与全屏锁机界面为 UI 状态占位，**不含通道、规则包、管控业务逻辑**。
 
 ## CI 链路与发版链路
 

@@ -36,9 +36,12 @@
             android:textSize="@dimen/text_secondary" />
 
         <TextView
+            android:id="@+id/instructionsLogHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:background="@drawable/bg_small_button"
+            android:padding="8dp"
             android:text="@string/instructions_log_hint"
             android:textColor="@color/text_caption"
             android:textSize="@dimen/text_caption" />
