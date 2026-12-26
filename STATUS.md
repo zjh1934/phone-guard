@@ -1,7 +1,9 @@
 # STATUS · 工程状态
 
-更新时间：2026-12-26（Asia/Shanghai）
-当前阶段：**M1+M2 起步 / 规划与仓库骨架（本轮收工）**
+更新时间：2026-12-27（Asia/Shanghai）
+当前阶段：**M1+M2 起步 / 规划与仓库骨架（二次传令核验收工）**
+
+> 二次传令核验：目标仓 `zjh1934/phone-guard` 在收到本轮传令时**已存在且已含本轮全部骨架交付物**（非新建、非重名占用，未加后缀、未另建仓）。本轮以"核验既有交付 + push 复验 CI + 收工回填"作为唯一交付物，不重复造仓、不覆盖他人工作。
 
 ## 做了什么
 
@@ -37,3 +39,11 @@
 2. 设计指令签名规范（签名覆盖字段、nonce / 时间戳 / 序列号、验签失败处置）与规则包验签回滚状态机。
 3. 按里程碑接入 Shizuku / 无障碍 / UsageStats / 设备管理员，自检页从占位改为真实状态读取；同步更新 `CODEMAP.md`。
 4. 接入 Workers 实时中继、邮件兜底、ntfy 唤醒与私有仓状态归档；每条链路落地时同步更新 `STATUS.md` 与 `CODEMAP.md`。
+
+## 二次传令核验回执（2026-12-27）
+
+- 凭据核验：`/user` 返回 `zjh1934`，scope 含 `repo` + `workflow`，Actions 默认启用；凭据只用于本工程 GitHub 操作，未写入任何仓库文件、未回显。
+- 交付物逐项核验：四份文档、`app/` 单 Activity 自检页（Shizuku / 无障碍 / UsageStats / 设备管理员四项占位）、Gradle wrapper 与构建脚本、`.github/workflows/android-ci.yml`（push `main` → `assembleDebug` → `phone-guard-debug-apk` artifact）均在 `main` 落盘，逐项对齐传令要求。
+- CI 历史核验：失败 2 次（run 51971860470 SDK 步骤；run 51972024746 `Assemble debug APK` exit code 126，wrapper 无执行位），修复后连续成功；最新成功 run 的 `Assemble debug APK` 与 `Upload debug APK artifact` 两步均 success，artifact `phone-guard-debug-apk` 约 2.88 MB 且未过期。
+- 诊断手段边界：CI 日志下载端点（`results-receiver.actions.githubusercontent.com` / `productionresultssa*.blob.core.windows.net`）被出站策略以 `policy_default_denied` 拒绝，失败原因依据 job step 结论、check-run annotations 与修复后实跑验证推定，**未读到失败步骤日志原文**；工作区 `ci_logs.zip` 实为该 403 拒绝 JSON，不是构建日志，不作为证据使用。
+- 本轮 push 触发的 CI 复验结果：见收工时回填的 run 结论。
