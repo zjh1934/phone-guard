@@ -13,7 +13,7 @@ phone-guard/
 ├── .gitignore                     Android/Gradle 忽略项
 ├── .github/workflows/android-ci.yml   CI：debug APK 构建 + artifact 上传
 ├── settings.gradle.kts             插件仓库、依赖仓库、模块包含（:app）
-├── build.gradle.kts                根构建：AGP 8.5.2 / Kotlin 2.0.20（apply false）
+├── build.gradle.kts                根构建：AGP 8.6.1 / Kotlin 2.0.20（apply false）
 ├── gradle.properties               Gradle JVM 参数、AndroidX 开关
 ├── gradle/wrapper/                  Gradle 8.7 wrapper（properties + jar）
 ├── gradlew / gradlew.bat           官方 wrapper 启动脚本（gradlew 已标记可执行）
@@ -45,7 +45,7 @@ app/
 
 ## CI 链路
 
-`push/PR → main` 或 `workflow_dispatch` → `actions/checkout@v4` → `actions/setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 35 → `gradle/actions/setup-gradle@v4`(读 wrapper) → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`，不依赖 wrapper 脚本执行位）→ 失败上传 `ci-build-log` / 成功上传 `phone-guard-debug-apk`（`actions/upload-artifact@v4`）。
+`push/PR → main` 或 `workflow_dispatch` → `actions/checkout@v4` → `actions/setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `gradle/actions/setup-gradle@v4`(读 wrapper) → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`，不依赖 wrapper 脚本执行位）→ 失败上传 `ci-build-log` / 成功上传 `phone-guard-debug-apk`（`actions/upload-artifact@v4`）。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

@@ -30,7 +30,7 @@
 
 ## 本轮骨架
 
-- Android 工程（Kotlin，单 Activity 自检页占位，显示 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态），Gradle 8.7 / AGP 8.5.2 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
+- Android 工程（Kotlin，单 Activity 自检页占位，显示 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
 - `.github/workflows/android-ci.yml`：检出 → JDK 17 → runner 预置 `sdkmanager` 装 platform 35 → Gradle → `assembleDebug` → 上传 `app-debug.apk` 为 artifact。
 - 四份规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`。
 
