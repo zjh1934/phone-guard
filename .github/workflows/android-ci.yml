@@ -30,13 +30,24 @@ jobs:
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
           echo "using sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          "$SDKMANAGER" --install "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" > /dev/null
 
       - name: Set up Gradle (wrapper version)
         uses: gradle/actions/setup-gradle@v4
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        # bash 显式调用规避 wrapper 无执行位；pipefail 保证 tee 不吞掉构建失败
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon --stacktrace assembleDebug 2>&1 | tee build.log
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-build-log
+          path: build.log
+          if-no-files-found: warn
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4

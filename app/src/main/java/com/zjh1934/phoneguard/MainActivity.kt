@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
         appendLine("[ ] UsageStats 采集")
         appendLine("[ ] 设备管理员")
         appendLine("[ ] Workers 实时指令中继")
+        appendLine("[ ] ntfy 唤醒通道")
         appendLine("[ ] 邮件兜底")
         appendLine("[ ] 私有仓状态归档")
         appendLine("[ ] 指令全签名 / 规则包验签回滚")
