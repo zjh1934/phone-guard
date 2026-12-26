@@ -4,12 +4,47 @@
     android:layout_height="match_parent"
     android:padding="20dp">
 
-    <TextView
-        android:id="@+id/selfCheckText"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:fontFamily="monospace"
-        android:lineSpacingExtra="4dp"
-        android:textSize="14sp" />
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/selfCheckText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:lineSpacingExtra="4dp"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/shizukuGuideButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/guide_shizuku_open"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/accessibilityGuideButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/guide_accessibility"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/usageStatsGuideButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/guide_usage_stats"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/deviceAdminGuideButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/guide_device_admin"
+            android:visibility="gone" />
+
+    </LinearLayout>
 
 </ScrollView>

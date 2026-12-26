@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">phone-guard</string>
+    <string name="guide_shizuku_open">打开 / 获取 Shizuku</string>
+    <string name="guide_shizuku_permission">请求 Shizuku 授权</string>
+    <string name="guide_accessibility">打开无障碍设置</string>
+    <string name="guide_usage_stats">打开使用情况访问设置</string>
+    <string name="guide_device_admin">激活设备管理员</string>
+    <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
+    <string name="accessibility_service_description">自检占位服务，不读取窗口内容、不执行动作</string>
 </resources>

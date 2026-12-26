@@ -2,7 +2,7 @@
 
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
-> 当前阶段：**M1+M2 起步**。本轮只做规划与仓库骨架，**不含业务代码**。
+> 当前阶段：**M2 深化 / 端侧自检真实化**。通道（Workers 中继、邮件兜底、ntfy 唤醒、归档）仍为规划态，**不碰通道**。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 
 ## 架构分层
@@ -30,7 +30,7 @@
 
 ## 本轮骨架
 
-- Android 工程（Kotlin，单 Activity 自检页占位，显示 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
+- Android 工程（Kotlin，单 Activity 自检页真实读取 Shizuku / 无障碍 / UsageStats / 设备管理员四项状态，未就绪项提供一步到位引导按钮，界面保持简单占位风格），Gradle 8.9 / AGP 8.6.1 / Kotlin 2.0.20 / JDK 17 / compileSdk 35 / minSdk 26。
 - `.github/workflows/android-ci.yml`：检出 → JDK 17 → runner 预置 `sdkmanager` 装 platform 35 → Gradle → `assembleDebug` → 上传 `app-debug.apk` 为 artifact。
 - 四份规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`。
 
