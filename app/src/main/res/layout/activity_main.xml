@@ -87,19 +87,27 @@
         </ScrollView>
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
-    <!-- 白色悬浮胶囊底栏：图标 + 文字，选中项浅蓝胶囊底 -->
+    <!-- 底栏同排：白色悬浮胶囊（四页签）+ 右侧蓝色圆球，照 FluxDown 交互 -->
     <LinearLayout
-        android:id="@+id/bottomBar"
+        android:id="@+id/bottomBarRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:layout_marginStart="@dimen/bar_margin"
         android:layout_marginEnd="@dimen/bar_margin"
         android:layout_marginBottom="@dimen/bar_bottom_margin"
-        android:background="@drawable/bg_capsule"
-        android:elevation="6dp"
-        android:orientation="horizontal"
-        android:padding="4dp">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/bottomBar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@drawable/bg_capsule"
+            android:elevation="6dp"
+            android:orientation="horizontal"
+            android:padding="4dp">
 
         <LinearLayout
             android:id="@+id/tabStatus"
@@ -217,39 +225,22 @@
                 android:textColor="@color/tab_text_normal"
                 android:textSize="@dimen/text_caption" />
         </LinearLayout>
+        </LinearLayout>
+
+        <!-- 底栏胶囊右侧同排的蓝色圆球：点按=申请解锁，长按=上行弹出选择菜单 -->
+        <ImageButton
+            android:id="@+id/mainAction"
+            android:layout_width="@dimen/fab_size"
+            android:layout_height="@dimen/fab_size"
+            android:layout_marginStart="@dimen/card_gap"
+            android:background="@drawable/bg_fab"
+            android:contentDescription="@string/main_action_desc"
+            android:elevation="8dp"
+            android:longClickable="true"
+            android:padding="14dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_fab_lock"
+            android:stateListAnimator="@null" />
     </LinearLayout>
-
-    <!-- 右下独立蓝色圆形主操作键，键内放锁图标，与胶囊底栏分离 -->
-    <ImageButton
-        android:id="@+id/mainAction"
-        android:layout_width="@dimen/fab_size"
-        android:layout_height="@dimen/fab_size"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="@dimen/fab_bottom_margin"
-        android:background="@drawable/bg_fab"
-        android:contentDescription="@string/main_action_desc"
-        android:elevation="8dp"
-        android:padding="14dp"
-        android:scaleType="fitCenter"
-        android:src="@drawable/ic_fab_lock"
-        android:stateListAnimator="@null" />
-
-    <!-- 底部抽屉式弹窗：默认隐藏，点击主操作键 / 右上圆形按钮 / 日志入口拉起 -->
-    <include
-        android:id="@+id/actionSheetOverlay"
-        layout="@layout/view_action_sheet"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:elevation="14dp"
-        android:visibility="gone" />
-
-    <include
-        android:id="@+id/lockOverlay"
-        layout="@layout/view_lock_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:elevation="18dp"
-        android:visibility="gone" />
 
 </FrameLayout>

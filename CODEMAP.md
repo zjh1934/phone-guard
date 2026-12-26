@@ -6,7 +6,7 @@
 
 ```
 phone-guard/
-├── README.md                      项目简介（中文名琳守）、架构分层、工程纪律、构建与下载方式
+├── README.md                      项目简介（中文名安守）、架构分层、工程纪律、构建与下载方式
 ├── STATUS.md                      每轮收工状态：做了什么/验证到哪层/卡在哪/下一步
 ├── CODEMAP.md                     本文件
 ├── docs/ARCHITECTURE.md           详细架构、签名规范、链路与里程碑
@@ -28,42 +28,45 @@ phone-guard/
 app/
 ├── build.gradle.kts               applicationId / SDK 版本 / buildConfig / 条件式发布签名 / 依赖
 └── src/main/
-    ├── AndroidManifest.xml         GuardApp + MainActivity + 自适应图标 + ShizukuProvider
-    │                              + FileProvider + 无障碍服务 + 设备管理员接收器
-    │                              + PACKAGE_USAGE_STATS 权限声明
+    ├── AndroidManifest.xml         GuardApp + MainActivity + InterceptActivity + 自适应图标
+    │                              + ShizukuProvider + FileProvider + 无障碍服务
+    │                              + 设备管理员接收器 + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW
     ├── java/com/zjh1934/phoneguard/
     │   ├── GuardApp.kt            应用入口：崩溃日志接管、应用启动守护日志、14 天窗口清理
-    │   ├── MainActivity.kt        四页签导航、chip 筛选、真实状态刷新、引导、底部抽屉、
-    │   │                          名单勾选、指令记录列表、日志导出、我的页四行点击
+    │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、蓝球点按/长按上行菜单、
+    │   │                          名单勾选、指令记录列表、日志导出、口令、抽查、我的页各行点击
+    │   ├── GuardAccessibilityService.kt  无障碍前台监测（TYPE_WINDOW_STATE_CHANGED → 拦截
+    │   │                          → 回桌面 → 拉起提示页）+ takeScreenshot 手动抽查截图
+    │   ├── GuardEngine.kt         相对锁判定：娱乐名单命中 + 永不拦截白名单 + 临时豁免
+    │   ├── InterceptActivity.kt   安守提示页：人话说明 + 申请解锁 + 剩余时长 + 特权口令
+    │   ├── PrivilegePass.kt       特权口令本地规则（格式/有效期字段预留）+ 30 分钟豁免
     │   ├── LocalLog.kt            本地日志：指令/守护/崩溃三层、按天分文件、14 天环形保留、导出文本
     │   ├── EntertainmentApps.kt   内置娱乐包名表 + 勾选名单持久化（SharedPreferences）+ 已安装应用查询
     │   ├── UsageStatsReader.kt    UsageStats 今日娱乐时长统计与格式化
     │   ├── SelfCheck.kt           四项真实状态读取（Shizuku/无障碍/UsageStats/设备管理员）
-    │   ├── GuardAccessibilityService.kt  无障碍服务（空实现，仅供状态检测）
     │   └── GuardDeviceAdminReceiver.kt   设备管理员接收器（空实现，仅供状态检测）
     └── res/
         ├── layout/
-        │   ├── activity_main.xml  顶部标题 + 右上圆形按钮、SwipeRefreshLayout、白胶囊底栏
-        │   │                      （正式图标 + 文字，浅蓝选中）、蓝色圆形锁键、
-        │   │                      动作抽屉 / 锁机层 include
-        │   ├── page_status.xml     大状态卡一句人话 + chip 组 + 四项能力行（图标块/状态点/
-        │   │                      状态胶囊/引导键）+ 今日娱乐时长 + 当前模式（日常）
+        │   ├── activity_main.xml  顶部标题 + 右上圆形按钮、SwipeRefreshLayout、底栏同排：
+        │   │                      白胶囊（正式图标 + 文字，浅蓝选中）+ 右侧蓝色圆球
+        │   ├── activity_intercept.xml 安守提示页：说明 + 被拦应用 + 剩余时长 + 申请解锁/口令
+        │   ├── page_status.xml     首页高频：守护状态一句人话 + 四项能力行 +
+        │   │                      今日娱乐时长/当前模式/申请解锁入口（无 chip 组）
         │   ├── page_control.xml   chip 组 + 分组白卡（娱乐应用名单增删）+ 规则分组
         │   ├── page_instructions.xml 分组白卡 + 本地指令日志记录列表 + 空状态
-        │   ├── page_mine.xml      分组白卡列表四行（通道/规则包/日志导出/关于），均可点
-        │   ├── view_action_sheet.xml 底部抽屉：立即锁机 / 申请解锁 / 专注模式
-        │   └── view_lock_overlay.xml 全屏锁机界面：解锁条件 + 剩余时间 + 申请解锁入口
+        │   ├── page_mine.xml      分组白卡列表六行（通道/规则包/日志导出/特权口令/守护抽查/关于）
+        │   └── view_action_menu.xml 长按蓝球在上方「上行弹出」的三项选择菜单
         ├── drawable/
         │   ├── ic_launcher_foreground.xml / ic_launcher_background.xml
-        │   │                      Logo 自适应图标前景（盾牌+心+锁孔）/ 蓝色背景，108dp 网格
-        │   ├── ic_fab_lock.xml    主操作键内白色锁矢量
+        │   │                      安守 Logo 自适应图标前景（盾牌+心+锁孔）/ 蓝色背景，108dp 网格
+        │   ├── ic_fab_lock.xml    蓝球内白色锁矢量
         │   ├── ic_tab_status.xml / ic_tab_control.xml / ic_tab_instructions.xml / ic_tab_mine.xml
         │   │                      正式页签矢量：盾牌 / 锁 / 纸飞机 / 人像
         │   ├── bg_card.xml        白卡片圆角 24dp
         │   ├── bg_capsule.xml     白色胶囊底栏
         │   ├── bg_tab_selected.xml 选中项浅蓝胶囊底
         │   ├── bg_small_button.xml 小引导键 / 小入口键
-        │   ├── bg_fab.xml         蓝色圆形主操作键
+        │   ├── bg_fab.xml         蓝色圆球
         │   ├── bg_chip.xml / bg_chip_selected.xml chip 未选中 / 选中（蓝边浅蓝底）
         │   ├── bg_circle_button.xml / bg_icon_block.xml / bg_sheet.xml
         │   │                      右上圆形按钮 / 行内小圆角图标块 / 抽屉上圆角
@@ -77,18 +80,19 @@ app/
         │                      默认密度 PNG，用代码按矢量设计渲染，小尺寸可辨认
         ├── xml/
         │   ├── file_paths.xml     FileProvider 分享路径（cache-path: export/）
-        │   ├── accessibility_service_config.xml  无障碍服务自检配置
+        │   ├── accessibility_service_config.xml  无障碍配置（typeAllMask + canRetrieveWindowContent
+        │   │                      + canTakeScreenshot，截图能力 API 30+）
         │   └── device_admin_policies.xml         设备管理员策略声明
         └── values/
             ├── colors.xml         蓝色主题、浅色底、白卡片、状态色与文字色
             ├── dimens.xml         圆角 24dp、字号 17/15/13sp、图标块与圆形键尺寸
-            ├── strings.xml        全量人话文案（app_name=琳守）
+            ├── strings.xml        全量人话文案（app_name=安守）
             └── styles.xml         Theme.PhoneGuard（AppCompat DayNight NoActionBar）
 ```
 
 ## 内置娱乐应用包名表
 
-`EntertainmentApps.kt` 的 `BUILT_IN` 是本轮内置的常见娱乐应用包名表，**只有包名、无外部素材**，来源为各应用公开的包名常识，用于 UsageStats 统计口径；用户从已安装应用勾选的名单存于 `SharedPreferences(entertainment_apps)`，两者取并集为 `effective()` 统计口径。后续如需扩充只改 `BUILT_IN` 与用户名单，不动统计逻辑。
+`EntertainmentApps.kt` 的 `BUILT_IN` 是内置的常见娱乐应用包名表，**只有包名、无外部素材**，来源为各应用公开的包名常识，用于 UsageStats 统计口径；用户从已安装应用勾选的名单存于 `SharedPreferences(entertainment_apps)`，两者取并集为 `effective()` 统计口径。相对锁判定同样使用 `effective()`，增删名单即改变拦截目标。
 
 | 包名 | 应用 | 包名 | 应用 |
 |---|---|---|---|
@@ -105,11 +109,30 @@ app/
 
 统计实现：`UsageStatsReader.todayEntertainmentMinutes()` 用 `UsageStatsManager.queryUsageStats(INTERVAL_DAILY, 今日0点, 当前)` 累加命中包名 `totalTimeInForeground`，换算为分钟；使用前先由 `SelfCheck.read()` 确认使用情况访问已授权，未授权时状态页显示「需要开启使用情况访问」。
 
+## 相对锁：永不拦截白名单与豁免机制
+
+`GuardEngine.kt`：
+
+- `shouldIntercept(context, pkg)` = `!isNeverIntercept` ∧ `!PrivilegePass.isExempt` ∧ `pkg in EntertainmentApps.effective(context)`。
+- `isNeverIntercept` 依次判定：安守自身（`context.packageName`）→ Muse 包名前缀（`com.facebook.stella`、`com.facebook.muse` 及 `.子包`，查不到完整名单即由前缀 + 白名单机制兜底；`com.facebook.stella` 为 Meta AI/Muse 的 Android 包名）→ `SYSTEM_WHITELIST`（电话 `com.android.dialer`/`com.google.android.dialer`/`com.android.phone` 等、短信 `com.google.android.apps.messaging`/`com.android.mms` 等、常见桌面、`com.android.systemui`/权限控制器/`com.android.settings`）→ 动态解析的当前默认桌面（`ACTION_MAIN` + `CATEGORY_HOME`）。
+- `GuardAccessibilityService` 只处理 `TYPE_WINDOW_STATE_CHANGED` 取包名，命中后 `performGlobalAction(GLOBAL_ACTION_HOME)` 再以 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP` 拉起 `InterceptActivity`（传 `EXTRA_PACKAGE`）；同包名 1500ms 节流；拦截事件写守护层日志。
+- `SYSTEM_ALERT_WINDOW` 权限用于 Android 10+ 从无障碍服务后台拉起提示页（AppLock / Lockout 同样要求），需用户在系统设置授予。
+- 豁免期内不产生拦截；拦截页的「剩余时长」在无豁免时显示「暂无额度设置」，豁免时显示剩余分钟。
+
+## 特权口令：本地规则与字段预留
+
+`PrivilegePass.kt`：
+
+- `PasscodeRule` 含 `format` / `validFrom` / `validUntil` / `serverSigned` / `source` 五个字段；本轮 `LOCAL_RULE` 格式 `[A-Za-z0-9]{8,16}`、`validFrom=0`、`validUntil=Long.MAX_VALUE`、`serverSigned=false`、`source=local`。**服务端下发验签规则下轮接通道**，届时覆盖该规则对象并打开 `serverSigned` 验签分支。
+- `verify()` 本地规则 = 格式 + 末位校验位（前面字符码和 mod 10）+ 有效期字段；「口令正确」本轮即「通过本地规则」，**仓库不落任何口令明文或散列**，不回显。
+- 通过 → `grant()` 写入 `SharedPreferences(privilege_pass)` 的 `exempt_until = now + 30min`，并写守护日志；`isExempt()` / `remainingMinutes()` 供拦截判定、拦截页与「查看今日守护」读取。口令未通过也记守护日志。
+- 输入入口：我的页「特权口令」行、长按蓝球菜单「输入特权口令」、拦截页「输入特权口令」；三处均走同一个 `verify` → `grant` 路径。
+
 ## 依赖与借鉴来源（新增依赖逐条注明来源与用途）
 
 | 依赖 / action | 来源 | 用途 |
 |---|---|---|
-| `androidx.core:core-ktx:1.13.1`（本轮新增） | AndroidX，Apache-2.0 | `FileProvider` 生成日志导出 txt 的 content URI 供 `ACTION_SEND` 分享 |
+| `androidx.core:core-ktx:1.13.1` | AndroidX，Apache-2.0 | `FileProvider` 生成日志导出 txt 的 content URI 供 `ACTION_SEND` 分享 |
 | `androidx.swiperefreshlayout:swiperefreshlayout:1.1.0` | AndroidX，Apache-2.0 | 下拉刷新 |
 | `dev.rikka.shizuku:api:13.1.5` | [RikkaApps/Shizuku-API](https://github.com/RikkaApps/Shizuku-API)，Maven Central，MIT | `pingBinder()`、`isPreV11()`、`checkSelfPermission()`、`requestPermission()`、binder 生命周期监听器 |
 | `dev.rikka.shizuku:provider:13.1.5` | 同上（官方要求支持 Shizuku 时必加） | `rikka.shizuku.ShizukuProvider`，AAR 清单自动合并 `API_V23` 权限与 `V3_SUPPORT` 元数据 |
@@ -117,8 +140,13 @@ app/
 | `softprops/action-gh-release@v2` | [softprops/action-gh-release](https://github.com/softprops/action-gh-release)，MIT | 创建 GitHub Release 并上传 APK 资源 |
 | `actions/checkout@v4` / `actions/setup-java@v4` / `gradle/actions/setup-gradle@v4` / `actions/upload-artifact@v4` | GitHub / Gradle 官方 action | 检出、JDK 17、Gradle 缓存、artifact 上传 |
 
-**借鉴的开源/官方写法（未引入额外依赖）**
+**借鉴的开源/官方写法（仅借鉴机制，未引入其代码、依赖或素材）**
 
+- **开源锁机应用「Lockout」**（Android app locker，README *How it works*）：`AccessibilityService` 收到 `TYPE_WINDOW_STATE_CHANGED` 后由纯函数在事件到达瞬间判定锁目标、零轮询，命中即 `GLOBAL_ACTION_HOME` 再拉起 BlockActivity。本工程 `GuardAccessibilityService` + `GuardEngine.shouldIntercept` + `InterceptActivity` 采用同一条链路；名单判定走 SharedPreferences 内存读。
+- **开源应用锁「AppLock」**（Kotlin + Jetpack Compose；[GitCode 镜像解析](https://gitcode.com/gh_mirrors/applock1/AppLock) 与 [Gitee 自我约束型 AppLock](https://gitee.com/yaodongh/applock)）：`AppWatchService` 用 `AccessibilityService.TYPE_WINDOW_STATE_CHANGED` 监测前台包名，锁定目标一出现即用自己的全屏 Activity 覆盖；前台窗口变化 + 命中后展示反馈页 + 阻断事件日志。本工程安守提示页与拦截日志按该思路实现。
+- **开源「Touch Blocker」**（Flutter + Kotlin 原生）：事件驱动前台检测（`TYPE_WINDOW_STATE_CHANGED`）、包名集合 O(1) 判定、`SharedPreferences` StringSet 名单持久化与 `onServiceConnected` 缓存。本工程名单持久化与事件驱动判定沿用该通行写法。
+- Android 官方 `AccessibilityService#takeScreenshot(int, Executor, TakeScreenshotCallback)`、`AccessibilityService.ScreenshotResult#getHardwareBuffer/getColorSpace`、`Bitmap.wrapHardwareBuffer`（API 30+）与 `AccessibilityServiceInfo` 的 `android:canTakeScreenshot` / `CAPABILITY_CAN_TAKE_SCREENSHOT`：用于我的页「守护抽查」手动截图，PNG 写入 `filesDir/screenshots/`；配置见 `accessibility_service_config.xml`。
+- Android 官方「Create an accessibility service」指南：`accessibility_service_config.xml` 配置 `canRetrieveWindowContent` 与事件类型；本工程不读取窗口层级、不执行手势。
 - Shizuku 权限检查与监听器注册/注销：[Shizuku-API README Guide](https://github.com/RikkaApps/Shizuku-API#guide) 与 `demo/.../DemoActivity.java`；`ShizukuProvider` 声明取自官方 demo 的 `AndroidManifest.xml`。
 - 无障碍是否开启：AOSP SettingsLib `AccessibilityUtils#getEnabledServicesFromSettings`（读 `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES`，按 `ComponentName` 匹配）。
 - UsageStats 权限：`AppOpsManager.checkOpNoThrow(OPSTR_GET_USAGE_STATS, ...)` 通行开源写法（对照 AOSP `UsageStatsService#hasPermission` 的 `MODE_DEFAULT` 回落语义）；时长读取用 Android 官方 `UsageStatsManager` API。
@@ -126,20 +154,19 @@ app/
 - 文件分享：Android 官方 `FileProvider` + `Intent.createChooser(ACTION_SEND)`；`cache-path` 限定在 `cacheDir/export/`。
 - 崩溃捕获：`Thread.setDefaultUncaughtExceptionHandler` 通行写法，记录后交回系统默认处理器。
 - 界面结构（状态点、胶囊底栏、卡片、下拉刷新）用 Android 原生 View + AndroidX SwipeRefreshLayout 实现，未引入 UI 框架或图标库。
-- **界面语言参照：FluxDown**（用户提供的视觉参照物，仅用于同构落地：悬浮胶囊四页签、浅蓝选中、独立蓝色圆形主操作键、24dp 白卡片、图标块 + 状态胶囊、顶部标题 + 右上圆形按钮、chip 组、底部抽屉）。仅作视觉参照，**未引入其代码、依赖或素材**；Logo、页签图标与行内图标均为本工程自绘矢量 / 文字块，无外部图标库。
+- **界面语言参照：FluxDown**（用户提供的视觉参照物，仅用于同构落地：悬浮胶囊四页签、浅蓝选中、胶囊右侧同排蓝色圆球、点按/长按上行菜单、24dp 白卡片、图标块 + 状态胶囊、顶部标题 + 右上圆形按钮、chip 组、底部抽屉）。仅作视觉参照，**未引入其代码、依赖或素材**；Logo、页签图标与行内图标均为本工程自绘矢量 / 文字块，无外部图标库。
 
 ## 关键约定
 
-- 中文名固定「琳守」（桌面显示名、关于页、README 标题）；包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.3`，关于页读 `BuildConfig.VERSION_NAME`。
+- 中文名固定「安守」（桌面显示名、关于页、README 标题）；包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.4`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
-- 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；右下独立蓝色圆形锁键与底栏分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；分段筛选 chip 组选中蓝边浅蓝底；弹窗底部抽屉式；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框按本轮写死要求移除。**
-- 四页卡片行同构：状态页 / 管控页 / 指令页 / 我的页 / 动作抽屉的列表行均为「左侧小圆角图标块（浅蓝底单字）→ 标题 + 副标题 → 右侧（状态胶囊 / 小键 / 右箭头）」；图标块与右箭头用 TextView 文字块 / 字符实现，不引入图标库、不堆图标。
-- 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读（从设置页返回）+ Shizuku 三个监听器回调；引导一步直达设置，返回自动复检；状态页 chip 组按就绪/待处理过滤四项能力行。
-- 主操作键语义：蓝色圆形键内放锁图标，点击弹出底部抽屉「立即锁机 / 申请解锁 / 专注模式」；本轮只做 UI 与点击反馈（Toast + 指令层日志 + 锁机界面），管控业务后续轮次接入。
-- 本地日志：三层写入 `filesDir/logs/`，文件名 `层-yyyy-MM-dd.log`，`LocalLog.trim()` 在应用启动与导出前清理 14 天窗口之外的文件；守护层记录权限状态变化与应用启动，指令层记录主操作抽屉点击反馈，崩溃层由 `GuardApp` 未捕获异常处理器写入；导出合并三层文本到 `cacheDir/export/` 经 FileProvider 分享。
+- 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；弹窗底部抽屉式；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除。**
+- **主操作蓝球语义写死**：点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
+- 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读 + Shizuku 三个监听器回调；引导一步直达设置，返回自动复检。**状态页 chip 筛选组与刷新提示已移出首页**，四项能力行全量展示。
+- 本地日志：三层写入 `filesDir/logs/`，文件名 `层-yyyy-MM-dd.log`，`LocalLog.trim()` 在应用启动与导出前清理 14 天窗口之外的文件；守护层记录权限状态变化、应用启动、拦截事件、口令校验/豁免、抽查截图结果；指令层记录申请解锁；崩溃层由 `GuardApp` 未捕获异常处理器写入；导出合并三层文本到 `cacheDir/export/` 经 FileProvider 分享。
 - 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。
-- 管控 / 指令 / 我的三页本轮为真实本地交互：名单增删与持久化、指令记录列表、四行点击反馈与日志导出；通道、规则包与管控业务仍未接入，界面写人话状态（「通道未连接」「暂无规则包」「暂无指令记录」等），不含「已实现」的误导表述。
+- 通道、规则包与服务端下发口令验签、自动抽查回传尚未接入，界面写人话状态（「通道未连接」「暂无规则包」「暂无指令记录」「暂无额度设置」等），不含「已实现」的误导表述。
 
 ## CI 链路与发版链路
 

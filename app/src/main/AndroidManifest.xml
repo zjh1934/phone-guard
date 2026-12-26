@@ -7,6 +7,9 @@
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- 显示在其他应用上层：Android 10+ 从无障碍服务后台拉起拦截提示页所需（AppLock/Lockout 同样要求） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
     <application
         android:name=".GuardApp"
         android:allowBackup="true"
@@ -24,6 +27,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 安守提示页：娱乐应用被拦截时由无障碍服务拉起 -->
+        <activity
+            android:name=".InterceptActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.PhoneGuard" />
 
         <!-- Shizuku-API 官方 demo 写法：Shizuku server 通过此 Provider 送入 binder。
              provider AAR 的清单已自动合并 API_V23 权限与 V3_SUPPORT 元数据。 -->
@@ -46,7 +57,7 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- 无障碍服务：系统绑定，用于自检读取开启状态 -->
+        <!-- 无障碍服务：前台应用监测（相对锁拦截）与手动抽查截图 -->
         <service
             android:name=".GuardAccessibilityService"
             android:exported="true"

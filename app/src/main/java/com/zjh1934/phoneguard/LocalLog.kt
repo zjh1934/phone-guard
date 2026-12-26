@@ -67,7 +67,7 @@ object LocalLog {
     /** 导出文本：三层日志按层分节合并 */
     fun exportText(context: Context): String {
         val sb = StringBuilder()
-        sb.append("琳守 本地日志导出\n")
+        sb.append("安守 本地日志导出\n")
         sb.append("导出时间：").append(fullFmt.format(Date())).append('\n')
         sb.append("保留范围：最近 ").append(KEEP_DAYS).append(" 天\n")
         Layer.values().forEach { layer ->

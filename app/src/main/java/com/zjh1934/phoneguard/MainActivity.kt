@@ -4,15 +4,20 @@ import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -27,10 +32,10 @@ import java.util.Locale
 
 /**
  * 四页签界面（FluxDown 界面语言 / 总工规格）：
- * 白色悬浮胶囊底栏（正式图标 + 文字）+ 右下独立蓝色圆形锁键；
- * 状态页读 SelfCheck 的真实状态与 UsageStats 今日娱乐时长；
- * 管控页名单本地持久化、指令页读本地指令日志、我的页四行真实可点。
- * 弹窗统一为底部抽屉式；管控业务与通道留待后续轮次。
+ * 白色悬浮胶囊底栏（正式图标 + 文字）+ 右侧同排蓝色圆球；
+ * 点按蓝球=申请解锁入口，长按=上行弹出选择菜单（申请解锁/输入特权口令/查看今日守护）。
+ * 状态页读真实状态与 UsageStats 今日娱乐时长；管控页名单本地持久化、
+ * 指令页读本地指令日志、我的页各行真实可点。用户界面只做查看与申请。
  */
 class MainActivity : AppCompatActivity() {
 
@@ -41,9 +46,6 @@ class MainActivity : AppCompatActivity() {
         private const val LEVEL_PENDING = 1
         private const val LEVEL_ERROR = 2
         private const val LEVEL_HINT = 3
-        private const val FILTER_ALL = 0
-        private const val FILTER_READY = 1
-        private const val FILTER_PENDING = 2
         private const val MAX_INSTRUCTION_ROWS = 50
     }
 
@@ -53,8 +55,6 @@ class MainActivity : AppCompatActivity() {
     private val permissionResultListener =
         Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
 
-    private var statusFilter = FILTER_ALL
-    private var capabilityFlags = listOf(false, false, false, false)
     private var lastCheck: SelfCheckState? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -62,10 +62,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         setupNavigation()
-        setupSheets()
+        setupMainAction()
         setupGuides()
         setupControlChips()
-        setupStatusChips()
         setupMineRows()
 
         val swipe = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
@@ -155,41 +154,97 @@ class MainActivity : AppCompatActivity() {
         select(0)
     }
 
-    /** 主操作键 / 右上圆形按钮 → 底部抽屉；三项只做 UI 与点击反馈 */
-    private fun setupSheets() {
-        val sheet = findViewById<View>(R.id.actionSheetOverlay)
-        val lockOverlay = findViewById<View>(R.id.lockOverlay)
-        val closeSheet = { sheet.visibility = View.GONE }
-        findViewById<View>(R.id.mainAction).setOnClickListener { sheet.visibility = View.VISIBLE }
-        findViewById<View>(R.id.headerMore).setOnClickListener { sheet.visibility = View.VISIBLE }
-        findViewById<View>(R.id.sheetScrim).setOnClickListener { closeSheet() }
+    /** 主操作蓝球：与底栏同排；点按=申请解锁入口，长按=上行弹出选择菜单 */
+    private fun setupMainAction() {
+        val ball = findViewById<View>(R.id.mainAction)
+        ball.setOnClickListener { showUnlockRequest() }
+        ball.setOnLongClickListener {
+            showActionMenu(ball)
+            true
+        }
+        // 状态页申请解锁入口，与蓝球点按一致
+        findViewById<View>(R.id.statusUnlockEntry).setOnClickListener { showUnlockRequest() }
+    }
 
-        findViewById<View>(R.id.sheetRowLock).setOnClickListener {
-            lockOverlay.visibility = View.VISIBLE
-            closeSheet()
-            onActionSelected(getString(R.string.sheet_lock))
+    /** 长按蓝球：在蓝球上方「上行弹出」三项选择菜单 */
+    private fun showActionMenu(anchor: View) {
+        val menu = layoutInflater.inflate(R.layout.view_action_menu, null)
+        val popup = PopupWindow(
+            menu,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            true,
+        ).apply {
+            elevation = 12f
+            isOutsideTouchable = true
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
-        findViewById<View>(R.id.sheetRowUnlock).setOnClickListener {
-            lockOverlay.visibility = View.GONE
-            closeSheet()
-            onActionSelected(getString(R.string.sheet_unlock))
-            refresh()
+        menu.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val gap = (12 * resources.displayMetrics.density).toInt()
+        val xOff = -(menu.measuredWidth - anchor.width) / 2
+        val yOff = -(anchor.height + menu.measuredHeight + gap)
+        popup.showAsDropDown(anchor, xOff, yOff)
+        menu.findViewById<View>(R.id.menuRowUnlock).setOnClickListener {
+            popup.dismiss()
+            showUnlockRequest()
         }
-        findViewById<View>(R.id.sheetRowFocus).setOnClickListener {
-            closeSheet()
-            onActionSelected(getString(R.string.sheet_focus))
+        menu.findViewById<View>(R.id.menuRowPasscode).setOnClickListener {
+            popup.dismiss()
+            showPasscodeDialog()
         }
-        findViewById<View>(R.id.lockRequest).setOnClickListener {
-            lockOverlay.visibility = View.GONE
-            refresh()
+        menu.findViewById<View>(R.id.menuRowToday).setOnClickListener {
+            popup.dismiss()
+            showTodayGuard()
         }
     }
 
-    /** 三项点击反馈：Toast + 写指令层日志 + 刷新指令记录列表 */
-    private fun onActionSelected(name: String) {
-        Toast.makeText(this, getString(R.string.action_selected, name), Toast.LENGTH_SHORT).show()
-        LocalLog.write(this, LocalLog.Layer.INSTRUCTION, "$name · 点击反馈")
+    /** 申请解锁入口：提交申请（人话说明 + 指令层日志），用户界面只做查看与申请 */
+    private fun showUnlockRequest() {
+        LocalLog.write(this, LocalLog.Layer.INSTRUCTION, "申请解锁 · 已提交申请")
         renderInstructionList()
+        showInfoSheet(getString(R.string.unlock_title), getString(R.string.unlock_body))
+    }
+
+    /** 我的页 / 长按菜单共用：特权口令输入，本地规则通过即临时豁免 30 分钟 */
+    private fun showPasscodeDialog() {
+        val input = EditText(this).apply {
+            hint = getString(R.string.passcode_hint)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setPadding(32, 24, 32, 8)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.passcode_title)
+            .setView(input)
+            .setPositiveButton(R.string.passcode_submit) { _, _ ->
+                val result = PrivilegePass.verify(input.text.toString())
+                if (result.accepted) {
+                    PrivilegePass.grant(this, result)
+                    Toast.makeText(this, getString(R.string.passcode_ok), Toast.LENGTH_SHORT).show()
+                } else {
+                    LocalLog.write(this, LocalLog.Layer.GUARD, "特权口令校验未通过：${result.reason}")
+                    Toast.makeText(this, getString(R.string.passcode_bad), Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        makeBottomSheet(dialog)
+        dialog.show()
+    }
+
+    /** 查看今日守护：今日娱乐时长 + 当前模式 + 临时豁免 */
+    private fun showTodayGuard() {
+        val minutes = UsageStatsReader.todayEntertainmentMinutes(this)
+        val usage = if (minutes == null) {
+            getString(R.string.today_need_permission)
+        } else {
+            UsageStatsReader.format(minutes)
+        }
+        val exempt = if (PrivilegePass.isExempt(this)) {
+            getString(R.string.today_guard_exempt, PrivilegePass.remainingMinutes(this))
+        } else {
+            getString(R.string.today_guard_no_exempt)
+        }
+        showInfoSheet(getString(R.string.menu_today), getString(R.string.today_guard_body, usage, exempt))
     }
 
     /** 四行能力的引导键：一步直达对应系统设置页 */
@@ -237,48 +292,7 @@ class MainActivity : AppCompatActivity() {
         select(true)
     }
 
-    /** 状态页 chip 组：按就绪 / 待处理过滤四项能力行，选中蓝边浅蓝底 */
-    private fun setupStatusChips() {
-        val chips = listOf(
-            findViewById<TextView>(R.id.chipAll),
-            findViewById<TextView>(R.id.chipReady),
-            findViewById<TextView>(R.id.chipPending),
-        )
-        fun select(filter: Int) {
-            statusFilter = filter
-            chips.forEachIndexed { i, chip ->
-                val selected = i == filter
-                chip.setBackgroundResource(if (selected) R.drawable.bg_chip_selected else R.drawable.bg_chip)
-                chip.setTextColor(
-                    getColor(if (selected) R.color.tab_text_selected else R.color.text_secondary),
-                )
-            }
-            applyStatusFilter()
-        }
-        chips.forEachIndexed { i, chip -> chip.setOnClickListener { select(i) } }
-    }
-
-    private fun applyStatusFilter() {
-        val rows = listOf(
-            findViewById<View>(R.id.rowShizuku),
-            findViewById<View>(R.id.rowAccessibility),
-            findViewById<View>(R.id.rowUsageStats),
-            findViewById<View>(R.id.rowDeviceAdmin),
-        )
-        rows.forEachIndexed { i, row ->
-            val ready = capabilityFlags[i]
-            row.visibility = when (statusFilter) {
-                FILTER_READY -> if (ready) View.VISIBLE else View.GONE
-                FILTER_PENDING -> if (ready) View.GONE else View.VISIBLE
-                else -> View.VISIBLE
-            }
-        }
-        // 状态点说明行跟随 Shizuku 行
-        findViewById<View>(R.id.detailShizuku).visibility =
-            findViewById<View>(R.id.rowShizuku).visibility
-    }
-
-    /** 我的页四行真实可点：通道状态 / 规则包版本 / 日志导出 / 关于 */
+    /** 我的页各行真实可点：通道状态 / 规则包版本 / 日志导出 / 特权口令 / 守护抽查 / 关于 */
     private fun setupMineRows() {
         val version = "v${BuildConfig.VERSION_NAME}"
         findViewById<TextView>(R.id.mineAboutValue).text =
@@ -293,6 +307,15 @@ class MainActivity : AppCompatActivity() {
             showInfoSheet(getString(R.string.mine_about), getString(R.string.info_about_body, version))
         }
         findViewById<View>(R.id.mineRowLog).setOnClickListener { exportLogs() }
+        findViewById<View>(R.id.mineRowPasscode).setOnClickListener { showPasscodeDialog() }
+        findViewById<View>(R.id.mineRowScreenshot).setOnClickListener {
+            val started = GuardAccessibilityService.captureScreenshot(this)
+            Toast.makeText(
+                this,
+                getString(if (started) R.string.screenshot_start else R.string.screenshot_unavailable),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
     }
 
     /** 通用信息底部抽屉 */
@@ -318,7 +341,7 @@ class MainActivity : AppCompatActivity() {
             LocalLog.trim(this)
             val dir = File(cacheDir, "export").apply { mkdirs() }
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA).format(Date())
-            val file = File(dir, "linsou-log-$stamp.txt")
+            val file = File(dir, "anshou-log-$stamp.txt")
             file.writeText(LocalLog.exportText(this))
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).apply {
@@ -456,7 +479,7 @@ class MainActivity : AppCompatActivity() {
         val shizukuReady = s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11
         val deniedForever = s.shizukuServiceRunning && !s.shizukuPermissionGranted &&
             runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
-        capabilityFlags = listOf(
+        val capabilityFlags = listOf(
             shizukuReady,
             s.accessibilityEnabled,
             s.usageStatsGranted,
@@ -516,7 +539,6 @@ class MainActivity : AppCompatActivity() {
             if (s.usageStatsGranted) View.GONE else View.VISIBLE
         findViewById<Button>(R.id.guideDeviceAdmin).visibility =
             if (s.deviceAdminActive) View.GONE else View.VISIBLE
-        applyStatusFilter()
         refreshTodayUsage()
     }
 

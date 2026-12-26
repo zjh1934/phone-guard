@@ -1,21 +1,18 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**第五轮：琳守命名与 Logo、正式图标、今日娱乐时长、本地日志系统 —— 本轮收工**
-本轮交付物：**Release `v0.1.3` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.3 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.3/phone-guard-v0.1.3.apk**
+当前阶段：**第六轮：安守命名纠正、FluxDown 蓝球交互、相对锁业务、特权口令、首页高频化、抽查截图预留 —— 本轮收工**
+本轮交付物：**Release `v0.1.4`，签名 APK 从 Releases 页下载（地址与直链待回填）**
 
 ## 做了什么
 
-- **发版链路本轮实跑**：收工提交带 `[release]` → CI 成功 → 从已有 `v0.*` tag 自动递增（`v0.1.2` → `v0.1.3`）、打 tag、创建 GitHub Release 并上传 `phone-guard-v0.1.3.apk`（2,639,662 字节）；成功 CI run **https://github.com/zjh1934/phone-guard/actions/runs/51982656927** （两个 job 全 success）；正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
-- **中文名『琳守』**：桌面显示名（`app_name`）、关于页（`mineAboutValue` 显示「琳守 v0.1.3」）、README 标题同步；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-- **Logo 与启动图标**：圆角盾牌轮廓内嵌一颗心、心尖化作锁孔，蓝白配色；矢量自适应图标前景/背景（`ic_launcher_foreground.xml` / `ic_launcher_background.xml`）+ `mipmap-anydpi-v26` 自适应图标 + 默认密度 PNG，全部用代码绘制；192/96/48px 效果图自检小尺寸可辨认。
-- **正式页签图标**：状态=盾牌、管控=锁、指令=纸飞机、我的=人像，自绘线性矢量，不再使用几何图形图标；主操作键蓝底白锁图标。
-- **界面语言清理**：清除全应用旧版状态类措辞（含文案、注释与文档），未接入功能改用人话状态（「通道未连接」「暂无规则包」「暂无指令记录」「需要开启使用情况访问」）；移除四页顶部搜索框与不再使用的搜索/日志抽屉资源。
-- **主操作键语义写死**：蓝色圆形键内放锁图标，点击弹出底部抽屉「立即锁机 / 申请解锁 / 专注模式」；本轮只做 UI 与点击反馈（Toast + 指令层日志 + 锁机界面），管控业务下一轮接入。
-- **今日娱乐时长真实化**：`UsageStatsReader` 用 `UsageStatsManager.queryUsageStats(INTERVAL_DAILY, 今日0点, 当前)` 累加娱乐类应用 `totalTimeInForeground`；内置 20 个常见娱乐应用包名表（`EntertainmentApps.BUILT_IN`，完整清单与口径写在 `CODEMAP.md`）；当前管控模式显示「日常」。
-- **本地日志系统落地**：`LocalLog` 指令 / 守护 / 崩溃三层写入 `filesDir/logs/`，按天分文件、环形保留 14 天（`GuardApp` 启动与导出前清理）；守护层记录权限状态变化与应用启动，崩溃层由 `GuardApp` 未捕获异常处理器写入；「我的 - 日志导出」合并三层文本到 `cacheDir/export/`，经 AndroidX `FileProvider` + `ACTION_SEND` 一键分享 txt。
-- **三页真实交互**：管控页从已安装应用列表勾选娱乐应用、用 `SharedPreferences` 本地持久化、可增删；指令页读取本地指令日志显示记录列表，无记录时人话空状态；我的页四行（通道状态 / 规则包版本 / 日志导出 / 关于）真实可点。
-- 借鉴来源已入 `CODEMAP.md`：AndroidX `core-ktx`（Apache-2.0，FileProvider）、Android 官方 `UsageStatsManager` / `FileProvider` / 崩溃处理器写法、既有 Shizuku / AOSP / 官方设备管理写法；FluxDown 仅作界面语言视觉参照。`README.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE_NOTES.md` 同步。
+- **中文名纠正为『安守』**：桌面显示名（`app_name`）、关于页（`mineAboutValue` 显示「安守 v0.1.4」）、README 标题、日志导出标题与文件名、Logo 注释、文档全部同步；上一轮中文名作废；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
+- **主操作蓝球照 FluxDown 交互**：`activity_main.xml` 底栏改为「白胶囊（权重 1）+ 右侧蓝色圆球」同排容器，孤立浮起的加号键删除；点按=申请解锁入口（人话说明 + 指令层日志），长按=`PopupWindow.showAsDropDown` 负 y 偏移在圆球上方「上行弹出」三项菜单（申请解锁 / 输入特权口令 / 查看今日守护）。用户界面只做查看与申请，主动锁机动作字样全仓清零。
+- **相对锁业务落地**：`GuardAccessibilityService` 监听 `TYPE_WINDOW_STATE_CHANGED` 取包名 → `GuardEngine.shouldIntercept` 判定（娱乐名单 `effective()` 命中 + 不在永不拦截白名单 + 不在豁免期）→ `GLOBAL_ACTION_HOME` 回桌面 → `FLAG_ACTIVITY_NEW_TASK` 拉起 `InterceptActivity`（安守提示页：人话说明 + 被拦应用 + 剩余时长 + 申请解锁 + 特权口令）。Muse 包名前缀（`com.facebook.stella`/`com.facebook.muse`，查不到用白名单机制兜底）、安守自身、系统桌面（动态解析 `CATEGORY_HOME`）、电话、短信、系统关键窗口永不拦截；同包名 1500ms 节流；拦截事件写守护层日志。Manifest 增 `SYSTEM_ALERT_WINDOW` 用于 Android 10+ 后台拉起提示页。
+- **特权口令**：`PrivilegePass` 本地规则（`PasscodeRule` 的 `format`/`validFrom`/`validUntil`/`serverSigned`/`source` 字段预留，服务端下发验签下轮接通道）；`verify()` 校验 8–16 位字母数字格式 + 末位校验位 + 有效期字段，通过=临时豁免 30 分钟（`SharedPreferences(privilege_pass).exempt_until`）并记守护日志，豁免期内不拦截。我的页「特权口令」行、长按菜单、拦截页三处均可输入；「查看今日守护」显示今日时长/当前模式/豁免剩余分钟。仓库不落任何口令明文或散列、不回显。
+- **首页高频化**：状态页只留守护状态一句人话、今日娱乐时长、当前模式、申请解锁入口、四项能力行；分段筛选 chip 组与刷新提示移出首页，`MainActivity` 对应筛选逻辑删除，四项能力行全量展示。
+- **抽查截图预留**：`accessibility_service_config.xml` 开放 `canTakeScreenshot`（API 30+）与 `canRetrieveWindowContent`；`GuardAccessibilityService.captureScreenshot()` 用官方 `takeScreenshot` + `ScreenshotResult` + `Bitmap.wrapHardwareBuffer` 生成 PNG 存 `filesDir/screenshots/`，成功/失败/不可用均写守护日志；我的页「守护抽查」行手动触发并给人话提示；自动抽查与回传下轮接通道。
+- 借鉴来源已入 `CODEMAP.md`：开源锁机应用 Lockout（`TYPE_WINDOW_STATE_CHANGED` → 纯函数判定 → 回桌面 → BlockActivity、零轮询）、开源应用锁 AppLock（Kotlin + Compose，全屏提示页覆盖前台目标、阻断事件日志）、Touch Blocker（事件驱动包名集合判定、SharedPreferences StringSet 名单）、Android 官方 `takeScreenshot` / `ScreenshotResult` / `canTakeScreenshot` 文档；仅借鉴机制，未引入其代码、依赖或素材。`README.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/RELEASE_NOTES.md` 同步。
 
 ## keystore 备份方式（不写口令本身）
 
@@ -26,20 +23,20 @@
 
 ## 验证到哪层
 
-- **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、Kotlin 与 Gradle 配置逐项核对；`CODEMAP.md` 与实际结构、内置包名表、依赖来源对齐；仓库内凭据与签名材料零命中；全仓禁词零命中；用代码渲染 Logo 与五个正式图标的效果图自检配色、形状与小尺寸可辨认。
-- **CI / 发版**：run 51982656927 两个 job 全部 success —— debug `assembleDebug` + artifact（`phone-guard-debug-apk`，2,986,133 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.3`、`assembleRelease`、`apksigner verify`、同签名同包名比对、tag 创建、Release 发布与 APK 资产上传（2,639,662 字节）。本轮无失败 run。
-- **真机待验**：桌面显示名与 Logo、正式页签图标、无顶部搜索框与人话状态文案、主操作抽屉三项点击反馈、今日娱乐时长真实值、名单勾选持久化、指令记录列表、我的页四行与日志导出分享、**覆盖安装保数据（不卸载、不清数据）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.3 Release 正文。沙盒无 Android SDK 35 / JDK 17，CI 只证明编译与打包。
+- **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、Kotlin 与 Gradle 配置逐项核对；`CODEMAP.md` 与实际结构、白名单/口令规则、借鉴来源对齐；仓库内凭据与签名材料零命中；旧版中文名及其英文转写、主动锁机动作字样、旧版状态类措辞全仓零命中；用代码渲染的 Logo 与正式图标效果图在 192/96/48px 自检小尺寸可辨认。
+- **CI / 发版**：收工提交带 `[release]` → CI 自动递增 `v0.1.4`、打 tag、创建 GitHub Release 并上传签名 APK；成功 run 与资产字节待回填。
+- **真机待验**：桌面显示名与 Logo、底栏同排蓝球点按/长按菜单、无孤立加号键与主动锁机动作字样、娱乐名单拦截与白名单永不拦截、特权口令 30 分钟豁免、首页高频布局、守护抽查截图文件与日志、覆盖安装保数据（不卸载、不清数据）；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.4 Release 正文。沙盒无 Android SDK 35 / JDK 17，CI 只证明编译与打包。
 
 ## 卡在哪
 
-- 真机验证未做（总工已首装验收前版骨架，本轮新功能待真机确认）；「同签名同包名」是覆盖安装前提的证明，不等于真机数据保全已验证。
+- 真机验证未做（总工已首装验收前版骨架，本轮相对锁与截图依赖无障碍服务、使用情况访问与「显示在其他应用上层」三项真机授权）；「同签名同包名」是覆盖安装前提的证明，不等于真机数据保全已验证。
 - Release APK 直链在本沙盒访问被出站策略拒绝（`release-assets.githubusercontent.com` 403），**未从沙盒下载 APK 复核字节**；直链取自 GitHub Release API 的 `browser_download_url`，资产大小与发布记录以 API 为准。
-- 指令通道、规则包验签回滚与守护管控业务尚未接入；主操作抽屉三项本轮只有 UI 与点击反馈。
-- CI 日志正文下载端点被出站策略拒绝（沿用 check-run annotations 诊断）；Actions v4 系 Node 20 弃用告警仍在，仅告警。
+- 服务端下发口令验签、自动抽查回传、指令通道、规则包验签回滚尚未接入；本轮用户界面只做查看与申请，拦截由守护侧无障碍服务完成。
+- 部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制，拦截时效性依赖真机白名单/电池优化设置；CI 日志正文下载端点被出站策略拒绝（沿用 check-run annotations 诊断）；Actions v4 系 Node 20 弃用告警仍在，仅告警。
 
 ## 下一步
 
-1. 真机按 v0.1.3 Release 正文清单逐项验证，重点是今日娱乐时长、名单持久化、日志导出与覆盖安装保数据。
-2. 下一轮接入主操作抽屉三项的管控业务（锁机 / 解锁 / 专注模式）。
-3. 每轮收工继续以 `[release]` 提交发版，版本自动递增为 `v0.1.4` 起；用户只从 Releases 页下包。
-4. 待总工放行后续轮次，推进签名体系与规则包验签回滚、端侧四大能力深度接入与通道；任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
+1. 真机按 v0.1.4 Release 正文清单逐项验证，重点是相对锁拦截与白名单、特权口令豁免、抽查截图文件与覆盖安装保数据。
+2. 下一轮接通道：服务端下发口令验签规则、自动抽查截图回传、指令签名与规则包验签回滚。
+3. 每轮收工继续以 `[release]` 提交发版，版本自动递增为 `v0.1.5` 起；用户只从 Releases 页下包。
+4. 待总工放行后续轮次，推进签名体系、端侧四大能力深度接入与通道；任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。

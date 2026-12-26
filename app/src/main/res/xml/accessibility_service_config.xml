@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自检配置：不设置 canRetrieveWindowContent / canPerformGestures，不承载通道能力 -->
+<!-- 前台应用监测（TYPE_WINDOW_STATE_CHANGED）+ 手动抽查截图能力（takeScreenshot，API 30+）；
+     代码只读事件包名与截图结果，不读取窗口层级、不执行手势、不承载通道能力 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/accessibility_service_description"
     android:accessibilityEventTypes="typeAllMask"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:notificationTimeout="100" />
+    android:notificationTimeout="100"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    tools:targetApi="30" />

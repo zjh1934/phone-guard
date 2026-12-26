@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 桌面显示名 / 应用名：中文名定为琳守，包名与英文仓名不变 -->
-    <string name="app_name">琳守</string>
+    <!-- 桌面显示名 / 应用名：中文名定为安守，包名与英文仓名不变 -->
+    <string name="app_name">安守</string>
 
     <!-- 顶部标题与圆形按钮 -->
     <string name="header_status">状态</string>
@@ -10,21 +10,43 @@
     <string name="header_mine">我的</string>
     <string name="header_more_desc">更多</string>
 
-    <!-- 底栏与主操作键 -->
+    <!-- 底栏与主操作蓝球 -->
     <string name="tab_status">状态</string>
     <string name="tab_control">管控</string>
     <string name="tab_instructions">指令</string>
     <string name="tab_mine">我的</string>
     <string name="tab_icon_desc">页签图标</string>
-    <string name="main_action_desc">主操作</string>
-    <string name="action_lock_now">立即锁机</string>
-    <string name="action_request_unlock">申请解锁</string>
+    <string name="main_action_desc">申请解锁</string>
+
+    <!-- 长按蓝球：上行弹出选择菜单 -->
+    <string name="menu_unlock">申请解锁</string>
+    <string name="menu_passcode">输入特权口令</string>
+    <string name="menu_today">查看今日守护</string>
+    <string name="menu_unlock_sub">向守护方提交申请</string>
+    <string name="menu_passcode_sub">临时豁免 30 分钟</string>
+    <string name="menu_today_sub">今日时长 / 当前模式 / 豁免</string>
+
+    <!-- 申请解锁 -->
+    <string name="unlock_title">申请解锁</string>
+    <string name="unlock_body">已向守护方提交解锁申请，等待批准。安守的用户界面只做查看与申请，不会主动锁机。</string>
+    <string name="status_unlock_entry">申请解锁</string>
+
+    <!-- 特权口令（本地规则，服务端下发下轮接通道） -->
+    <string name="passcode_title">特权口令</string>
+    <string name="passcode_hint">输入本地特权口令</string>
+    <string name="passcode_submit">校验</string>
+    <string name="passcode_ok">校验通过，临时豁免 30 分钟</string>
+    <string name="passcode_bad">口令不符本地规则，未通过</string>
+
+    <!-- 查看今日守护 -->
+    <string name="today_guard_body">今日娱乐时长：%1$s\n当前管控模式：日常\n临时豁免：%2$s</string>
+    <string name="today_guard_exempt">还剩 %1$d 分钟</string>
+    <string name="today_guard_no_exempt">未开启</string>
 
     <!-- 状态页 -->
     <string name="guard_ready">守护在岗，四项能力都开了</string>
     <string name="guard_partial">还差 %1$d 项没开，守护暂时帮不上忙</string>
     <string name="guard_none">四项都还没开，先去开启</string>
-    <string name="refresh_hint">下拉刷新或返回本页会自动复检</string>
     <string name="section_capabilities">四项能力</string>
     <string name="cap_shizuku">Shizuku 服务与授权</string>
     <string name="cap_accessibility">无障碍服务</string>
@@ -36,9 +58,7 @@
     <string name="pill_ready">正常</string>
     <string name="pill_pending">待处理</string>
     <string name="pill_hint">提示</string>
-    <string name="cap_ready">已就绪</string>
-    <string name="cap_not_ready">未就绪</string>
-    <string name="cap_accessibility_sub">界面识别与动作执行</string>
+    <string name="cap_accessibility_sub">前台应用监测与抽查截图</string>
     <string name="cap_usage_stats_sub">使用情况访问权限</string>
     <string name="cap_device_admin_sub">防卸载保护</string>
     <string name="shizuku_service_off">服务没在跑</string>
@@ -50,9 +70,6 @@
     <string name="today_zero">0 分钟</string>
     <string name="section_mode">当前管控模式</string>
     <string name="mode_daily">日常</string>
-    <string name="chip_all">全部</string>
-    <string name="chip_ready">已就绪</string>
-    <string name="chip_pending">待处理</string>
 
     <!-- 管控页 -->
     <string name="control_apps">娱乐应用名单</string>
@@ -75,8 +92,6 @@
     <string name="instructions_recent">最近指令记录</string>
     <string name="instructions_columns">时间 / 内容 / 结果</string>
     <string name="instructions_empty">暂无指令记录</string>
-    <string name="instructions_log_title">指令日志</string>
-    <string name="instructions_log_body">来自本地指令日志，保留最近 14 天</string>
     <string name="instructions_group_title">指令记录</string>
     <string name="instructions_group_subtitle">来自本地指令日志</string>
 
@@ -88,39 +103,34 @@
     <string name="mine_rule_version_value">暂无规则包</string>
     <string name="mine_log_export">日志导出</string>
     <string name="mine_log_export_value">导出最近 14 天日志</string>
+    <string name="mine_passcode">特权口令</string>
+    <string name="mine_passcode_value">输入本地口令，临时豁免 30 分钟</string>
+    <string name="mine_screenshot">守护抽查</string>
+    <string name="mine_screenshot_value">截一张图存到应用私有目录</string>
+    <string name="screenshot_start">正在生成抽查截图</string>
+    <string name="screenshot_unavailable">需要 Android 11 及以上并开启无障碍服务</string>
     <string name="mine_about">关于</string>
-    <string name="mine_about_value">琳守</string>
+    <string name="mine_about_value">安守</string>
     <string name="info_channel_body">指令通道未连接，本地功能可正常使用。</string>
     <string name="info_rule_body">暂无规则包，当前使用本地默认设置。</string>
-    <string name="info_about_body">中文名：琳守\n包名：com.zjh1934.phoneguard\n版本：%1$s</string>
-    <string name="export_subject">琳守本地日志</string>
+    <string name="info_about_body">中文名：安守\n包名：com.zjh1934.phoneguard\n版本：%1$s</string>
+    <string name="export_subject">安守本地日志</string>
     <string name="export_chooser">分享日志</string>
     <string name="export_done">日志已生成</string>
 
-    <!-- 底部抽屉式弹窗 -->
-    <string name="sheet_title">主操作</string>
-    <string name="sheet_subtitle">选择一项操作</string>
-    <string name="sheet_lock">立即锁机</string>
-    <string name="sheet_lock_sub">显示锁机界面</string>
-    <string name="sheet_unlock">申请解锁</string>
-    <string name="sheet_unlock_sub">关闭锁机界面</string>
-    <string name="sheet_focus">专注模式</string>
-    <string name="sheet_focus_sub">专注模式开关</string>
-    <string name="action_selected">已选择：%1$s</string>
+    <!-- 安守提示页（拦截娱乐应用时拉起） -->
+    <string name="intercept_title">安守先带你回到这里</string>
+    <string name="intercept_body">刚打开的应用在娱乐名单里，守护先把它挡下。你可以申请解锁，或输入特权口令获得 30 分钟临时豁免。</string>
+    <string name="intercept_app">被拦下的应用：%1$s</string>
+    <string name="intercept_remaining_none">剩余时长：暂无额度设置</string>
+    <string name="intercept_remaining_exempt">剩余时长：临时豁免还剩 %1$d 分钟</string>
+    <string name="intercept_request">申请解锁</string>
+    <string name="intercept_passcode">输入特权口令</string>
+    <string name="intercept_request_done">申请已提交，等守护方批准</string>
+
     <string name="chevron_desc">进入</string>
 
-    <!-- 全屏锁机界面 -->
-    <string name="lock_title">已锁机</string>
-    <string name="lock_condition">解锁条件：等待申请解锁</string>
-    <string name="lock_remaining">剩余时间：未设置</string>
-    <string name="lock_request">申请解锁</string>
-
     <!-- 引导与系统设置 -->
-    <string name="guide_shizuku_open">打开 / 获取 Shizuku</string>
-    <string name="guide_shizuku_permission">请求 Shizuku 授权</string>
-    <string name="guide_accessibility">打开无障碍设置</string>
-    <string name="guide_usage_stats">打开使用情况访问设置</string>
-    <string name="guide_device_admin">激活设备管理员</string>
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
-    <string name="accessibility_service_description">琳守无障碍服务，用于读取界面状态</string>
+    <string name="accessibility_service_description">安守守护服务，用于前台应用监测与手动抽查截图</string>
 </resources>
