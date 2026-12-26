@@ -24,7 +24,7 @@
 ## 验证到哪层
 
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`R.id` 引用一致性、Kotlin 与 Gradle 配置逐项核对；`CODEMAP.md` 与实际结构、依赖来源对齐；仓库内凭据与签名材料零命中检查通过。
-- **CI / 发版**：本轮 push 的 debug 构建、签名 release 构建、同签名同包名比对、Release 创建与 APK 上传结果待回填。
+- **CI / 发版**：debug 构建连续成功；首次发版 run 51977005610 的 release job 在 `Assemble signed release APK` 失败，注解显示 `Keystore file ... not found for signing config 'release'`（工作流中解码出的 runner 临时 keystore 文件名与写入 `GITHUB_ENV` 的路径不一致，已在 `40fc954` 统一修正）。Release 创建与 APK 上传结果待回填。
 - **真机待验**：从 Releases 下载安装、四项状态与小引导键返回复检、四页签切换、主操作键与锁机全屏界面、下拉刷新、**覆盖安装保数据（不卸载、不清数据）**；清单已写入 `docs/RELEASE_NOTES.md`。
 
 ## 卡在哪
