@@ -249,6 +249,21 @@ jobs:
             --pattern "phone-guard-$VERSION.apk" --dir .
           ls -l "phone-guard-$VERSION.apk"
 
+      - name: Verify v0.1.9 five-page screenshots are distinct
+        # 第十二轮核实项：在 runner 上下载 v0.1.9 五页附件做 sha256 比对，
+        # 确认 intercept 与 mine 不是同一画面（force-stop 修复前的撞图疑点）。
+        run: |
+          mkdir -p verify-v0.1.9
+          gh release download v0.1.9 --repo "$GITHUB_REPOSITORY" \
+            --pattern "anshou-v0.1.9-*.png" --dir verify-v0.1.9
+          ls -l verify-v0.1.9
+          for f in verify-v0.1.9/*.png; do sha256sum "$f"; done
+          A=$(sha256sum verify-v0.1.9/anshou-v0.1.9-intercept.png | cut -d' ' -f1)
+          B=$(sha256sum verify-v0.1.9/anshou-v0.1.9-mine.png | cut -d' ' -f1)
+          echo "::notice::v0.1.9 intercept=$A mine=$B"
+          [ -n "$A" ] && [ "$A" != "$B" ] || { echo "::error::v0.1.9 intercept and mine collide"; exit 1; }
+          echo "v0.1.9 five-page screenshots verified: intercept != mine"
+
       - name: Capture four pages and intercept on official x86_64 emulator
         # reactivecircus/android-emulator-runner（MIT）：拉起官方 emulator + system-images;android-35;google_apis;x86_64
         # 脚本产出四页 + 拦截页共五张带版本号 PNG，下面两步的通配符会自动带上全部

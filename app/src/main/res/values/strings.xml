@@ -229,10 +229,14 @@
     <!-- 安守拦截页（v0.1.8 重构）：全屏琳琳形象区 + 台词文字区 + 三按键 -->
     <string name="intercept_title">安守先带你回到这里</string>
     <string name="intercept_test_title">测试拦截 · 提示页自检</string>
-    <string name="intercept_linlin_line">先歇一会儿吧，别一直刷了，去干点别的也很好。</string>
+    <!-- 固定层预置三条台词，与 assets/media/fixed/line_0X.mp3 一一对应，每次拦截轮换 -->
+    <string name="intercept_line_1">先歇一会儿吧，别一直刷了，去干点别的也很好。</string>
+    <string name="intercept_line_2">已经刷挺久啦，站起来动一动，喝口水再回来。</string>
+    <string name="intercept_line_3">今天给自己留点时间，先把该做的事做完吧。</string>
     <string name="intercept_portrait_desc">琳琳形象位</string>
-    <string name="intercept_stage_hint">琳琳形象位 · 固定层预置，个性化视频素材待下发</string>
+    <string name="intercept_stage_hint">琳琳形象位 · 固定层预置图，视频素材待下发</string>
     <string name="intercept_stage_video">琳琳形象 · 个性化视频</string>
+    <string name="intercept_stage_fixed_video">琳琳形象 · 固定层预置视频</string>
     <string name="intercept_media_state">媒体层：%1$s</string>
     <string name="intercept_app">被拦下的应用：%1$s</string>
     <string name="intercept_reason">拦截原因：%1$s</string>

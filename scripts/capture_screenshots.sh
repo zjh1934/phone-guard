@@ -87,14 +87,31 @@ capture 指令 instructions 2
 capture 我的 mine 3
 
 # 第五张：拦截页。adb 只能启动 exported 的 MainActivity，由应用内部拉起非导出拦截页。
-# 先 force-stop 清掉既有 task，避免 am start 复用「我的」页实例导致截图重复画面。
-echo "== capture intercept page (CI preview entry) =="
-adb shell am force-stop com.zjh1934.phoneguard
-adb shell am start -n com.zjh1934.phoneguard/.MainActivity --ez ci_preview_intercept true
-sleep 4
-adb shell screencap -p /sdcard/anshou.png
-adb pull /sdcard/anshou.png "$OUT/anshou-${VERSION}-intercept.png" >/dev/null
-echo "captured intercept -> anshou-${VERSION}-intercept.png"
+# 先 force-stop 清掉既有 task，避免 am start 复用「我的」页实例导致截图重复画面；
+# 再 force-stop 后重截一次，确认不是首次启动的残留画面（v0.1.10 落实「force-stop 后重截」）。
+echo "== capture intercept page (CI preview entry, force-stop then re-capture) =="
+for pass in 1 2; do
+  adb shell am force-stop com.zjh1934.phoneguard
+  adb shell am start -n com.zjh1934.phoneguard/.MainActivity --ez ci_preview_intercept true
+  sleep 4
+  adb shell screencap -p /sdcard/anshou.png
+  rm -f "$OUT/anshou-${VERSION}-intercept.png"
+  adb pull /sdcard/anshou.png "$OUT/anshou-${VERSION}-intercept.png" >/dev/null
+  echo "captured intercept (pass $pass) -> anshou-${VERSION}-intercept.png"
+done
+
+# 防撞图自检：五张都非空，且 intercept 与 mine 不得为同一画面（sha256 相同即让 CI 失败，
+# 不把重复画面悄悄挂到 Release 附件上）。
+echo "== screenshot integrity check =="
+for f in "$OUT"/anshou-"${VERSION}"-*.png; do
+  [ -s "$f" ] || { echo "::error::empty screenshot $f"; exit 1; }
+  sha256sum "$f"
+done
+H_INTERCEPT=$(sha256sum "$OUT/anshou-${VERSION}-intercept.png" | cut -d' ' -f1)
+H_MINE=$(sha256sum "$OUT/anshou-${VERSION}-mine.png" | cut -d' ' -f1)
+echo "intercept=$H_INTERCEPT mine=$H_MINE"
+[ "$H_INTERCEPT" != "$H_MINE" ] || { echo "::error::intercept and mine screenshots are identical"; exit 1; }
+echo "screenshot integrity OK: intercept != mine"
 
 rm -f "$DUMP"
 ls -l "$OUT"

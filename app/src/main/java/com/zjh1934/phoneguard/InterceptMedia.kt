@@ -1,29 +1,53 @@
 package com.zjh1934.phoneguard
 
 import android.content.Context
+import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import java.io.File
 
 /**
- * 拦截页媒体三层（v0.1.8）：
+ * 拦截页媒体三层（v0.1.8 骨架，v0.1.10 固定层台词轮换与视频位）：
  *
- * 1. **固定层预置**：APK 内自带形象位与默认台词（`res/drawable/ic_linlin_placeholder.xml`、
- *    `R.string.intercept_linlin_line`），无网可用，永不被下发覆盖。
- * 2. **个性化音频缓存**：`filesDir/media/audio/`，走听本中继下发台词音频，拦截时播放；
- *    无缓存音频则静默，不报错、不发声。
- * 3. **个性化视频下发**：`filesDir/media/video/`，下发并验签落盘后覆盖形象区；失败回滚上一版。
+ * 1. **固定层预置**：APK 内自带形象图 `res/drawable/ic_linlin_placeholder.xml`、
+ *    三条台词 `intercept_line_1/2/3`、三条台词音频与一条形象视频的仓库下发位
+ *    `app/src/main/assets/media/fixed/`（文件由总工稍后经仓库下发，本轮只接逻辑）。
+ *    无网可用，永不被下发覆盖；每次拦截按 1→2→3→1 轮换台词与音频条目。
+ * 2. **个性化音频缓存**：`filesDir/media/audio/`，走听本中继下发台词音频；
+ *    与固定层同名文件优先于固定层。无可用音频则静默，不报错、不发声。
+ * 3. **个性化视频下发**：`filesDir/media/video/`，下发并验签落盘后覆盖形象区；失败回滚固定层。
  *
- * 媒体包格式与下发接口见 `docs/INTERCEPT_MEDIA.md`；本轮只落三层目录约定、选层与音频播放，
- * 网络下发只留 `MediaDelivery` 接口定义，不联网闭环。
+ * 媒体包格式与下发接口见 `docs/INTERCEPT_MEDIA.md`；网络下发只留 `MediaDelivery` 接口定义，
+ * 不联网闭环。文件缺失时：形象区显示固定层图，台词显示对应人话，音频静默。
  */
 object InterceptMedia {
 
     const val LAYER_FIXED = "fixed"
+    const val LAYER_FIXED_VIDEO = "fixed_video"
     const val LAYER_AUDIO_CACHE = "personalized_audio_cache"
     const val LAYER_VIDEO_DELIVERY = "personalized_video_delivery"
 
-    private val AUDIO_EXTS = listOf(".mp3", ".m4a", ".aac", ".ogg", ".wav")
+    private const val ASSET_FIXED_DIR = "media/fixed"
+    private const val FIXED_VIDEO_DIR = "media/fixed"
+    private const val FIXED_VIDEO_FILE = "linlin_portrait.mp4"
+    private const val PREF_NAME = "intercept_media"
+    private const val KEY_LINE_INDEX = "line_index"
+
     private val VIDEO_EXTS = listOf(".mp4", ".webm", ".3gp")
+
+    /** 固定层台词条目：音频文件名 + 台词文案 + 与媒体包 manifest 对齐的 lineId */
+    data class FixedLine(val audioFile: String, val lineResId: Int, val lineId: String)
+
+    data class StageVideo(val file: File, val layer: String)
+
+    /** 三条固定台词，轮换顺序写死；音频文件经仓库下发到 assets/media/fixed/ */
+    val FIXED_LINES = listOf(
+        FixedLine("line_01.mp3", R.string.intercept_line_1, "rest-reminder-01"),
+        FixedLine("line_02.mp3", R.string.intercept_line_2, "rest-reminder-02"),
+        FixedLine("line_03.mp3", R.string.intercept_line_3, "rest-reminder-03"),
+    )
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
     fun audioCacheDir(context: Context): File =
         File(context.filesDir, "media/audio").apply { if (!exists()) mkdirs() }
@@ -31,13 +55,29 @@ object InterceptMedia {
     fun videoDeliveryDir(context: Context): File =
         File(context.filesDir, "media/video").apply { if (!exists()) mkdirs() }
 
-    /** 个性化音频缓存：按文件名取第一份可用音频 */
-    fun cachedAudio(context: Context): File? = runCatching {
-        audioCacheDir(context).listFiles()
-            ?.filter { it.isFile && AUDIO_EXTS.any { e -> it.name.lowercase().endsWith(e) } }
-            ?.sortedBy { it.name }
-            ?.firstOrNull()
-    }.getOrDefault(null)
+    private fun fixedVideoDir(context: Context): File =
+        File(context.filesDir, FIXED_VIDEO_DIR).apply { if (!exists()) mkdirs() }
+
+    /** 轮换游标：每次拦截推进一条，1→2→3→1；返回本轮选中的固定台词条目并写守护日志 */
+    fun selectLine(context: Context): FixedLine {
+        val p = prefs(context)
+        // 默认值为末条，首次进入即落到第 1 条
+        val index = (p.getInt(KEY_LINE_INDEX, FIXED_LINES.size - 1) + 1) % FIXED_LINES.size
+        p.edit().putInt(KEY_LINE_INDEX, index).apply()
+        val line = FIXED_LINES[index]
+        LocalLog.write(
+            context, LocalLog.Layer.GUARD,
+            "拦截页台词轮换：第 ${index + 1} 条（${line.lineId}），共 ${FIXED_LINES.size} 条",
+        )
+        return line
+    }
+
+    /** 台词文本：本轮固定层预置（与选中音频条目对应）；个性化台词字段下发后由 manifest 覆盖 */
+    fun dialogueText(context: Context, line: FixedLine): String = context.getString(line.lineResId)
+
+    private fun fixedAssetExists(context: Context, name: String): Boolean = runCatching {
+        context.assets.list(ASSET_FIXED_DIR)?.contains(name) == true
+    }.getOrDefault(false)
 
     /** 个性化视频下发：按文件名取第一份可用视频 */
     fun deliveredVideo(context: Context): File? = runCatching {
@@ -47,44 +87,116 @@ object InterceptMedia {
             ?.firstOrNull()
     }.getOrDefault(null)
 
-    /** 台词文本：本轮固定层预置；个性化台词字段下发后由 manifest 覆盖（下轮接） */
-    fun dialogueText(context: Context): String = context.getString(R.string.intercept_linlin_line)
+    /**
+     * 固定层预置视频位：仓库下发到 assets/media/fixed/linlin_portrait.mp4 后，
+     * 复制到应用私有目录供 VideoView 按路径播放（VideoView 不能直接读 assets）。
+     * 已复制且非空则复用，避免每次拦截重复拷贝；素材替换走下发流程，下轮接。
+     */
+    private fun fixedVideo(context: Context): File? {
+        if (!fixedAssetExists(context, FIXED_VIDEO_FILE)) return null
+        val target = File(fixedVideoDir(context), FIXED_VIDEO_FILE)
+        if (target.isFile && target.length() > 0) return target
+        return runCatching {
+            context.assets.open("$ASSET_FIXED_DIR/$FIXED_VIDEO_FILE").use { input ->
+                target.outputStream().use { input.copyTo(it) }
+            }
+            LocalLog.write(context, LocalLog.Layer.GUARD, "拦截页：固定层预置视频已复制到私有目录")
+            target
+        }.onFailure {
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "拦截页：固定层预置视频复制失败 ${it.javaClass.simpleName}，显示固定层图",
+            )
+        }.getOrNull()?.takeIf { it.isFile && it.length() > 0 }
+    }
 
-    /** 形象区选层：个性化视频下发优先，否则回固定层预置 */
-    fun stageLayer(context: Context): String =
-        if (deliveredVideo(context) != null) LAYER_VIDEO_DELIVERY else LAYER_FIXED
+    /** 形象区选层：个性化视频下发 > 固定层预置视频 > 固定层图（无视频显示图） */
+    fun stageVideo(context: Context): StageVideo? {
+        deliveredVideo(context)?.let { return StageVideo(it, LAYER_VIDEO_DELIVERY) }
+        fixedVideo(context)?.let { return StageVideo(it, LAYER_FIXED_VIDEO) }
+        return null
+    }
 
-    /** 三层人话摘要，供拦截页与守护日志核对用，不暴露内部键名 */
-    fun layerSummary(context: Context): String = buildString {
+    fun stageLayer(context: Context, stage: StageVideo? = stageVideo(context)): String =
+        stage?.layer ?: LAYER_FIXED
+
+    /** 台词音频状态，供媒体层摘要与验收核对，不暴露内部键名 */
+    fun audioState(context: Context, line: FixedLine): String = when {
+        File(audioCacheDir(context), line.audioFile).let { it.isFile && it.length() > 0 } -> "缓存已就绪"
+        fixedAssetExists(context, line.audioFile) -> "固定层预置"
+        else -> "暂无文件，静默"
+    }
+
+    /** 三层人话摘要：形象层 + 台词轮换序号 + 音频状态 */
+    fun layerSummary(context: Context, line: FixedLine, stage: StageVideo?): String = buildString {
         append("形象：").append(
-            if (stageLayer(context) == LAYER_VIDEO_DELIVERY) "个性化视频" else "固定层预置",
+            when (stageLayer(context, stage)) {
+                LAYER_VIDEO_DELIVERY -> "个性化视频"
+                LAYER_FIXED_VIDEO -> "固定层预置视频"
+                else -> "固定层预置图"
+            },
         )
-        append(" · 台词音频：").append(
-            if (cachedAudio(context) != null) "缓存已就绪" else "暂无缓存，静默",
-        )
+        append(" · 台词：第 ").append(FIXED_LINES.indexOf(line) + 1).append(" 条")
+        append(" · 音频：").append(audioState(context, line))
+    }
+
+    private data class AudioSource(val name: String, val fd: AssetFileDescriptor?, val path: String?)
+
+    /** 本条台词的可用音频：个性化缓存同名文件 > 固定层预置 assets 文件；无文件返回 null */
+    private fun resolveAudio(context: Context, line: FixedLine): AudioSource? {
+        val cached = File(audioCacheDir(context), line.audioFile)
+        if (cached.isFile && cached.length() > 0) {
+            return AudioSource(cached.name, null, cached.absolutePath)
+        }
+        val assetPath = "$ASSET_FIXED_DIR/${line.audioFile}"
+        if (!fixedAssetExists(context, line.audioFile)) return null
+        val fd = runCatching { context.assets.openFd(assetPath) }.getOrNull()
+        if (fd != null && fd.length > 0) return AudioSource(line.audioFile, fd, null)
+        // openFd 失败（资产被压缩）：先落到私有缓存再按路径播放
+        val copy = File(context.cacheDir, "media/fixed/${line.audioFile}")
+            .apply { parentFile?.mkdirs() }
+        return runCatching {
+            context.assets.open(assetPath).use { input -> copy.outputStream().use { input.copyTo(it) } }
+            AudioSource(line.audioFile, null, copy.absolutePath)
+        }.getOrNull()?.takeIf { src ->
+            src.path?.let { p -> File(p).length() > 0 } == true
+        }
     }
 
     private var player: MediaPlayer? = null
 
-    /** 拦截时播放缓存台词音频；无音频时静默（不播放任何声音），返回是否实际播放 */
-    fun playLineAudio(context: Context): Boolean {
-        val file = cachedAudio(context)
-        if (file == null) {
-            LocalLog.write(context, LocalLog.Layer.GUARD, "拦截页：无个性化音频缓存，台词静默")
+    /**
+     * 拦截时播放当前轮换条目的台词音频；无音频文件时静默（不播放任何声音），返回是否实际播放。
+     * 播放完成 / 出错自动释放播放器，AssetFileDescriptor 用完即关。
+     */
+    fun playLineAudio(context: Context, line: FixedLine): Boolean {
+        val src = resolveAudio(context, line) ?: run {
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "拦截页：第 ${FIXED_LINES.indexOf(line) + 1} 条台词音频文件未下发，静默",
+            )
             return false
         }
         return runCatching {
             releasePlayer()
-            player = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                setOnCompletionListener { releasePlayer() }
-                setOnErrorListener { _, _, _ -> releasePlayer(); true }
-                prepare()
-                start()
+            val fd = src.fd
+            val mp = MediaPlayer().apply {
+                if (fd != null) setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+                else setDataSource(requireNotNull(src.path) { "台词音频路径缺失" })
             }
-            LocalLog.write(context, LocalLog.Layer.GUARD, "拦截页：播放缓存台词音频 ${file.name}")
+            runCatching { fd?.close() }
+            mp.setOnCompletionListener { releasePlayer() }
+            mp.setOnErrorListener { _, _, _ -> releasePlayer(); true }
+            mp.prepare()
+            mp.start()
+            player = mp
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "拦截页：播放第 ${FIXED_LINES.indexOf(line) + 1} 条台词音频 ${src.name}",
+            )
             true
         }.onFailure {
+            runCatching { src.fd?.close() }
             releasePlayer()
             LocalLog.write(
                 context, LocalLog.Layer.GUARD,

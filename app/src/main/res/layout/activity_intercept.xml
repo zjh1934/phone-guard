@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 安守拦截页（v0.1.8）：全屏琳琳形象区 + 台词文字区 + 三按键。
-     形象区分固定层预置 / 个性化视频下发；台词音频走个性化音频缓存，无音频静默。
-     素材下轮下发，本轮形象区为占位图 / 视频位。 -->
+<!-- 安守拦截页（v0.1.10）：全屏琳琳形象区 + 台词文字区 + 三按键。
+     形象区：固定层预置视频位 / 个性化视频下发 / 无视频显示固定层图；
+     台词三条轮换，对应音频走固定层预置或个性化缓存，无音频静默。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,7 +12,7 @@
     android:paddingEnd="@dimen/page_padding"
     android:paddingBottom="@dimen/card_gap">
 
-    <!-- 全屏形象区：占位图 = 固定层预置；VideoView = 个性化视频下发位 -->
+    <!-- 全屏形象区：固定层预置图 / VideoView 视频位（固定层预置视频与个性化下发共用） -->
     <FrameLayout
         android:id="@+id/interceptStage"
         android:layout_width="match_parent"
@@ -70,7 +70,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/intercept_linlin_line"
+            android:text="@string/intercept_line_1"
             android:textColor="@color/text_primary"
             android:textSize="@dimen/text_body" />
 

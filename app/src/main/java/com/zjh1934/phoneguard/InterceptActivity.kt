@@ -11,12 +11,14 @@ import android.widget.VideoView
 import androidx.appcompat.app.AppCompatActivity
 
 /**
- * 安守拦截页（v0.1.8 重构骨架）：全屏琳琳形象区 + 台词文字区 + 三按键。
+ * 安守拦截页（v0.1.8 重构骨架，v0.1.10 固定层台词轮换与形象视频位）：
+ * 全屏琳琳形象区 + 台词文字区 + 三按键。
  *
  * 媒体分三层（见 InterceptMedia / docs/INTERCEPT_MEDIA.md）：
- * - 固定层预置：APK 内占位形象与默认台词，无网可用；
- * - 个性化音频缓存：拦截时播放缓存台词音频，无音频静默；
- * - 个性化视频下发：视频文件落盘后覆盖形象区。
+ * - 固定层预置：三条台词与对应音频槽位（文件由总工经仓库下发）、固定层形象视频位与占位图；
+ *   每次拦截按 1→2→3→1 轮换台词，音频文件未下发时台词照常显示、播放静默；
+ * - 个性化音频缓存：走听本中继下发，同名文件优先于固定层音频；
+ * - 个性化视频下发：落盘后覆盖形象区，播放失败自动回固定层图。
  * 用户界面只做查看与申请：申请解锁 / 打开口令匣 / 知道了。
  */
 class InterceptActivity : AppCompatActivity() {
@@ -43,6 +45,10 @@ class InterceptActivity : AppCompatActivity() {
             "$label（$pkg）"
         }
 
+        // 本轮只推进一次轮换：台词文字与音频播放共用同一条目
+        val line = InterceptMedia.selectLine(this)
+        val stage = InterceptMedia.stageVideo(this)
+
         findViewById<TextView>(R.id.interceptApp).text = getString(R.string.intercept_app, shown)
         findViewById<TextView>(R.id.interceptTitle).setText(
             if (isTest) R.string.intercept_test_title else R.string.intercept_title,
@@ -54,11 +60,11 @@ class InterceptActivity : AppCompatActivity() {
             R.string.intercept_reason,
             reason ?: GuardRules.evaluate(this).reason,
         )
-        findViewById<TextView>(R.id.interceptLine).text = InterceptMedia.dialogueText(this)
+        findViewById<TextView>(R.id.interceptLine).text = InterceptMedia.dialogueText(this, line)
         refreshRemaining()
-        bindMediaLayers()
-        // 拦截时播放缓存台词音频；无缓存音频时静默，不发声、不打扰
-        InterceptMedia.playLineAudio(this)
+        bindMediaLayers(line, stage)
+        // 拦截时播放本条台词音频；文件未下发则静默，不发声、不打扰
+        InterceptMedia.playLineAudio(this, line)
 
         findViewById<Button>(R.id.interceptRequest).setOnClickListener {
             LocalLog.write(this, LocalLog.Layer.INSTRUCTION, "申请解锁 · 拦截页提交")
@@ -70,36 +76,50 @@ class InterceptActivity : AppCompatActivity() {
         findViewById<Button>(R.id.interceptDismiss).setOnClickListener { finish() }
     }
 
-    /** 形象区选层：个性化视频下发优先，否则固定层预置占位形象 */
-    private fun bindMediaLayers() {
+    /** 形象区选层：有视频（个性化下发 / 固定层预置）则播视频，无视频显示固定层图 */
+    private fun bindMediaLayers(line: InterceptMedia.FixedLine, stage: InterceptMedia.StageVideo?) {
         val portrait = findViewById<ImageView>(R.id.interceptPortrait)
         val video = findViewById<VideoView>(R.id.interceptVideo)
         val hint = findViewById<TextView>(R.id.interceptStageHint)
-        val delivered = InterceptMedia.deliveredVideo(this)
-        if (delivered != null) {
+        if (stage != null) {
+            val personalized = stage.layer == InterceptMedia.LAYER_VIDEO_DELIVERY
             portrait.visibility = View.GONE
             video.visibility = View.VISIBLE
-            hint.setText(R.string.intercept_stage_video)
-            runCatching {
-                video.setVideoPath(delivered.absolutePath)
-                video.setOnCompletionListener { video.start() }
-                video.start()
-                LocalLog.write(
-                    this, LocalLog.Layer.GUARD,
-                    "拦截页：形象区使用个性化视频下发 ${delivered.name}",
-                )
-            }.onFailure {
+            hint.setText(
+                if (personalized) R.string.intercept_stage_video else R.string.intercept_stage_fixed_video,
+            )
+            val fallback = {
                 video.visibility = View.GONE
                 portrait.visibility = View.VISIBLE
                 hint.setText(R.string.intercept_stage_hint)
+            }
+            video.setOnErrorListener { _, _, _ ->
+                fallback()
+                LocalLog.write(this, LocalLog.Layer.GUARD, "拦截页：形象视频播放出错，回固定层图")
+                true
+            }
+            runCatching {
+                video.setVideoPath(stage.file.absolutePath)
+                video.setOnCompletionListener { video.start() } // 循环播放
+                video.start()
                 LocalLog.write(
                     this, LocalLog.Layer.GUARD,
-                    "拦截页：个性化视频播放失败 ${it.javaClass.simpleName}，回固定层预置",
+                    "拦截页：形象区播放" +
+                        (if (personalized) "个性化视频下发" else "固定层预置视频") +
+                        " ${stage.file.name}",
+                )
+            }.onFailure {
+                fallback()
+                LocalLog.write(
+                    this, LocalLog.Layer.GUARD,
+                    "拦截页：形象视频启动失败 ${it.javaClass.simpleName}，回固定层预置图",
                 )
             }
+        } else {
+            hint.setText(R.string.intercept_stage_hint)
         }
         findViewById<TextView>(R.id.interceptMediaState).text =
-            getString(R.string.intercept_media_state, InterceptMedia.layerSummary(this))
+            getString(R.string.intercept_media_state, InterceptMedia.layerSummary(this, line, stage))
     }
 
     private fun refreshRemaining() {
