@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第九轮：口令匣、指令页人话卡片、守护服务存活自检 —— 本轮收工**
-本轮交付物：**Release `v0.1.7`（收工提交带 `[release]` 后由 CI 发布；Release 页、APK 直链、成功 run 与资产字节待回填）**
+本轮交付物：**Release `v0.1.7` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.7 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.7/phone-guard-v0.1.7.apk**（`phone-guard-v0.1.7.apk`，2,741,925 字节）
 
 ## 本轮三件事落点
 
@@ -28,6 +28,7 @@
 
 ## 做了什么
 
+- **发版链路本轮实跑**：收工提交带 `[release]` → CI 三 job 全 success（run **https://github.com/zjh1934/phone-guard/actions/runs/52052375130**）→ 从 `v0.1.6` 递增 `v0.1.7`、打 tag、创建 Release 并上传签名 APK（2,741,925 字节）；Release 附件另含四页截图 `anshou-v0.1.7-{status,control,instructions,mine}.png`（302,410 / 169,496 / 132,222 / 251,604 字节），Actions artifact `phone-guard-v0.1.7-screenshots`（807,676 字节）。正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
 - 新增 Kotlin：`PasscodeVault.kt`、`PasscodeVaultActivity.kt`、`InstructionFeed.kt`、`ServiceLiveness.kt`；改动 `PrivilegePass.kt`、`GuardEngine.kt`、`GuardRules.kt`、`GuardAccessibilityService.kt`、`GuardApp.kt`、`SelfCheck.kt`、`MainActivity.kt`。
 - 新增布局与资源：`activity_passcode_vault.xml`、状态页存活卡、我的页「口令匣」行、指令页表头/空状态文案、48 条新 string；Manifest 声明 `PasscodeVaultActivity`（`exported=false`）；`build.gradle.kts` 默认 `versionName=0.1.7`。
 - 新增文档 `docs/PASSCODE_VAULT.md` 与示例 `docs/examples/passcodes-v0.1.7.txt`；`README.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/RELEASE_NOTES.md` 同步。
@@ -46,7 +47,8 @@
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、无未用文案与尺寸、`scripts/capture_screenshots.sh` 通过 `bash -n`、workflow YAML 可解析；示例口令文本 5 张卡的防伪编码末位校验位离线计算通过。
 - **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中（文档里仅作为禁止项说明出现）；收工后工作区干净。
 - **上游真机已验证（沿用）**：v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
-- **CI / 发版 / 模拟器**：收工提交带 `[release]` → CI 三 job、从 `v0.1.6` 递增 `v0.1.7`、打 tag、创建 Release 并上传签名 APK；KVM + 官方 `android-35;google_apis;x86_64` 模拟器装本版 APK 启动、四页切页截图、artifact 与 Release 附件挂载。run 号、资产字节与直链待回填。
+- **CI / 发版**：run 52052375130 三个 job 全部 success —— debug `assembleDebug` + artifact（3,071,279 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.7`、`assembleRelease`、`apksigner verify`、同签名同包名比对、tag 创建、Release 发布与 APK 资产上传（2,741,925 字节）。CI 签名 Secrets 校验、keystore 还原、`apksigner verify`、同签名同包名比对沿用不变（**覆盖安装保数据前提**，未改动签名与包名）。本轮无失败 run；新增的 `PasscodeVault` / `PasscodeVaultActivity` / `InstructionFeed` / `ServiceLiveness` 与范围化豁免、人话卡片、存活卡等代码均通过 CI 编译与打包。
+- **CI 模拟器**：带 KVM 的 `emulator-screenshots` job 完成官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、MainActivity 启动、四页 `uiautomator` 切页与 `screencap`、artifact 上传（807,676 字节）与 `gh release upload` 附件挂载，四张图均带版本号且非空白小文件。这证明官方模拟器内可安装启动本版签名 APK 与四页渲染，**不等于**真机条件分支、口令匣全流程、覆盖安装保数据已验证。
 
 ## 未验证（本轮）
 
