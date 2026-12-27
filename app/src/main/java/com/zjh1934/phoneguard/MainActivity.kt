@@ -345,52 +345,6 @@ class MainActivity : AppCompatActivity() {
         showInfoSheet(getString(R.string.unlock_title), getString(R.string.unlock_body))
     }
 
-    /** 我的页 / 长按菜单共用：特权口令输入，本地规则通过即临时豁免 30 分钟 */
-    private fun showPasscodeDialog() {
-        val input = EditText(this).apply {
-            hint = getString(R.string.passcode_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setPadding(32, 24, 32, 8)
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.passcode_title)
-            .setView(input)
-            .setPositiveButton(R.string.passcode_submit) { _, _ ->
-                val result = PrivilegePass.verify(this, input.text.toString())
-                if (result.accepted) {
-                    PrivilegePass.grant(this, result)
-                    Toast.makeText(this, getString(R.string.passcode_ok), Toast.LENGTH_SHORT).show()
-                } else {
-                    LocalLog.write(this, LocalLog.Layer.GUARD, "特权口令校验未通过：${result.reason}")
-                    Toast.makeText(this, getString(R.string.passcode_bad), Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        makeCenteredDialog(dialog)
-        dialog.show()
-    }
-
-    /** 查看今日守护：今日娱乐时长 + 当前模式 + 临时豁免 */
-    private fun showTodayGuard() {
-        val minutes = UsageStatsReader.todayEntertainmentMinutes(this)
-        val usage = if (minutes == null) {
-            getString(R.string.today_need_permission)
-        } else {
-            UsageStatsReader.format(minutes)
-        }
-        val exempt = if (PrivilegePass.isExempt(this)) {
-            getString(R.string.today_guard_exempt, PrivilegePass.remainingMinutes(this))
-        } else {
-            getString(R.string.today_guard_no_exempt)
-        }
-        val mode = GuardRules.modeLabel(GuardRules.read(this).mode)
-        showInfoSheet(
-            getString(R.string.menu_today),
-            getString(R.string.today_guard_body, usage, exempt, mode),
-        )
-    }
-
     /** C 项：管控宫格 chip 组（全部 / 受管 / 放行），选中蓝边浅蓝底，切换只重绘宫格 */
     private fun setupControlChips() {
         val chips = listOf(

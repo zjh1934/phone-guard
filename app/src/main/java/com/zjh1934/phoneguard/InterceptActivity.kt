@@ -175,6 +175,13 @@ class InterceptActivity : AppCompatActivity() {
 
     /** 三角圆钮：点按与长按按 IA-DETAIL 写死，用户界面只做查看与申请 */
     private fun bindRoundButtons() {
+        // 派单要求圆钮用 clipToOutline 裁圆：oval 背景提供轮廓，三键逐个裁剪
+        listOf(R.id.interceptDismiss, R.id.interceptOpenVault, R.id.interceptRequest).forEach { id ->
+            findViewById<View>(id).apply {
+                outlineProvider = ViewOutlineProvider.BACKGROUND
+                clipToOutline = true
+            }
+        }
         // 左上知道了：点=退出拦截回桌面，长按无动作（防误触）
         findViewById<View>(R.id.interceptDismiss).setOnClickListener {
             Haptic.tap(this)
