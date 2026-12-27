@@ -1,0 +1,417 @@
+package com.zjh1934.phoneguard
+
+import android.content.Context
+import android.os.PowerManager
+import android.app.KeyguardManager
+import android.os.SystemClock
+import android.provider.Settings
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * R21：Muse 控制面（元宝主开发）。
+ *
+ * 借鉴 rootremon/RekanBridge（MIT）的链路骨架，但按安守的边界收紧：
+ * - 中继就是同一个 Cloudflare Worker；命令/结果是 AES-256-GCM 端到端密文，Worker 只看 `{iv, ct}`；
+ * - 只有用户在手机上打开「控制会话」时才轮询；熄屏 / 锁屏 / 30 分钟空闲 / 点停止立即结束；
+ * - 下发的是**封闭原语程序**（L3Program），不是自由点击脚本、不是可执行代码；每步带守卫、循环检测、步数与时长上限；
+ * - cmd_id at-most-once（CommandDedup），瞬态拒绝不缓存，执行过的重投只回存结果不再动手机；
+ * - 硬阻断（金融/设置/安守/Muse/锁屏）、敏感动作手机上确认、shell 拒绝清单、轨迹与错误码全部可审计；
+ * - 全程沿用既有 ChannelConfig 的地址收口；未就绪不降级为明文或免验签通过。
+ */
+
+object MusePairing {
+    private const val PREF = "muse_pairing"
+    private const val KEY_ID = "device_id"
+    private const val KEY_TOKEN = "token"
+
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
+
+    /** device_id 16 位 hex + token 32 字节随机；只存设备私有 SharedPreferences */
+    fun getOrCreate(ctx: Context): Pair<String, ByteArray> {
+        val p = prefs(ctx)
+        val id = p.getString(KEY_ID, "")?.takeIf { it.isNotBlank() }
+        val tokenText = p.getString(KEY_TOKEN, "")?.takeIf { it.isNotBlank() }
+        if (id != null && tokenText != null) return id to MuseCrypto.b64d(tokenText)
+        val newId = MuseCrypto.randomHex(16)
+        val token = ByteArray(32)
+        java.security.SecureRandom().nextBytes(token)
+        p.edit().putString(KEY_ID, newId).putString(KEY_TOKEN, MuseCrypto.b64(token)).apply()
+        LocalLog.write(ctx, LocalLog.Layer.GUARD, "Muse 配对码已生成（值不记日志、不回显）")
+        return newId to token
+    }
+
+    /** 配对码只在「我的 → Muse 控制会话」页显示，泄露后可一键重生 */
+    fun code(ctx: Context): String {
+        val (id, token) = getOrCreate(ctx)
+        return "AM1.$id.${MuseCrypto.b64urlNoPad(token)}"
+    }
+
+    fun regenerate(ctx: Context): String {
+        prefs(ctx).edit().remove(KEY_ID).remove(KEY_TOKEN).apply()
+        MuseSession.stop("pairing_regenerated")
+        return code(ctx)
+    }
+
+    fun encKey(ctx: Context): ByteArray {
+        val (id, token) = getOrCreate(ctx)
+        return MuseCrypto.encKey(token, id)
+    }
+
+    fun verifier(ctx: Context): ByteArray {
+        val (id, token) = getOrCreate(ctx)
+        return MuseCrypto.verifier(token, id)
+    }
+}
+
+object MuseChannel {
+
+    const val SCHEMA_MUSE = "anshou.muse.v1"
+    private const val HEADER_AUTH = "X-Anshou-Muse-Auth"
+    private const val HEADER_TS = "X-Anshou-Muse-Ts"
+    private const val POLL_INTERVAL_MS = 4_000L
+    private const val TIMEOUT_MS = 10_000
+
+    @Volatile private var running = false
+    private var loopThread: Thread? = null
+
+    private fun base(ctx: Context): String = ChannelConfig.url(ctx).trimEnd('/')
+
+    private fun authHeaders(ctx: Context, deviceId: String): Map<String, String> {
+        val ts = (System.currentTimeMillis() / 1000L).toString()
+        val v = MusePairing.verifier(ctx)
+        return mapOf(
+            HEADER_AUTH to MuseCrypto.authHex(v, "$deviceId.$ts"),
+            HEADER_TS to ts,
+            "X-Anshou-Schema" to SCHEMA_MUSE,
+        )
+    }
+
+    /** 一轮 HTTP；返回 (响应码, 响应体)。网络异常向上抛，由调用方 runCatching 兜住 */
+    private fun http(method: String, url: String, headers: Map<String, String>, body: String?): Pair<Int, String> {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        conn.requestMethod = method
+        conn.connectTimeout = TIMEOUT_MS
+        conn.readTimeout = TIMEOUT_MS
+        conn.instanceFollowRedirects = false
+        headers.forEach { (k, v) -> conn.setRequestProperty(k, v) }
+        if (body != null) {
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+        }
+        val code = conn.responseCode
+        val text = runCatching { conn.inputStream.bufferedReader().use { it.readText() } }
+            .getOrElse { conn.errorStream?.bufferedReader()?.use { r -> r.readText() }.orEmpty() }
+        conn.disconnect()
+        return code to text
+    }
+
+    /** 手机把 verifier 注册给中继；token 本身不出设备，verifier 不能解密任何密文 */
+    fun register(ctx: Context): String {
+        if (!ChannelConfig.configured(ctx)) return "通道未就绪，跳过注册（不降级为明文）"
+        val (id, _) = MusePairing.getOrCreate(ctx)
+        val body = JSONObject()
+            .put("device_id", id)
+            .put("verifier_b64", MuseCrypto.b64(MusePairing.verifier(ctx)))
+            .toString()
+        return runCatching {
+            val (code, text) = http("POST", base(ctx) + "/muse/register", authHeaders(ctx, id), body)
+            val msg = "Muse 注册：响应码 $code"
+            LocalLog.write(ctx, LocalLog.Layer.GUARD, msg)
+            if (code in 200..299) "已注册到中继" else "$msg · $text"
+        }.getOrElse { "Muse 注册失败：${it.javaClass.simpleName}（已记守护日志）" }
+    }
+
+    /** 单轮拉取：最多处理一条命令；没有命令返回 false */
+    fun pollOnce(ctx: Context): Boolean {
+        if (!ChannelConfig.configured(ctx) || !MuseSession.active) return false
+        val (id, _) = MusePairing.getOrCreate(ctx)
+        val url = base(ctx) + "/muse/poll?device_id=" + URLEncoder.encode(id, "UTF-8")
+        val (code, text) = http("GET", url, authHeaders(ctx, id), null)
+        if (code !in 200..299) return false
+        val cmd = runCatching { JSONObject(text).optJSONObject("cmd") }.getOrNull() ?: return false
+        val cmdId = cmd.optString("cmd_id")
+        val iv = cmd.optString("iv")
+        val ct = cmd.optString("ct")
+        if (cmdId.isBlank() || iv.isBlank() || ct.isBlank()) return false
+        MuseSession.touch()
+        handleCommand(ctx, cmdId, iv, ct)
+        return true
+    }
+
+    /** 只在会话活跃期间轮询；会话结束立刻停线程，不常驻后台、不额外耗电 */
+    fun startLoop(ctx: Context) {
+        if (running) return
+        val app = ctx.applicationContext
+        running = true
+        loopThread = Thread {
+            while (running && MuseSession.active) {
+                A11yKeeper.tick(app, GuardAccessibilityService.isAlive(), true)
+                runCatching { pollOnce(app) }.onFailure {
+                    LocalLog.write(app, LocalLog.Layer.GUARD, "Muse 拉取异常已拦截：${it.javaClass.simpleName}")
+                }
+                SystemClock.sleep(POLL_INTERVAL_MS)
+            }
+            running = false
+            LocalLog.write(app, LocalLog.Layer.GUARD, "Muse 控制轮询已停止（会话结束）")
+        }.apply { isDaemon = true; name = "anshou-muse-poll" }
+        loopThread?.start()
+    }
+
+    fun stopLoop() {
+        running = false
+        MuseSession.stop("user_stop")
+        loopThread?.interrupt()
+        loopThread = null
+    }
+
+    private fun handleCommand(ctx: Context, cmdId: String, ivText: String, ctText: String) {
+        val key = MusePairing.encKey(ctx)
+        val dedup = CommandDedup(File(ctx.filesDir, "muse_dedup.tsv"))
+        val plain = try {
+            String(MuseCrypto.decrypt(key, MuseCrypto.b64d(ivText), MuseCrypto.b64d(ctText)), Charsets.UTF_8)
+        } catch (e: Exception) {
+            postResult(ctx, cmdId, errorJson(cmdId, "internal", "密文无法解开（IV/CT 或令牌不匹配）"))
+            return
+        }
+        val cmd = runCatching { JSONObject(plain) }.getOrElse {
+            postResult(ctx, cmdId, errorJson(cmdId, "internal", "命令明文不是合法 JSON"))
+            return
+        }
+        val type = cmd.optString("type")
+        when (val lookup = dedup.lookup(cmdId)) {
+            is CommandDedup.Lookup.Hit -> {
+                postResult(ctx, cmdId, lookup.resultJson) // 重投只回存结果，绝不再执行
+                return
+            }
+            is CommandDedup.Lookup.InProgress -> {
+                postResult(ctx, cmdId, errorJson(cmdId, "internal", "该命令可能已执行，拒绝重复执行"))
+                return
+            }
+            is CommandDedup.Lookup.Miss -> Unit
+        }
+        if (DedupPolicy.participates(type)) dedup.markInProgress(cmdId)
+        val result = try {
+            val ok = execute(ctx, type, cmd)
+            okJson(cmdId, ok)
+        } catch (e: MuseCmdException) {
+            errorJson(cmdId, e.code, e.message.orEmpty())
+        } catch (e: GuardedFailure) {
+            JSONObject().put("id", cmdId).put("ok", false)
+                .put("error", JSONObject().put("code", e.code).put("msg", e.message.orEmpty())
+                    .put("failed_at", e.failedAt).put("fp", e.fp).put("steps_executed", e.stepsExecuted))
+                .toString()
+        } catch (e: ProgramParseException) {
+            errorJson(cmdId, "invalid_program", "第 ${e.stepIndex} 步：${e.message.orEmpty()}")
+        } catch (e: Exception) {
+            errorJson(cmdId, "internal", "${e.javaClass.simpleName}（已记守护日志）")
+        }
+        val errorCode = runCatching { JSONObject(result).optJSONObject("error")?.optString("code") }.getOrNull()
+        if (DedupPolicy.isCacheable(type, errorCode == null, errorCode)) dedup.storeResult(cmdId, result)
+        else dedup.remove(cmdId)
+        LocalLog.write(
+            ctx, LocalLog.Layer.INSTRUCTION,
+            "Muse 命令 $type · cmd_id=$cmdId · ${if (errorCode == null) "已执行" else "拒绝 $errorCode"}（内容不记日志）",
+        )
+        postResult(ctx, cmdId, result)
+    }
+
+    private fun postResult(ctx: Context, cmdId: String, resultJson: String) {
+        val (id, _) = MusePairing.getOrCreate(ctx)
+        val (iv, ct) = MuseCrypto.encrypt(MusePairing.encKey(ctx), resultJson.toByteArray(Charsets.UTF_8))
+        val body = JSONObject()
+            .put("device_id", id)
+            .put("cmd_id", cmdId)
+            .put("iv", MuseCrypto.b64(iv))
+            .put("ct", MuseCrypto.b64(ct))
+            .toString()
+        runCatching { http("POST", base(ctx) + "/muse/result", authHeaders(ctx, id), body) }
+            .onFailure {
+                LocalLog.write(ctx, LocalLog.Layer.GUARD, "Muse 结果回传失败：${it.javaClass.simpleName}")
+            }
+    }
+
+    private fun okJson(cmdId: String, data: Map<String, Any?>): String = JSONObject()
+        .put("id", cmdId).put("ok", true).put("data", toJson(data)).toString()
+
+    private fun errorJson(cmdId: String, code: String, msg: String): String = JSONObject()
+        .put("id", cmdId).put("ok", false)
+        .put("error", JSONObject().put("code", code).put("msg", msg)).toString()
+
+    private fun toJson(value: Any?): Any? = when (value) {
+        is Map<*, *> -> {
+            val o = JSONObject()
+            value.forEach { (k, v) -> if (k is String) o.put(k, toJson(v) ?: JSONObject.NULL) }
+            o
+        }
+        is List<*> -> {
+            val a = JSONArray()
+            value.forEach { a.put(toJson(it) ?: JSONObject.NULL) }
+            a
+        }
+        else -> value
+    }
+
+    private fun deviceState(ctx: Context): Pair<Boolean, Boolean> {
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val screenOn = pm?.isInteractive ?: true
+        val locked = km?.isKeyguardLocked ?: false
+        return screenOn to locked
+    }
+
+    /** 只支持两类命令：状态（只读）与封闭原语程序；其余一律拒绝，不扩面 */
+    private fun execute(ctx: Context, type: String, cmd: JSONObject): Map<String, Any?> {
+        when (type) {
+            "status" -> {
+                val (screenOn, locked) = deviceState(ctx)
+                return mapOf(
+                    "session_active" to MuseSession.active,
+                    "screen_on" to screenOn,
+                    "keyguard_locked" to locked,
+                    "a11y_alive" to GuardAccessibilityService.isAlive(),
+                    "foreground_pkg" to GuardAccessibilityService.lastPackage(),
+                    "ts" to System.currentTimeMillis(),
+                )
+            }
+            "program" -> {
+                val (screenOn, locked) = deviceState(ctx)
+                MuseSession.requireActive(screenOn, locked)
+                val state = screenState()
+                if (MuseGuard.isBlocked(state.pkg)) {
+                    throw MuseCmdException("blocked_app", "当前前台应用在硬阻断名单：${state.pkg}")
+                }
+                val arr = cmd.optJSONArray("steps")
+                    ?: throw ProgramParseException(-1, "程序缺 steps 数组")
+                val steps = (0 until arr.length()).map { i ->
+                    (arr.opt(i) as? JSONObject)?.toMap()
+                        ?: throw ProgramParseException(i, "第 $i 步不是对象")
+                }
+                val parsed = L3Program.parse(
+                    steps,
+                    cmd.optLong("max_ms").takeIf { it > 0 },
+                    cmd.optString("shot_on_fail").takeIf { it.isNotBlank() },
+                    if (cmd.has("record")) cmd.optBoolean("record") else null,
+                )
+                val outcome = L3Program.run(parsed.steps, programHooks(ctx), parsed.maxMs)
+                return mapOf(
+                    "fp_start" to outcome.fpStart,
+                    "fp_end" to outcome.fpEnd,
+                    "step_ms" to outcome.stepMs,
+                    "steps_executed" to outcome.stepsExecuted,
+                    "trajectory" to outcome.trajectory.map { it.toMap() },
+                )
+            }
+            else -> throw MuseCmdException("unknown_type", "不支持的命令类型：$type")
+        }
+    }
+
+    private fun sha(text: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    /** 屏幕指纹用「包名 + 排序后的文本集合」；sids 供 fuzzy 守卫做 Jaccard 相似度 */
+    fun screenState(): MuseScreenState {
+        val pkg = GuardAccessibilityService.lastPackage()
+        val texts = GuardAccessibilityService.screenTexts()
+        val fp = sha("$pkg|" + texts.sorted().joinToString("|")).take(16)
+        return MuseScreenState(pkg, texts, fp, texts.map { sha(it).take(8) })
+    }
+
+    private fun programHooks(ctx: Context): L3Program.Hooks = object : L3Program.Hooks {
+        override fun screen(): MuseScreenState = screenState()
+        override fun waitReady(step: StepSpec) {
+            val (on, locked) = deviceState(ctx)
+            MuseSession.requireActive(on, locked)
+            val pkg = screen().pkg
+            if (MuseGuard.isBlocked(pkg)) throw MuseCmdException("blocked_app", "前台应用不可操作：$pkg")
+            MuseSession.touch()
+        }
+        override fun act(step: StepSpec) = actStep(ctx, step)
+        override fun settle() { runCatching { Thread.sleep(150) } }
+        override fun nowMs(): Long = SystemClock.elapsedRealtime()
+    }
+
+    /** 单个原语的实际动作。写类动作一律先过敏感确认；不在白名单里的原语在 parse 阶段就已被拒 */
+    private fun actStep(ctx: Context, step: StepSpec) {
+        when (step.op) {
+            "assert_pkg", "assert_text", "absent_text" -> {
+                val s = screenState()
+                val text = step.str("text").orEmpty()
+                val pass = when (step.op) {
+                    "assert_pkg" -> s.pkg.equals(step.str("pkg").orEmpty(), ignoreCase = true)
+                    "assert_text" -> s.texts.any { it.contains(text, ignoreCase = true) }
+                    else -> s.texts.none { it.contains(text, ignoreCase = true) }
+                }
+                if (!pass) throw GuardedFailure("guard_failed", "断言未通过：${step.op}", step.index, fp = s.fp)
+            }
+            "wait" -> Thread.sleep(step.long("ms") ?: 0L)
+            "show_message" -> {
+                val text = step.str("text").orEmpty()
+                val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date())
+                LinlinWords.applyDownlink(ctx, "muse-${System.currentTimeMillis()}", text, stamp, "muse")
+                LocalLog.write(ctx, LocalLog.Layer.INSTRUCTION, "Muse 留了一句话（内容不记日志）")
+            }
+            "set_brightness" -> {
+                val v = step.double("value") ?: 0.5
+                val ok = runCatching {
+                    Settings.System.putInt(
+                        ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, (v * 255).toInt().coerceIn(0, 255),
+                    )
+                    true
+                }.getOrDefault(false)
+                if (!ok) throw MuseCmdException("internal", "改亮度需要「修改系统设置」权限")
+            }
+            "shortcut" -> {
+                val name = step.str("name").orEmpty()
+                val args = step.fields
+                ShortcutRegistry.validate(name, args)?.let { throw MuseCmdException("internal", it) }
+                val target = ShortcutRegistry.targetPkg(name, args)
+                if (target != null && MuseGuard.isBlocked(target)) {
+                    throw MuseCmdException("blocked_app", "目标应用在硬阻断名单")
+                }
+                if (ShortcutRegistry.needsConfirm(name, args)) {
+                    val choice = MuseConfirmGate.request(ctx, "Muse 想直接设定一个闹钟/计时器：$name")
+                    if (choice == MuseConfirmGate.DENY) throw MuseCmdException("denied_by_user", "用户未同意")
+                }
+                runCatching { ctx.startActivity(ShortcutRegistry.buildIntent(ctx, name, args)) }
+                    .onFailure { throw MuseCmdException("internal", "快捷方式打不开：${it.javaClass.simpleName}") }
+            }
+            "key_back" -> {
+                if (!GuardAccessibilityService.globalBack()) {
+                    throw MuseCmdException("a11y_off", "无障碍服务未连接，无法执行返回")
+                }
+            }
+            "snap" -> {
+                val s = screenState()
+                LocalLog.write(ctx, LocalLog.Layer.GUARD, "Muse 读了一次屏幕结构：fp=${s.fp} · ${s.texts.size} 条文本（内容不记日志）")
+            }
+            else -> throw MuseCmdException("invalid_program", "未知原语 ${step.op}")
+        }
+    }
+}
+
+/** JSONObject → Map，供 L3Program.parse 消费（不引入新的 JSON 依赖） */
+private fun JSONObject.toMap(): Map<String, Any?> {
+    val m = LinkedHashMap<String, Any?>()
+    val it = keys()
+    while (it.hasNext()) {
+        val k = it.next()
+        val v = opt(k)
+        m[k] = when (v) {
+            is JSONObject -> v.toMap()
+            is JSONArray -> (0 until v.length()).map { i -> v.opt(i).let { x -> if (x is JSONObject) x.toMap() else x } }
+            JSONObject.NULL -> null
+            else -> v
+        }
+    }
+    return m
+}

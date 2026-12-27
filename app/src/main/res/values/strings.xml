@@ -382,6 +382,27 @@
     <string name="today_guard_words">琳琳今日留言：%1$s</string>
     <string name="today_guard_footer">只看，一页到底；名单与规则由琳琳下发</string>
 
+    <!-- R21：Muse 控制会话（配对码 / 会话闸门 / 审计） -->
+    <string name="mine_muse">Muse 控制会话</string>
+    <string name="mine_muse_value">由你开关 · 端到端加密 · 可随时停止</string>
+    <string name="muse_title">Muse 控制会话</string>
+    <string name="muse_desc">只有你在这里打开会话，Muse 才能按守卫程序动手机</string>
+    <string name="muse_status_on">会话进行中</string>
+    <string name="muse_status_off">已关闭</string>
+    <string name="muse_btn_start">打开控制会话</string>
+    <string name="muse_btn_stop">停止会话</string>
+    <string name="muse_session_rules">熄屏、锁屏、30 分钟没有命令，或点「停止」，会话都会立刻结束。命令与结果全程加密，中继只看密文。</string>
+    <string name="muse_pairing_title">配对码</string>
+    <string name="muse_code_hidden">已隐藏 · 点「显示」查看，别发给别人</string>
+    <string name="muse_btn_show_code">显示 / 收起</string>
+    <string name="muse_btn_regen">重新生成</string>
+    <string name="muse_btn_register">注册到中继</string>
+    <string name="muse_code_regen_done">已换配对码，旧码立刻失效，会话已结束</string>
+    <string name="muse_registering">正在注册…</string>
+    <string name="muse_audit_title">最近几步</string>
+    <string name="muse_audit_empty">还没有控制记录</string>
+    <string name="muse_footer">这页只管开关与审计；能做什么由端上封闭原语白名单、守卫与硬阻断说了算。</string>
+
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
     <string name="accessibility_service_description">安守守护服务，用于前台应用监测与手动抽查截图</string>

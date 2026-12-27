@@ -32,8 +32,36 @@ class GuardAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: GuardAccessibilityService? = null
 
+        /** R21：事件驱动的前台包缓存，Muse 控制面的守卫只从这里读，不做轮询 */
+        @Volatile
+        private var lastPackage: String = ""
+
         /** 服务是否真在跑：看进程内已连接的实例，而非 Settings.Secure 的开关字符串 */
         fun isAlive(): Boolean = instance != null
+
+        fun lastPackage(): String = lastPackage
+
+        /** R21：只读屏幕文本，供守卫求值；读不到返回空列表，绝不把屏幕文字当指令解释 */
+        fun screenTexts(): List<String> {
+            val service = instance ?: return emptyList()
+            return runCatching {
+                val out = ArrayList<String>()
+                fun walk(node: android.view.accessibility.AccessibilityNodeInfo?) {
+                    if (node == null || out.size >= 120) return
+                    val t = node.text?.toString()?.trim().orEmpty()
+                    val d = node.contentDescription?.toString()?.trim().orEmpty()
+                    if (t.isNotEmpty()) out.add(t)
+                    if (d.isNotEmpty() && d != t) out.add(d)
+                    for (i in 0 until node.childCount) walk(runCatching { node.getChild(i) }.getOrNull())
+                }
+                walk(service.rootInActiveWindow)
+                out
+            }.getOrDefault(emptyList())
+        }
+
+        /** R21：全局返回键，走无障碍官方动作而非 shell input keyevent */
+        fun globalBack(): Boolean =
+            runCatching { instance?.performGlobalAction(GLOBAL_ACTION_BACK) == true }.getOrDefault(false)
 
         /** 「显示在其他应用上层」是否授予：Android 10+ 从后台拉起拦截页的硬前提，不计入四项能力自检 */
         fun canDrawOverlays(context: Context): Boolean =
@@ -151,6 +179,7 @@ class GuardAccessibilityService : AccessibilityService() {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg.isEmpty()) return
+        lastPackage = pkg // R21：事件驱动缓存，控制面守卫的 pkg 来源
         val now = System.currentTimeMillis()
         // 节流只针对「已命中的同一包名」；非命中事件不得占用节流窗口（旧写法会让命中事件被挡掉）
         if (pkg == lastInterceptPackage && now - lastInterceptAt < INTERCEPT_THROTTLE_MS) return

@@ -1,0 +1,90 @@
+package com.zjh1934.phoneguard
+
+import android.os.Bundle
+import android.view.View
+import android.widget.Button
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+
+/**
+ * R21：Muse 控制会话页（借鉴 RekanBridge 的「用户主动开会话 + 可一键 Stop」安全默认，MIT）。
+ *
+ * 只做三件事：开/关控制会话、管理与注册配对码、显示审计摘要。
+ * 配对码默认遮住；显示时也不写日志、不回传；重新生成会立刻结束当前会话。
+ * 界面里没有任何「控制手机」的动作，动作只在端上封闭原语程序里按守卫执行。
+ */
+class MuseSessionActivity : AppCompatActivity() {
+
+    private var codeVisible = false
+    private val stateListener: (Boolean) -> Unit = { _ -> runOnUiThread { render() } }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_muse_session)
+        findViewById<View>(R.id.museBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.museToggle).setOnClickListener {
+            Haptic.tap(this)
+            if (MuseSession.active) {
+                MuseChannel.stopLoop()
+                LocalLog.write(this, LocalLog.Layer.GUARD, "Muse 控制会话：用户点了停止")
+            } else {
+                MuseSession.start()
+                Thread {
+                    MuseChannel.register(this@MuseSessionActivity)
+                    MuseChannel.startLoop(this@MuseSessionActivity)
+                }.apply { isDaemon = true; name = "anshou-muse-register" }.start()
+                LocalLog.write(this, LocalLog.Layer.GUARD, "Muse 控制会话：用户主动开启")
+            }
+            render()
+        }
+        findViewById<View>(R.id.museShowCode).setOnClickListener {
+            codeVisible = !codeVisible
+            render()
+        }
+        findViewById<View>(R.id.museRegen).setOnClickListener {
+            Haptic.key(this)
+            MusePairing.regenerate(this)
+            codeVisible = false
+            setResultText(getString(R.string.muse_code_regen_done))
+            render()
+        }
+        findViewById<View>(R.id.museRegister).setOnClickListener {
+            setResultText(getString(R.string.muse_registering))
+            Thread {
+                val text = MuseChannel.register(this@MuseSessionActivity)
+                runOnUiThread { if (!isFinishing && !isDestroyed) setResultText(text) }
+            }.apply { isDaemon = true }.start()
+        }
+        MuseSession.addListener(stateListener)
+        render()
+    }
+
+    override fun onDestroy() {
+        MuseSession.removeListener(stateListener)
+        super.onDestroy()
+    }
+
+    private fun setResultText(text: String) {
+        findViewById<TextView>(R.id.museResult).text = text
+    }
+
+    private fun render() {
+        val on = MuseSession.active
+        val pill = findViewById<TextView>(R.id.museStatusPill)
+        pill.text = getString(if (on) R.string.muse_status_on else R.string.muse_status_off)
+        pill.setBackgroundResource(
+            if (on) R.drawable.bg_status_pill_ready else R.drawable.bg_status_pill_hint,
+        )
+        pill.setTextColor(getColor(if (on) R.color.status_ready else R.color.status_hint))
+        findViewById<Button>(R.id.museToggle).text =
+            getString(if (on) R.string.muse_btn_stop else R.string.muse_btn_start)
+        findViewById<TextView>(R.id.museCode).text =
+            if (codeVisible) MusePairing.code(this) else getString(R.string.muse_code_hidden)
+        // 审计摘要只读指令层最近若干条，日志里本来就只有命令类型与结果码，没有内容
+        val lines = LocalLog.instructionLines(this)
+            .filter { it.contains("Muse") }
+            .take(5)
+        findViewById<TextView>(R.id.museAudit).text =
+            if (lines.isEmpty()) getString(R.string.muse_audit_empty) else lines.joinToString("\n")
+    }
+}

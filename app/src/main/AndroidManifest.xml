@@ -149,6 +149,19 @@
         android:exported="false"
         android:label="@string/today_guard_title" />
 
+    <!-- R21：Muse 控制会话页（我的 → Muse 控制会话），非导出 -->
+    <activity
+        android:name=".MuseSessionActivity"
+        android:exported="false"
+        android:label="@string/muse_title" />
+
+    <!-- R21：敏感动作确认页，独立 Activity 由控制通道拉起，60 秒无回答按拒绝 -->
+    <activity
+        android:name=".MuseConfirmActivity"
+        android:exported="false"
+        android:label="@string/muse_title"
+        android:theme="@style/Theme.TransparentConfirm" />
+
 </application>
 
 </manifest>

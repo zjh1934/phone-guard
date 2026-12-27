@@ -464,6 +464,11 @@ class MainActivity : AppCompatActivity() {
             Haptic.tap(this)
             startActivity(Intent(this, PermissionHubActivity::class.java))
         }
+        // R21：Muse 控制会话——用户主动开/关、看配对码与审计，界面不提供控制动作
+        findViewById<View>(R.id.mineRowMuse).setOnClickListener {
+            Haptic.tap(this)
+            startActivity(Intent(this, MuseSessionActivity::class.java))
+        }
         updateVaultRow()
         updatePermissionRow()
     }
