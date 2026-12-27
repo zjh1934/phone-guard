@@ -86,8 +86,10 @@ capture 管控 control 1
 capture 指令 instructions 2
 capture 我的 mine 3
 
-# 第五张：拦截页。adb 只能启动 exported 的 MainActivity，由应用内部拉起非导出拦截页
+# 第五张：拦截页。adb 只能启动 exported 的 MainActivity，由应用内部拉起非导出拦截页。
+# 先 force-stop 清掉既有 task，避免 am start 复用「我的」页实例导致截图重复画面。
 echo "== capture intercept page (CI preview entry) =="
+adb shell am force-stop com.zjh1934.phoneguard
 adb shell am start -n com.zjh1934.phoneguard/.MainActivity --ez ci_preview_intercept true
 sleep 4
 adb shell screencap -p /sdcard/anshou.png

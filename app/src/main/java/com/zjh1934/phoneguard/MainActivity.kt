@@ -231,7 +231,7 @@ class MainActivity : AppCompatActivity() {
             .setTitle(R.string.passcode_title)
             .setView(input)
             .setPositiveButton(R.string.passcode_submit) { _, _ ->
-                val result = PrivilegePass.verify(input.text.toString())
+                val result = PrivilegePass.verify(this, input.text.toString())
                 if (result.accepted) {
                     PrivilegePass.grant(this, result)
                     Toast.makeText(this, getString(R.string.passcode_ok), Toast.LENGTH_SHORT).show()
@@ -259,7 +259,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.today_guard_no_exempt)
         }
-        showInfoSheet(getString(R.string.menu_today), getString(R.string.today_guard_body, usage, exempt))
+        val mode = GuardRules.modeLabel(GuardRules.read(this).mode)
+        showInfoSheet(
+            getString(R.string.menu_today),
+            getString(R.string.today_guard_body, usage, exempt, mode),
+        )
     }
 
     /** 四行能力的引导键：一步直达对应系统设置页 */
@@ -741,6 +745,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             UsageStatsReader.format(minutes)
         }
+        // v0.1.9 修复：管控模式读 GuardRules 真实值，不再写死「日常」
+        val mode = GuardRules.read(this).mode
+        findViewById<TextView>(R.id.currentMode).text = getString(
+            if (mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
+        )
     }
 
     private fun refresh() {

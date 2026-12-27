@@ -39,7 +39,7 @@
     <string name="passcode_bad">口令不符本地规则，未通过</string>
 
     <!-- 查看今日守护 -->
-    <string name="today_guard_body">今日娱乐时长：%1$s\n当前管控模式：日常\n临时豁免：%2$s</string>
+    <string name="today_guard_body">今日娱乐时长：%1$s\n当前管控模式：%3$s\n临时豁免：%2$s</string>
     <string name="today_guard_exempt">还剩 %1$d 分钟</string>
     <string name="today_guard_no_exempt">未开启</string>
 
@@ -177,6 +177,8 @@
     <string name="report_share_subject">安守回传 JSON</string>
     <string name="report_share_chooser">分享回传文件</string>
     <string name="report_export_done">回传 JSON 已生成，并写入下载目录「安守回传」</string>
+    <string name="report_export_running">正在后台生成回传 JSON，完成后弹出系统分享</string>
+    <string name="report_export_failed">回传 JSON 生成失败，详情已写入守护日志</string>
 
     <!-- 回传地址配置（签名密钥不回显） -->
     <string name="channel_config_url_hint">https:// 开头的上报地址（总工下发）</string>

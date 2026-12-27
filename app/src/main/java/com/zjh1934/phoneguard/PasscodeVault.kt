@@ -12,8 +12,10 @@ import java.util.Locale
  * 口令匣（v0.1.7）：未使用口令卡片、已用/过期归档、临过期提醒。
  *
  * 口令文本格式：**前面明写权限 + 时长，后面防伪编码**，例如
- * `全局·60分钟·AB12CD34`；可选 `|有效期=+3天`、`|获得原因=哥哥下发`。
- * 完整口径见 docs/PASSCODE_VAULT.md。本地先支持导入口令文本入匣，云端下发下轮接通道。
+ * `全局·60分钟·AB12CD34XXXX`（末 4 位为设备私有 salt 的 HMAC 强校验段）；
+ * 可选 `|有效期=+3天`、`|获得原因=哥哥下发`。
+ * 完整口径见 docs/PASSCODE_VAULT.md。本地先支持导入口令文本入匣，云端下发下轮接通道；
+ * v0.1.9 起防伪编码由端侧 `PrivilegePass.issueLocalCode()` 或后续服务端签发，公开规则不再可猜。
  *
  * 数据存设备私有 SharedPreferences(passcode_vault) 的 JSON 数组，仓库不落任何真实口令明文。
  */
@@ -151,7 +153,7 @@ object PasscodeVault {
         val reasons = mutableListOf<String>()
         val now = System.currentTimeMillis()
         text.lines().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
-            val parsed = parseLine(line, now)
+            val parsed = parseLine(context, line, now)
             if (parsed == null) {
                 invalid++
                 if (reasons.size < 3) reasons.add("格式或防伪编码不符：$line")
@@ -172,7 +174,7 @@ object PasscodeVault {
         return ImportResult(added, duplicate, invalid, reasons)
     }
 
-    private fun parseLine(line: String, now: Long): Entry? {
+    private fun parseLine(context: Context, line: String, now: Long): Entry? {
         val parts = line.split('|').map { it.trim() }
         val head = parts.first().split('·').map { it.trim() }
         val attrs = parts.drop(1).mapNotNull {
@@ -193,17 +195,17 @@ object PasscodeVault {
                 }
                 if (scope == PrivilegePass.SCOPE_SINGLE_APP && singlePackage.isBlank()) return null
                 minutes = parseMinutes(head[1]) ?: return null
-                code = head.last()
+                code = head.last().uppercase()
             }
-            head.size == 1 && head[0].matches(Regex("[A-Za-z0-9]{8,16}")) -> {
-                // 简写：只有防伪编码，按「全局·30分钟」入匣
+            head.size == 1 && PrivilegePass.verifyCode(context, head[0]).accepted -> {
+                // 简写：只有带强校验段的防伪编码，按「全局·30分钟」入匣
                 scope = PrivilegePass.SCOPE_ALL
                 minutes = PrivilegePass.EXEMPTION_MINUTES
-                code = head[0]
+                code = head[0].uppercase()
             }
             else -> return null
         }
-        if (PrivilegePass.verifyCode(code).accepted.not()) return null
+        if (PrivilegePass.verifyCode(context, code).accepted.not()) return null
         val validUntil = parseValidity(attrs["有效期"], now)
         if (validUntil == Long.MIN_VALUE) return null
         val reason = attrs["获得原因"]?.takeIf { it.isNotBlank() } ?: "本地导入"
@@ -251,7 +253,7 @@ object PasscodeVault {
         val list = refreshStates(context)
         val entry = list.firstOrNull { it.code == code && it.state == STATE_UNUSED }
             ?: return UseResult(false, "这张口令已使用或已过期")
-        if (!PrivilegePass.verifyCode(entry.code).accepted) {
+        if (!PrivilegePass.verifyCode(context, entry.code).accepted) {
             save(context, list.map { if (it.code == code) it.copy(state = STATE_EXPIRED) else it })
             return UseResult(false, "防伪编码校验未通过，已归档")
         }

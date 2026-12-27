@@ -178,7 +178,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     private fun runAction(kind: Kind) {
         when (kind) {
             Kind.PASSCODE -> {
-                val result = PrivilegePass.verify(passcodeInput?.text?.toString().orEmpty())
+                val result = PrivilegePass.verify(this, passcodeInput?.text?.toString().orEmpty())
                 if (result.accepted) {
                     PrivilegePass.grant(this, result)
                     showResult(getString(R.string.passcode_ok))
@@ -200,8 +200,16 @@ class SettingsDetailActivity : AppCompatActivity() {
             }
             Kind.ACTION_LOG -> exportLogs()
             Kind.ACTION_REPORT -> {
-                ReportExporter.exportAndShare(this)
-                showResult(getString(R.string.report_export_done))
+                showResult(getString(R.string.report_export_running))
+                ReportExporter.exportAndShare(this) { result ->
+                    if (!isFinishing && !isDestroyed) {
+                        showResult(
+                            getString(
+                                if (result != null) R.string.report_export_done else R.string.report_export_failed,
+                            ),
+                        )
+                    }
+                }
             }
             Kind.ACTION_COMMAND -> pickCommandFile()
             Kind.ACTION_SCREENSHOT -> {

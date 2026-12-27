@@ -5,9 +5,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Calendar
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
@@ -82,18 +84,51 @@ object HttpsUploader {
     }
 }
 
-/** 每日一次的非精确重复闹钟；应用启动后注册，触发时重排下一次 */
+/**
+ * 每日定时导出（v0.1.9 修复）：旧的 `setInexactRepeating` 由系统合并窗口，触发时刻会不断顺延、
+ * 且以「当前时间 + 1 天」注册会逐日漂移。改为**次日固定日历时刻 00:05** 的精确闹钟，
+ * 每次触发后重排下一个固定时刻；精确闹钟权限不可用时退回固定 10 分钟窗口（不跨天顺延）。
+ */
 object ReportScheduler {
 
     private const val REQUEST_CODE = 7701
+    private const val HOUR = 0
+    private const val MINUTE = 5
+    private const val WINDOW_MS = 10 * 60 * 1000L
+
+    /** 下一个固定时刻：次日 HOUR:MINUTE，整秒对齐；已过则再顺延一天 */
+    fun nextTriggerAt(now: Long = System.currentTimeMillis()): Long {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = now
+            set(Calendar.HOUR_OF_DAY, HOUR)
+            set(Calendar.MINUTE, MINUTE)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_YEAR, 1)
+        }
+        return cal.timeInMillis
+    }
 
     fun schedule(context: Context) {
         val intent = Intent(context, ReportReceiver::class.java)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val pi = PendingIntent.getBroadcast(context, REQUEST_CODE, intent, flags)
         val alarm = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val trigger = System.currentTimeMillis() + AlarmManager.INTERVAL_DAY
-        alarm.setInexactRepeating(AlarmManager.RTC_WAKEUP, trigger, AlarmManager.INTERVAL_DAY, pi)
+        // 先取消旧的非精确重复闹钟，避免升级后两套闹钟并存
+        alarm.cancel(pi)
+        val trigger = nextTriggerAt()
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            runCatching { alarm.canScheduleExactAlarms() }.getOrDefault(false)
+        if (exactAllowed) {
+            alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi)
+        } else {
+            alarm.setWindow(AlarmManager.RTC_WAKEUP, trigger - WINDOW_MS / 2, WINDOW_MS, pi)
+        }
+        LocalLog.write(
+            context, LocalLog.Layer.GUARD,
+            "每日定时导出：固定次日 ${"%02d".format(HOUR)}:${"%02d".format(MINUTE)}" +
+                "，${if (exactAllowed) "精确闹钟" else "固定 10 分钟窗口"}，不顺延不漂移",
+        )
     }
 }
 

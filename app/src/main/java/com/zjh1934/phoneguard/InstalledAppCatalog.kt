@@ -21,6 +21,19 @@ object InstalledAppCatalog {
     private const val PREF_NAME = "installed_app_catalog"
     private const val KEY_AUTO = "auto_detected_packages"
     private const val KEY_DIGEST = "catalog_digest"
+    private const val KEY_EXCLUDED = "excluded_packages"
+
+    /**
+     * 排除通道（v0.1.9 修复测试审查岗高优先级项）：
+     * 关键词兜底里的 "video"/"live"/"music"/"game" 等过宽，容易把壁纸、图库、编辑器、
+     * 录屏工具误判为娱乐应用。命中下列词的包名/应用名一律不纳入自动识别；
+     * 另提供设备私有可持久化排除名单，供用户或后续服务端下发使用。
+     */
+    private val EXCLUDE_KEYWORDS = listOf(
+        "wallpaper", "gallery", "camera", "editor", "studio", "launcher", "keyboard",
+        "picker", "theme", "cleaner", "manager", "recorder", "downloader", "cast",
+        "mirror", "screenshot", "相册", "相机", "壁纸", "编辑器", "录屏", "清理",
+    )
 
     /** 娱乐关键词兜底：包名或应用名命中即视为娱乐类（仅作用于用户安装的应用） */
     private val KEYWORDS = listOf(
@@ -60,12 +73,19 @@ object InstalledAppCatalog {
         else -> "未分类"
     }
 
-    /** 自动识别：游戏 / 视频 / 社交娱乐三类 + 关键词兜底，白名单永不纳入 */
+    /**
+     * 自动识别：白名单 → 排除通道 → 内置表 → 游戏 / 视频 / 社交娱乐三类 + 关键词兜底。
+     * 排除通道 = 用户/服务端下发的精确包名名单 + 内置易误伤关键词，白名单永不纳入。
+     */
     fun autoDetected(context: Context, entries: List<Entry> = scan(context)): Set<String> {
         val pm = context.packageManager
+        val excluded = exclusions(context)
         return entries.filter { entry ->
             if (GuardEngine.isNeverIntercept(context, entry.pkg)) return@filter false
+            if (entry.pkg in excluded) return@filter false
             if (entry.pkg in EntertainmentApps.BUILT_IN) return@filter true
+            val text = (entry.pkg + " " + entry.label).lowercase(Locale.ROOT)
+            if (EXCLUDE_KEYWORDS.any { text.contains(it) }) return@filter false
             val info = runCatching { pm.getApplicationInfo(entry.pkg, 0) }.getOrNull()
             val categoryHit = info != null && (
                 info.category == ApplicationInfo.CATEGORY_GAME ||
@@ -73,9 +93,41 @@ object InstalledAppCatalog {
                     info.category == ApplicationInfo.CATEGORY_SOCIAL
                 )
             val system = info != null && (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-            val text = (entry.pkg + " " + entry.label).lowercase(Locale.ROOT)
             categoryHit || (!system && KEYWORDS.any { text.contains(it) })
         }.mapTo(LinkedHashSet()) { it.pkg }
+    }
+
+    /** 排除通道：设备私有持久化的精确包名名单 */
+    fun exclusions(context: Context): Set<String> =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getStringSet(KEY_EXCLUDED, emptySet()) ?: emptySet()
+
+    private fun saveExclusions(context: Context, next: Set<String>) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit().putStringSet(KEY_EXCLUDED, next).apply()
+    }
+
+    fun addExclusion(context: Context, pkg: String) {
+        if (pkg.isBlank() || pkg in exclusions(context)) return
+        saveExclusions(context, exclusions(context) + pkg)
+        LocalLog.write(context, LocalLog.Layer.GUARD, "自动识别排除通道：加入 $pkg")
+    }
+
+    fun removeExclusion(context: Context, pkg: String) {
+        if (pkg !in exclusions(context)) return
+        saveExclusions(context, exclusions(context) - pkg)
+        LocalLog.write(context, LocalLog.Layer.GUARD, "自动识别排除通道：移除 $pkg")
+    }
+
+    /**
+     * 服务端/指令包下发排除名单的端侧接口预留：清洗后整体替换并写守护日志；
+     * 本轮通道未接，只留函数口径，不联网、不在界面直接暴露名单内容。
+     */
+    fun applyExclusionList(context: Context, packages: Collection<String>): Int {
+        val clean = packages.map { it.trim() }.filter { it.isNotBlank() }.toSet()
+        saveExclusions(context, clean)
+        LocalLog.write(context, LocalLog.Layer.GUARD, "自动识别排除通道：下发名单已应用，共 ${clean.size} 项")
+        return clean.size
     }
 
     /** 应用启动与每次回到界面时刷新；清单变化才写日志，避免刷屏 */
@@ -94,7 +146,7 @@ object InstalledAppCatalog {
             LocalLog.write(
                 context,
                 LocalLog.Layer.GUARD,
-                "自动应用清单：已安装 ${entries.size} 项，识别娱乐类 ${auto.size} 项，清单存 filesDir/catalog/installed-apps.txt",
+                "自动应用清单：已安装 ${entries.size} 项，识别娱乐类 ${auto.size} 项，排除通道 ${exclusions(context).size} 项，清单存 filesDir/catalog/installed-apps.txt",
             )
             // 通道未通：清单先存本地，回传接口留待接通道时调用
             CatalogChannel.submit(context, report)
@@ -109,10 +161,17 @@ object InstalledAppCatalog {
         sb.append("安守 已安装应用清单\n")
         sb.append("生成时间：").append(stamp).append('\n')
         sb.append("口径：内置表 + 自动识别（游戏/视频/社交娱乐类）默认管控；用户勾选为补充调整\n")
+        sb.append("排除通道：用户/下发排除名单 ").append(exclusions(context).size)
+            .append(" 项，另有内置易误伤关键词排除\n")
         sb.append("已安装：").append(entries.size).append(" 项，默认管控：").append(auto.size).append(" 项\n\n")
         entries.forEach { e ->
+            val state = when {
+                e.pkg in auto -> "默认管控"
+                e.pkg in exclusions(context) -> "已排除"
+                else -> "不管控"
+            }
             sb.append(e.pkg).append('\t').append(e.label).append('\t').append(e.category)
-                .append('\t').append(if (e.pkg in auto) "默认管控" else "不管控").append('\n')
+                .append('\t').append(state).append('\n')
         }
         return sb.toString()
     }

@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import org.json.JSONArray
@@ -89,8 +91,44 @@ object ReportExporter {
         return root.toString(2)
     }
 
-    /** 手动一键：写 cacheDir/export/ → 系统分享；同时写下载目录「安守回传」；最后尝试 HTTPS 上报 */
-    fun exportAndShare(context: Context): ExportResult {
+    /**
+     * 手动一键（v0.1.9 修复）：清单扫描、JSON 组装、文件写入与 HTTPS 上报全部放后台线程，
+     * 系统分享 chooser 与结果回调回主线程；不在 UI 线程做 IO / 网络，避免界面卡顿。
+     * @param onResult 主线程回调，null 表示导出过程异常（已写守护日志）
+     */
+    fun exportAndShare(context: Context, onResult: (ExportResult?) -> Unit) {
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+            val result = runCatching { exportOnly(context) }.onFailure {
+                LocalLog.write(
+                    context, LocalLog.Layer.GUARD,
+                    "手动回传导出失败：${it.javaClass.simpleName}",
+                )
+            }.getOrNull()
+            main.post {
+                if (result != null) {
+                    val uri = FileProvider.getUriForFile(
+                        context, "${context.packageName}.fileprovider", result.file,
+                    )
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/json"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.report_share_subject))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching {
+                        context.startActivity(
+                            Intent.createChooser(send, context.getString(R.string.report_share_chooser)),
+                        )
+                    }
+                }
+                onResult(result)
+            }
+        }.start()
+    }
+
+    /** 后台线程执行：写 cacheDir/export/ → 下载目录「安守回传」 → 尝试 HTTPS 上报 */
+    private fun exportOnly(context: Context): ExportResult {
         LocalLog.trim(context)
         val json = buildJson(context)
         val stamp = stampFmt.format(Date())
@@ -104,15 +142,6 @@ object ReportExporter {
             context, LocalLog.Layer.GUARD,
             "回传导出：$name，下载目录=${if (downloadUri != null) "已写入 $DOWNLOAD_FOLDER" else "写入失败/回退"}，HTTPS 上报=${if (uploaded) "成功" else "未配置或失败"}",
         )
-
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "application/json"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.report_share_subject))
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        runCatching { context.startActivity(Intent.createChooser(send, context.getString(R.string.report_share_chooser))) }
         return ExportResult(file, downloadUri, uploaded)
     }
 
