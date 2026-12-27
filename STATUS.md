@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第十二轮：固定音频三条与轮换、形象视频位、CI 截图撞图核实 —— 本轮收工**
-本轮交付物：**Release `v0.1.10`（收工提交带 `[release]` 后由 CI 发布；Release 页、APK 直链、成功 run 与资产字节待回填）**
+本轮交付物：**Release `v0.1.10` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.10 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.10/phone-guard-v0.1.10.apk**（`phone-guard-v0.1.10.apk`，2,771,007 字节）
 上一轮收工：**v0.1.9 已发布验收通过** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.9 ，run 52055900782 三 job 全绿，五页截图（含拦截页）挂载；第十一轮 STATUS 回填提交 `1243f22`。
 
 ## 本轮三件事落点
@@ -29,6 +29,7 @@
 
 ## 做了什么
 
+- **发版链路本轮实跑**：收工提交带 `[release]` → CI 三 job 全 success（run **https://github.com/zjh1934/phone-guard/actions/runs/52057899028**）→ 从 `v0.1.9` 递增 `v0.1.10`、打 tag、创建 Release 并上传签名 APK（2,771,007 字节）；Release 附件另含五页截图 `anshou-v0.1.10-{status,control,instructions,mine,intercept}.png`（301,241 / 168,637 / 130,606 / 250,061 / 61,431 字节），Actions artifact `phone-guard-v0.1.10-screenshots`（851,047 字节）。正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
 - 重写 `InterceptMedia.kt`（三条清单、轮换、按条目音频解析、固定视频位、选层、播放、摘要）；重写 `InterceptActivity.kt`（一次轮换 + 视频位绑定与回退）；新增 `app/src/main/assets/media/fixed/README.md`。
 - `strings.xml` 用三条 `intercept_line_1/2/3` 取代旧 `intercept_linlin_line`，新增 `intercept_stage_fixed_video`，改 `intercept_stage_hint`；`activity_intercept.xml` 默认台词与注释同步；`build.gradle.kts` 默认 `versionName=0.1.10`。
 - CI：workflow 加 v0.1.9 撞图核实步骤；截图脚本加 force-stop 重截与五图哈希自检。
@@ -47,14 +48,15 @@
 
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、无未用文案与尺寸、`capture_screenshots.sh` 通过 `bash -n`、workflow YAML 可解析；旧 `intercept_linlin_line` 引用、旧 `playLineAudio(context)` / `dialogueText(context)` / `cachedAudio()` 单参调用全仓零命中。
 - **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中（文档里仅作为禁止项说明出现）；界面文案无「占位 / 结构占位 / 规划态」字样。收工后工作区干净。
-- **v0.1.9 截图核实（API 元数据层）**：五张附件名称与字节数齐全，`intercept`（191,503）与 `mine`（251,513）大小不同；CI runner 上的 sha256 撞图核实步骤结论待回填。
+- **v0.1.9 五页截图撞图核实（已落地，CI 全量 sha256）**：workflow 的 `Verify v0.1.9 five-page screenshots are distinct` 步骤 success，下载五张附件逐张 `sha256sum` 并断言通过；check-run notice 记录 `intercept=08bb66bf…dc577a`、`mine=0717b3f5…43378`，**两者哈希不同，确认不撞图**。沙盒侧另从 Release API 读到 v0.1.9 五张名称与字节数（`intercept` 191,503 / `mine` 251,513，不再同为 250,279 字节），与 CI 结论一致。
 - **上游真机已验证（沿用）**：v0.1.7 / v0.1.8 / v0.1.9 已发版验收通过；v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
-- **CI / 发版 / 模拟器**：收工提交带 `[release]` → CI 三 job、从 `v0.1.9` 递增 `v0.1.10`、打 tag、创建 Release 并上传签名 APK；KVM + 官方 `android-35;google_apis;x86_64` 模拟器装本版 APK 启动、四页切页与拦截页共五张截图（force-stop 重截 + 哈希自检）、artifact 与 Release 附件挂载。run 号、资产字节与直链待回填。
+- **CI / 发版**：run 52057899028 三个 job 全部 success —— debug `assembleDebug` + artifact（3,095,806 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.10`、`assembleRelease`、`apksigner verify`、同签名同包名比对（notice `package base=[com.zjh1934.phoneguard] next=[com.zjh1934.phoneguard]`）、tag 创建、Release 发布与 APK 资产上传（2,771,007 字节）。**重写后的 `InterceptMedia.kt` / `InterceptActivity.kt` 与三条台词、固定视频位全部通过 CI 编译与打包**；签名与包名未动，覆盖安装保数据前提不变。本轮无失败 run。
+- **CI 模拟器与截图自检**：带 KVM 的 `emulator-screenshots` job 完成 v0.1.9 撞图核实、官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、MainActivity 启动、四页 `uiautomator` 切页与 `screencap`、**`am force-stop` 后重截拦截页一次**、脚本末尾五图哈希自检（均非空、`intercept != mine`）、artifact 上传（851,047 字节）与 `gh release upload` 附件挂载，五张图均带版本号。这证明官方模拟器内可安装启动本版签名 APK、四页渲染与拦截页拉起链路，**不等于**真机条件分支、三条台词轮换观感、音频/视频文件下发后行为与覆盖安装保数据已验证。
 
 ## 未验证（本轮）
 
 - **真机待验**：三条台词轮换显示与静默、音频文件下发后按条播放与缓存同名优先、固定层形象视频播放与失败回退、媒体层人话摘要、**覆盖安装 v0.1.9 保数据（不卸载、不清数据）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.10 Release 正文。
-- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名与字节大小；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。撞图核实由 CI runner 的 sha256 比对完成，结论回填后仍建议总工看一眼拦截页画面。
+- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝（`browser_download_url` 与 API asset 端点均 403），只从 API 读到文件名与字节大小；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。撞图核实已由 CI runner 的 sha256 比对完成（结论见「已验证」），但**本版 `anshou-v0.1.10-intercept.png` 仅 61,431 字节，比 v0.1.9 的 191,503 明显更小**（与 `mine` 250,061 哈希不同、自检通过）；可能是固定层图 + 短台词的简单画面压缩率更高，也可能是 force-stop 重截后停在了不同状态，画面内容仍建议总工看一眼确认形象区与三按键完整。
 - **媒体与通道类**：三条固定音频与形象视频的二进制文件（总工稍后经仓库下发）、听本中继网络闭环、manifest RSA 验签与回滚、个性化台词覆盖、服务端签发验签、云端口令下发、规则包验签回滚、真实 HTTPS 回传闭环均未接入；`verifyServerIssued()` 与 `MediaDelivery.status()` 只返回人话状态；媒体包 `signature` 本轮不校验。
 - **审查岗其余项**：28 项里第十一轮只修 5 项高优先级，本轮未继续修其余 23 项；未做的不写成已实现。
 - **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`SCHEDULE_EXACT_ALARM` 在用户撤销精确闹钟权限时退回固定窗口；Actions v4 系 Node 20 弃用告警仍在，仅告警。
