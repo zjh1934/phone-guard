@@ -2,7 +2,14 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R21 收口 / v0.1.30）—— 诊断注解配额修正（元宝主开发）
+## 本版变化（R21 收口 / v0.1.31）—— 启动崩溃单点修复，R21 可用版（元宝主开发）
+
+- **根因**：v0.1.30 的诊断注解取到完整异常头——`InflateException: Binary XML file line #56 in activity_main: Binary XML file line #166: You must supply a layout_height attribute.`。R21 在「我的」页新增「Muse 控制会话」行时，行尾的 `›` 箭头 TextView 漏写 `android:layout_height`，主界面 `setContentView` inflate 时直接抛异常，表现为模拟器「安守 keeps stopping」、主界面始终不就绪。与加密中继、会话闸门、Worker 代码无关。
+- **修复**：只补这一处 `android:layout_height="wrap_content"`；并做全仓布局节点宽高校验，零缺失。应用逻辑相对 v0.1.27 一字未改，前三版纯诊断改动也保留。
+- **这一版才是 R21 的可用安装版**：Muse 控制面主体能力（配对码 + 端到端加密中继 + 会话闸门 + 封闭原语守卫程序 + at-most-once 去重 + 手机确认 + 守护方 CLI）见下方 v0.1.27 条目；v0.1.27 / v0.1.28 / v0.1.29 / v0.1.30 四版 APK 请勿安装。
+- **真机验收清单**同 v0.1.27 条目：覆盖安装保数据、会话关/开、守卫失败不执行动作、熄屏/锁屏/停止后轮询退出、敏感动作确认超时按拒绝、同 cmd_id 重投不重复动作；Worker 服务端部署与端到端联调仍待总工派单。
+
+## 上一版变化（R21 收口 / v0.1.30）—— 诊断注解配额修正（元宝主开发）
 
 - 查明 v0.1.29 的全量 logcat 注解被 GitHub「每 step 最多 10 条 error annotation」限制截断，且先输出的栈帧把配额占满，真正的异常头与 crash 层日志一条未出。
 - 本版把诊断合并成单个函数、总输出不超过 10 条：先发 `GuardApp` 写进应用私有目录的 crash 层日志（最后一次崩溃的前 6 行，含异常类型与消息），再发 logcat 里排除 `at ` 栈帧的异常消息行 4 条。应用代码相对 v0.1.27 仍未改动，不做盲改。

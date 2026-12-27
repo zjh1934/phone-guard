@@ -40,6 +40,13 @@
 - `2e5f584` 出 **v0.1.29**（run 52139423297，debug / release success、截图 job failure）。全量 logcat 注解仍只回来 10 条 `::error::` 注解，且被系统服务的 `java.lang.*` 噪声与堆栈尾部占满；`crash_log_annotations()` 一条未出——**查明 GitHub 每 step 最多 10 条 error annotation**，先输出的栈帧打满配额，异常头与 crash 层日志被丢。
 - 第三轮加固（v0.1.30 发版）：诊断合并为单个函数、总输出 ≤10 条；优先发 `GuardApp` crash 层日志最后一次崩溃的前 6 行（含异常头），再发 logcat 里排除 `at ` 栈帧的异常消息行 4 条。应用代码仍未改动，不做盲改。
 
+### 根因取证与单点修复（v0.1.30 诊断版，如实）
+
+- `2a65459` 出 **v0.1.30**（run 52140567518，debug / release success、截图 job failure）。`diag(crash)` 与 `diag(logcat)` 注解拿到完整异常头：
+  `java.lang.RuntimeException: Unable to start activity ... MainActivity: android.view.InflateException: Binary XML file line #56 in layout/activity_main: Binary XML file line #166: You must supply a layout_height attribute.`
+- **根因**：R21 在 `page_mine.xml` 新增「Muse 控制会话」行时，行尾的 chevron `›` TextView 漏写 `android:layout_height`（正是被引用的 #166 行）；`activity_main` 的 `<include layout="@layout/page_mine">`（#56 行）在 `setContentView` inflate 期抛 `InflateException`。与 Muse 加密、会话、Worker 代码无关，也印证了前两轮「不猜根因、不做盲改」的判断。
+- **修复**：手写补上 `android:layout_height="wrap_content"` 一处；全仓 `res/layout/*.xml` 节点宽高校验零缺失（含 R21 新增的 `activity_muse_session.xml`）。诊断脚本保留在仓，作为以后同类启动崩溃的取证手段。
+
 ### 卡在哪 / 下一步
 
 - 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包只走仓库 CI。
