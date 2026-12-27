@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第十三轮续作：热更新底层借鉴成熟开源方案重写（不手搓）+ CI 截图自检加固 —— 本轮收工**
-本轮交付物：**同轮发两版：`v0.1.12` 已发布（借鉴开源方案重写，截图 job 失败待修）；`v0.1.13` 为截图链路修复版，收工提交带 `[release]` 后由 CI 发布；Release 页、APK 直链、成功 run 与资产字节待回填**
+本轮交付物：**同轮发三版：`v0.1.12` 借鉴开源方案重写、`v0.1.13` 截图链路初步修复（两版 APK 已发布，截图 job 均失败）；`v0.1.14` 按诊断注解修好 ANR 对话框并收工 `[release]` 发布；Release 页、APK 直链、成功 run 与资产字节待回填**
 上一轮收工：**v0.1.11 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.11 ，run 52060318983 三 job 全绿；该版 CI 四页附件出现同图（四张 266,581 字节）。本轮 v0.1.12 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.12 ，run 52062267831 前两 job 成功、截图 job 因主界面未就绪判失败（自检按设计拦下重复画面）。
 
 ## 本轮做了什么：从手搓改为借鉴成熟开源方案
@@ -35,7 +35,7 @@
 ### 6. CI 截图加固与链路修复（补 v0.1.11 四页撞图、v0.1.12 截图 job 失败）
 
 - `scripts/capture_screenshots.sh`：启动前 `am force-stop` 清场、启动态页签层级诊断 notice、单页与上一张同图时最多三次重试（`LAST_HASH` 全局游标）、五图**两两哈希不同**严格断言并把逐张 sha256 写成 `::notice::`，重复画面直接让截图 job 失败。workflow 原有 v0.1.9 撞图核实与 `force-stop` 后重截拦截页沿用。
-- **v0.1.13 链路修复**：v0.1.12 的 check-run 注解显示启动态被 `package="android"` 的系统级窗口盖住、四个页签文字全缺，坐标点击全部无效，导致「管控 多次重试后仍与上一张同图」而截图 job 判失败——**自检按设计拦下了重复画面，没有把坏图挂上 Release**；这也解释了 v0.1.11 的四页同图根因。新增 `wait_home()`：轮询探测四个页签文字，缺失时按返回键消系统对话框、复检、必要时重启应用（最多 12 次），每次重启后复检；拦截页预览入口同样探测「申请解锁」特征文字；失败时把现场截图与 `window.xml` 写入 `diagnostics/`。workflow 增 `Upload launch diagnostics on failure` 步骤，截图 artifact 改 `if: always()` 保留部分产物。
+- **v0.1.13 链路修复与诊断**：v0.1.12 的 check-run 注解显示启动态被 `package="android"` 的系统级窗口盖住、四个页签文字全缺，坐标点击全部无效，导致「管控 多次重试后仍与上一张同图」而截图 job 判失败——**自检按设计拦下了重复画面，没有把坏图挂上 Release**；这也解释了 v0.1.11 的四页同图根因。新增 `wait_home()`：轮询探测四个页签文字，缺失时按返回键消系统对话框、复检、必要时重启应用（最多 12 次），每次重启后复检；拦截页预览入口同样探测「申请解锁」特征文字；失败时把现场截图与 `window.xml` 写入 `diagnostics/`。workflow 增 `Upload launch diagnostics on failure` 步骤，截图 artifact 改 `if: always()` 保留部分产物。v0.1.13 的诊断注解给出真因：窗口文字为 `Pixel Launcher isn't responding` / `Close app` / `Wait`，返回键消不掉 ANR 对话框；**v0.1.14 增 `tap_window_text()` 按层级文字定位按钮中心并点击（Close app 优先、Wait 次之），`dismiss_system_dialog()` 在 `wait_home()` 与拦截页探测里复用**，五图两两不同断言不放松。
 
 ## 做了什么
 

@@ -37,6 +37,47 @@ home_ready() {
   return 0
 }
 
+# 按窗口层级里的文字定位并点击按钮中心；用于消掉 ANR 对话框（返回键对其无效）
+tap_window_text() {
+  local label="$1" pos
+  adb shell cat /sdcard/window.xml > "$DUMP" 2>/dev/null || true
+  pos="$(python3 - "$label" "$DUMP" <<'PY'
+import re, sys
+label, path = sys.argv[1], sys.argv[2]
+try:
+    data = open(path, encoding='utf-8', errors='ignore').read()
+except OSError:
+    data = ''
+for tag in re.findall(r'<node[^>]*>', data):
+    t = re.search(r'text="([^"]*)"', tag)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
+    if t and b and t.group(1) == label:
+        x1, y1, x2, y2 = map(int, b.groups())
+        print('%d %d' % ((x1 + x2) // 2, (y1 + y2) // 2))
+        break
+PY
+)"
+  if [ -n "$pos" ]; then
+    # shellcheck disable=SC2086
+    adb shell input tap $pos
+    return 0
+  fi
+  return 1
+}
+
+# 消掉系统 ANR / 崩溃对话框：优先 Close app 关掉卡住的桌面（主界面是我们自己的 app，不依赖桌面），
+# 其次 Wait；返回键对这类窗口无效。
+dismiss_system_dialog() {
+  local text="$1"
+  if echo "$text" | grep -q "isn't responding\|Close app\|has stopped"; then
+    echo "::notice::检测到系统 ANR/崩溃对话框，点击 Close app 或 Wait"
+    tap_window_text "Close app" || tap_window_text "Wait" || true
+    sleep 2
+    return 0
+  fi
+  return 1
+}
+
 wait_home() {
   local text
   for attempt in $(seq 1 12); do
@@ -46,15 +87,17 @@ wait_home() {
       return 0
     fi
     echo "::notice::主界面未就绪（第 $attempt 次），窗口文字：$(echo "$text" | grep -o 'text="[^"]*"' | head -20 | tr '\n' ' ')"
-    # 先按返回键消掉系统对话框，再复检
+    # ANR/崩溃对话框必须点按钮才能消（返回键无效）
+    if dismiss_system_dialog "$text"; then
+      text="$(dump_now)"
+      if home_ready "$text"; then
+        echo "关闭系统对话框后主界面就绪"
+        return 0
+      fi
+    fi
     adb shell input keyevent 4 >/dev/null 2>&1 || true
     sleep 1
-    text="$(dump_now)"
-    if home_ready "$text"; then
-      echo "关闭系统对话框后主界面就绪"
-      return 0
-    fi
-    # 仍不行则重启应用再等
+    # 重启应用再等；系统对话框消失后 MainActivity 才能到前台
     adb shell am force-stop com.zjh1934.phoneguard
     adb shell am start -n com.zjh1934.phoneguard/.MainActivity >/dev/null 2>&1 || true
     sleep 2
@@ -169,6 +212,7 @@ for pass in 1 2; do
     TEXT="$(dump_now)"
     if echo "$TEXT" | grep -q 'text="申请解锁"'; then break; fi
     echo "::notice::拦截页第 $pass 遍第 $probe 次探测未见申请解锁按钮，窗口文字：$(echo "$TEXT" | grep -o 'text="[^"]*"' | head -20 | tr '\n' ' ')"
+    dismiss_system_dialog "$TEXT" || true
     adb shell input keyevent 4 >/dev/null 2>&1 || true
     sleep 1
   done
