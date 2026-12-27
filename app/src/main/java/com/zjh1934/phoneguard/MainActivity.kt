@@ -58,6 +58,8 @@ class MainActivity : AppCompatActivity() {
         Shizuku.OnRequestPermissionResultListener { _, _ -> refresh() }
 
     private var lastCheck: SelfCheckState? = null
+    /** C 项：管控宫格筛选 0=全部 1=受管 2=放行 */
+    private var gridFilter = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,12 +76,9 @@ class MainActivity : AppCompatActivity() {
             swipe.isRefreshing = false
         }
 
-        // 管控页：内置表 + 自动识别默认生效，勾选页只作补充调整
+        // 管控页：内置表 + 自动识别默认生效，宫格只读展示（名单由琳琳下发）
         InstalledAppCatalog.refresh(this)
-        findViewById<Button>(R.id.controlAdd).setOnClickListener { showInstalledAppPicker() }
-        findViewById<EditText>(R.id.controlSearch).doOnTextChanged { _, _, _, _ -> renderAppList() }
-        renderAppList()
-        renderRules()
+        renderAppGrid()
         renderInstructionList()
         refreshTodayUsage()
         updateVaultRow()
@@ -102,8 +101,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         InstalledAppCatalog.refresh(this) // 新装/卸载应用后更新自动识别清单
         refresh() // 从系统设置页返回后自动复检
-        renderAppList()
-        renderRules()
+        renderAppGrid()
         renderInstructionList()
         refreshTodayUsage()
         updateVaultRow()
@@ -306,28 +304,25 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** 管控页 chip 组：切换「应用 / 规则」分组白卡，选中蓝边浅蓝底 */
+    /** C 项：管控宫格 chip 组（全部 / 受管 / 放行），选中蓝边浅蓝底，切换只重绘宫格 */
     private fun setupControlChips() {
-        val apps = findViewById<View>(R.id.controlChipApps)
-        val rules = findViewById<View>(R.id.controlChipRules)
-        val groupApps = findViewById<View>(R.id.controlGroupApps)
-        val groupRules = findViewById<View>(R.id.controlGroupRules)
-        fun select(showApps: Boolean) {
-            apps.setBackgroundResource(if (showApps) R.drawable.bg_chip_selected else R.drawable.bg_chip)
-            rules.setBackgroundResource(if (showApps) R.drawable.bg_chip else R.drawable.bg_chip_selected)
-            (apps as TextView).setTextColor(
-                getColor(if (showApps) R.color.tab_text_selected else R.color.text_secondary),
-            )
-            (rules as TextView).setTextColor(
-                getColor(if (showApps) R.color.text_secondary else R.color.tab_text_selected),
-            )
-            groupApps.visibility = if (showApps) View.VISIBLE else View.GONE
-            groupRules.visibility = if (showApps) View.GONE else View.VISIBLE
-            if (!showApps) renderRules()
+        val chips = listOf(
+            findViewById<TextView>(R.id.controlChipAll),
+            findViewById<TextView>(R.id.controlChipManaged),
+            findViewById<TextView>(R.id.controlChipAllowed),
+        )
+        fun select(index: Int) {
+            gridFilter = index
+            chips.forEachIndexed { i, chip ->
+                chip.setBackgroundResource(if (i == index) R.drawable.bg_chip_selected else R.drawable.bg_chip)
+                chip.setTextColor(getColor(if (i == index) R.color.tab_text_selected else R.color.text_secondary))
+            }
+            renderAppGrid()
         }
-        apps.setOnClickListener { Haptic.tap(this); select(true) }
-        rules.setOnClickListener { Haptic.tap(this); select(false) }
-        select(true)
+        chips.forEachIndexed { index, chip ->
+            chip.setOnClickListener { Haptic.tap(this); select(index) }
+        }
+        select(0)
     }
 
     /** 我的页两组四行：点击进入独立二级页（带返回），不用底部弹出卡片；运维功能保留在代码与自动流程里，只删界面入口 */
@@ -410,109 +405,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 补充调整弹窗：搜索框 + 卡片化应用行（图标块 + 名称 + 包名小字 + 勾选框） */
-    private fun showInstalledAppPicker() {
-        val apps = EntertainmentApps.installedApps(this)
-        val chosen = EntertainmentApps.selected(this).toMutableSet()
-        val search = EditText(this).apply {
-            hint = getString(R.string.control_picker_search_hint)
-            setBackgroundResource(R.drawable.bg_search)
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_caption))
-            textSize = 15f
-            inputType = InputType.TYPE_CLASS_TEXT
-            maxLines = 1
-            setPadding(36, 26, 36, 26)
-        }
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val empty = TextView(this).apply {
-            text = getString(R.string.control_picker_empty)
-            setTextColor(getColor(R.color.text_caption))
-            textSize = 15f
-            setPadding(8, 24, 8, 24)
-        }
-        fun render(query: String) {
-            box.removeAllViews()
-            val matched = apps.filter {
-                query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true)
-            }
-            if (matched.isEmpty()) {
-                box.addView(empty)
-            } else {
-                matched.forEach { app -> box.addView(pickerRow(app, chosen)) }
-            }
-        }
-        search.doOnTextChanged { text, _, _, _ -> render(text?.toString()?.trim() ?: "") }
-        render("")
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(24, 16, 24, 8)
-            addView(search)
-            addView(
-                ScrollView(this@MainActivity).apply { addView(box) },
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    (360 * resources.displayMetrics.density).toInt(),
-                ),
-            )
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.control_picker_title)
-            .setView(content)
-            .setPositiveButton(R.string.control_save) { _, _ ->
-                EntertainmentApps.save(this, chosen)
-                renderAppList()
-                refreshTodayUsage()
-                LocalLog.write(this, LocalLog.Layer.GUARD, "娱乐应用名单已保存，共 ${chosen.size} 项")
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        makeCenteredDialog(dialog)
-        dialog.show()
-    }
-
-    /** 弹窗内一行：应用图标 + 名称 + 包名小字 + 勾选框（UI-SPEC 卡片行） */
-    private fun pickerRow(app: EntertainmentApps.Installed, chosen: MutableSet<String>): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_row_card)
-            setPadding(24, 16, 24, 16)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { setMargins(0, 0, 0, 8) }
-        }
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { marginStart = (10 * resources.displayMetrics.density).toInt() }
-        }
-        texts.addView(TextView(this).apply {
-            text = app.label
-            setTextColor(getColor(R.color.text_primary))
-            textSize = 15f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        texts.addView(TextView(this).apply {
-            text = app.pkg
-            setTextColor(getColor(R.color.text_caption))
-            textSize = 13f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        val check = CheckBox(this).apply {
-            isChecked = app.pkg in chosen
-            setOnCheckedChangeListener { _, checked ->
-                if (checked) chosen.add(app.pkg) else chosen.remove(app.pkg)
-            }
-        }
-        row.addView(appIconView(app.pkg, app.label))
-        row.addView(texts)
-        row.addView(check)
-        return row
-    }
-
     /** 应用图标统一 36dp；加载失败退回单字图标块 */
     private fun appIconView(pkg: String, label: String): View {
         val size = resources.getDimensionPixelSize(R.dimen.icon_block_size)
@@ -544,136 +436,107 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 规则页：一句人话写清当前是否拦截、为什么，以及阈值/时段/开关/权限 */
-    private fun renderRules() {
-        val d = GuardRules.evaluate(this)
-        val s = GuardRules.read(this)
-        findViewById<TextView>(R.id.controlRulesState).text = getString(
-            if (d.intercepting) R.string.control_rules_state_on else R.string.control_rules_state_off,
-        )
-        findViewById<TextView>(R.id.controlRulesReason).text = d.reason
-        val pill = findViewById<TextView>(R.id.controlInterceptPill)
-        pill.setText(if (d.intercepting) R.string.control_pill_blocking else R.string.control_pill_not_blocking)
-        pill.setBackgroundResource(
-            if (d.intercepting) R.drawable.bg_status_pill_ready else R.drawable.bg_status_pill_hint,
-        )
-        pill.setTextColor(getColor(if (d.intercepting) R.color.status_ready else R.color.status_hint))
-        findViewById<TextView>(R.id.controlRulesModeValue).text = getString(
-            if (s.mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
-        )
-        val usageText = if (d.todayMinutes == null) {
-            getString(R.string.today_need_permission)
-        } else {
-            UsageStatsReader.format(d.todayMinutes!!)
-        }
-        findViewById<TextView>(R.id.controlRulesLimitValue).text =
-            getString(R.string.control_rules_limit_value, usageText, s.dailyLimitMinutes)
-        findViewById<TextView>(R.id.controlRulesFocusValue).text =
-            getString(R.string.control_rules_focus_value, s.focusStartHour, s.focusEndHour)
-        findViewById<TextView>(R.id.controlRulesSwitchValue).text = getString(
-            if (s.interceptEnabled) R.string.control_rules_switch_on else R.string.control_rules_switch_off,
-        )
-        val trigger = when {
-            s.mode == GuardRules.MODE_FOCUS -> "专注模式，娱乐应用一打开就拦"
-            d.inFocusWindow -> "当前处在专注时段 ${s.focusStartHour}:00–${s.focusEndHour}:00"
-            d.todayMinutes != null && d.todayMinutes!! >= s.dailyLimitMinutes ->
-                "今日累计已达 ${s.dailyLimitMinutes} 分钟阈值"
-            else -> "今日累计达 ${s.dailyLimitMinutes} 分钟阈值，或进入 ${s.focusStartHour}:00–${s.focusEndHour}:00 专注时段"
-        }
-        findViewById<TextView>(R.id.controlRulesTrigger).text =
-            getString(R.string.control_rules_trigger_text, trigger)
-        findViewById<TextView>(R.id.controlRulesOverlay).text = getString(
-            if (GuardAccessibilityService.canDrawOverlays(this)) {
-                R.string.control_rules_overlay_ok
-            } else {
-                R.string.control_rules_overlay_missing
-            },
-        )
-        findViewById<TextView>(R.id.controlRulesVerified).text = getString(
-            if (SelfCheck.read(this).accessibilityEnabled) {
-                R.string.control_rules_verified_on
-            } else {
-                R.string.control_rules_verified_off
-            },
-        )
-    }
 
-    /** 补充调整列表：卡片行 = 应用图标 + 名称 + 包名小字 + 移除小键，支持搜索框过滤 */
-    private fun renderAppList() {
-        val list = findViewById<LinearLayout>(R.id.controlAppList)
-        list.removeAllViews()
-        val query = findViewById<EditText>(R.id.controlSearch).text?.toString()?.trim() ?: ""
-        val packages = EntertainmentApps.selected(this).sorted()
-        findViewById<TextView>(R.id.controlAutoSummary).text = getString(
-            R.string.control_auto_summary,
-            EntertainmentApps.BUILT_IN.size,
-            InstalledAppCatalog.cached(this).size,
-        )
-        val shown = packages.filter { pkg ->
-            query.isBlank() || EntertainmentApps.labelOf(this, pkg).contains(query, true) ||
-                pkg.contains(query, true)
+    /** C 项：管控宫格——InstalledAppCatalog.scan() 真抓图标/名称/今日时长，4 列只读，点格子进应用详情页 */
+    private fun renderAppGrid() {
+        val grid = findViewById<LinearLayout>(R.id.controlAppGrid)
+        grid.removeAllViews()
+        val managed = EntertainmentApps.effective(this)
+        val entries = InstalledAppCatalog.scan(this)
+        val shown = entries.filter { e ->
+            when (gridFilter) {
+                1 -> e.pkg in managed
+                2 -> e.pkg !in managed
+                else -> true
+            }
         }
         val empty = findViewById<TextView>(R.id.controlAppsEmpty)
         empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         empty.text = getString(
-            if (packages.isEmpty()) R.string.control_apps_hint else R.string.control_search_empty,
+            if (entries.isEmpty()) R.string.control_apps_empty else R.string.control_filter_empty,
         )
-        shown.forEach { pkg -> list.addView(managedRow(pkg)) }
+        val dp = resources.displayMetrics.density
+        shown.chunked(4).forEach { chunk ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                )
+            }
+            chunk.forEach { e -> row.addView(gridCell(e, e.pkg in managed, dp)) }
+            repeat(4 - chunk.size) {
+                row.addView(View(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                })
+            }
+            grid.addView(row)
+        }
     }
 
-    private fun managedRow(pkg: String): View {
-        val label = EntertainmentApps.labelOf(this, pkg)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.bg_row_card)
-            setPadding(24, 16, 24, 16)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { setMargins(0, 0, 0, 8) }
-        }
-        val texts = LinearLayout(this).apply {
+    /** 单格：真实图标 + 名称 + 今日时长；受管=红锁角标 + 略降饱和 + 时长标红，放行=原色 */
+    private fun gridCell(e: InstalledAppCatalog.Entry, managed: Boolean, dp: Float): View {
+        val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                .apply { marginStart = (10 * resources.displayMetrics.density).toInt() }
-        }
-        texts.addView(TextView(this).apply {
-            text = label
-            setTextColor(getColor(R.color.text_primary))
-            textSize = 15f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        texts.addView(TextView(this).apply {
-            text = pkg
-            setTextColor(getColor(R.color.text_caption))
-            textSize = 13f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        val remove = Button(this).apply {
-            text = getString(R.string.control_remove)
-            setBackgroundResource(R.drawable.bg_small_button)
-            setTextColor(getColor(R.color.tab_text_selected))
-            textSize = 13f
-            setMinWidth(0)
-            setMinimumWidth(0)
-            setMinHeight(0)
-            setMinimumHeight(0)
-            setPadding(24, 12, 24, 12)
-            stateListAnimator = null
+            setPadding(0, (6 * dp).toInt(), 0, (10 * dp).toInt())
             setOnClickListener {
-                val next = EntertainmentApps.selected(this@MainActivity).toMutableSet()
-                next.remove(pkg)
-                EntertainmentApps.save(this@MainActivity, next)
-                renderAppList()
-                refreshTodayUsage()
+                Haptic.tap(this@MainActivity)
+                startActivity(
+                    Intent(this@MainActivity, AppDetailActivity::class.java)
+                        .putExtra(AppDetailActivity.EXTRA_PKG, e.pkg),
+                )
             }
         }
-        row.addView(appIconView(pkg, label))
-        row.addView(texts)
-        row.addView(remove)
-        return row
+        val iconBox = android.widget.FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt())
+        }
+        val icon = appIconView(e.pkg, e.label)
+        (icon.layoutParams as? LinearLayout.LayoutParams)?.let { p ->
+            p.width = (48 * dp).toInt()
+            p.height = (48 * dp).toInt()
+            icon.layoutParams = p
+        }
+        if (managed && icon is ImageView) {
+            icon.colorFilter = android.graphics.PorterDuffColorFilter(
+                android.graphics.Color.argb(60, 128, 128, 128),
+                android.graphics.PorterDuff.Mode.SRC_ATOP,
+            )
+        }
+        iconBox.addView(icon)
+        if (managed) {
+            iconBox.addView(TextView(this).apply {
+                text = getString(R.string.control_lock_badge)
+                setBackgroundResource(R.drawable.bg_lock_badge)
+                setTextColor(getColor(R.color.card_bg))
+                textSize = 9f
+                layoutParams = android.widget.FrameLayout.LayoutParams(
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { gravity = Gravity.END or Gravity.TOP }
+            })
+        }
+        cell.addView(iconBox)
+        cell.addView(TextView(this).apply {
+            text = e.label
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 11f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val minutes = AppUsage.minutesFor(this@MainActivity, e.pkg, days = 1)
+        cell.addView(TextView(this).apply {
+            text = if (minutes == null) {
+                getString(R.string.control_usage_need)
+            } else {
+                getString(R.string.control_usage_value, minutes)
+            }
+            setTextColor(getColor(if (managed) R.color.status_error else R.color.text_caption))
+            textSize = 10f
+            maxLines = 1
+        })
+        return cell
     }
 
     /** 指令页：本地指令日志 → 人话卡片（时间 / 做了什么 / 结果 + 同类合并计数），不出现英文标记裸日志 */

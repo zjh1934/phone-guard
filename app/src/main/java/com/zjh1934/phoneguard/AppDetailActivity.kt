@@ -1,0 +1,131 @@
+package com.zjh1934.phoneguard
+
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import android.os.Bundle
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import java.io.File
+import java.util.Calendar
+
+/**
+ * C 项 / IA-DETAIL：应用详情二级页（从管控宫格点格子进），只读。
+ * 真抓：图标、应用名、包名、今日 / 本周时长（queryEvents 按包配对合并）、
+ * 当前状态（受管 / 放行 / 永不拦）、历史被拦次数与最近一次拦截时间（守护层日志真文件）。
+ * 抓不到就没有假数据；页脚「名单由琳琳下发」。
+ */
+class AppDetailActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_PKG = "app_detail_pkg"
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_app_detail)
+        findViewById<TextView>(R.id.appDetailBack).setOnClickListener { Haptic.tap(this); finish() }
+
+        val pkg = intent.getStringExtra(EXTRA_PKG).orEmpty()
+        if (pkg.isBlank()) { finish(); return }
+        val pm = packageManager
+        val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+        val label = info?.let { runCatching { it.loadLabel(pm).toString() }.getOrDefault(pkg) } ?: pkg
+        findViewById<TextView>(R.id.appDetailName).text = label
+        findViewById<TextView>(R.id.appDetailPkg).text = pkg
+        if (info != null) {
+            runCatching { findViewById<ImageView>(R.id.appDetailIcon).setImageDrawable(info.loadIcon(pm)) }
+        }
+
+        val today = AppUsage.minutesFor(this, pkg, days = 1)
+        val week = AppUsage.minutesFor(this, pkg, days = 7)
+        val managed = pkg in EntertainmentApps.effective(this)
+        val never = GuardEngine.isNeverIntercept(this, pkg)
+        findViewById<TextView>(R.id.appDetailToday).text =
+            getString(R.string.app_detail_today, AppUsage.text(this, today))
+        findViewById<TextView>(R.id.appDetailWeek).text =
+            getString(R.string.app_detail_week, AppUsage.text(this, week))
+        findViewById<TextView>(R.id.appDetailState).text = getString(
+            R.string.app_detail_state,
+            when {
+                never -> getString(R.string.app_detail_state_never)
+                managed -> getString(R.string.app_detail_state_managed)
+                else -> getString(R.string.app_detail_state_allowed)
+            },
+        )
+
+        val (count, last) = BlockHistory.of(this, pkg)
+        findViewById<TextView>(R.id.appDetailBlocks).text =
+            getString(R.string.app_detail_blocks, count)
+        findViewById<TextView>(R.id.appDetailLastBlock).text =
+            getString(R.string.app_detail_last_block, last ?: getString(R.string.app_detail_none))
+    }
+}
+
+/**
+ * 按包真抓时长：沿用 M7 的 queryEvents 口径（今日 0 点硬窗口、RESUMED/PAUSED 配对、
+ * 时间戳 coerceIn、末尾仍在前台计到 end），扩展到 N 日窗口；事件历史窗口不足时返回 null。
+ */
+object AppUsage {
+
+    fun minutesFor(context: Context, pkg: String, days: Int): Int? {
+        if (!SelfCheck.usageStatsGranted(context)) return null
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (days > 1) cal.add(Calendar.DAY_OF_YEAR, -(days - 1))
+        val begin = cal.timeInMillis
+        val end = System.currentTimeMillis()
+        val mgr = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val events = runCatching { mgr.queryEvents(begin, end) }.getOrNull() ?: return null
+        var resumeAt: Long? = null
+        var total = 0L
+        val e = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            if (e.packageName != pkg) continue
+            val t = e.timeStamp.coerceIn(begin, end)
+            when (e.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> if (resumeAt == null) resumeAt = t
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    val r = resumeAt
+                    if (r != null && t >= r) { total += t - r; resumeAt = null }
+                }
+            }
+        }
+        val r = resumeAt
+        if (r != null && end >= r) total += end - r
+        return (total / 60000L).toInt()
+    }
+
+    fun text(context: Context, minutes: Int?): String =
+        if (minutes == null) context.getString(R.string.app_detail_need_permission)
+        else if (minutes <= 0) context.getString(R.string.today_zero)
+        else context.getString(R.string.app_detail_minutes, minutes)
+}
+
+/** 历史被拦次数与最近一次拦截时间：只读守护层日志真文件，抓不到就报暂无记录 */
+object BlockHistory {
+    fun of(context: Context, pkg: String): Pair<Int, String?> {
+        val dir = File(context.filesDir, "logs")
+        val files = dir.listFiles { f -> f.name.startsWith("guard-") && f.name.endsWith(".log") }
+            ?.sortedBy { it.name } ?: return 0 to null
+        var count = 0
+        var last: String? = null
+        files.forEach { f ->
+            runCatching {
+                f.forEachLine { line ->
+                    if (line.contains("拦截") && line.contains(pkg)) {
+                        count++
+                        val stamp = line.take(19).takeIf { it.length == 19 && it[4] == '-' }
+                        if (stamp != null) last = stamp
+                    }
+                }
+            }
+        }
+        return count to last
+    }
+}

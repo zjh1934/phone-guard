@@ -331,6 +331,33 @@
     <string name="guard_resting">休息中，守护服务还没连上</string>
     <string name="mine_group_about">关于</string>
 
+    <!-- M18 C 项：管控宫格与应用详情二级页 -->
+    <string name="control_chip_all">全部</string>
+    <string name="control_chip_managed">受管</string>
+    <string name="control_chip_allowed">放行</string>
+    <string name="control_grid_title">已装应用</string>
+    <string name="control_apps_empty">还没有抓到已装应用</string>
+    <string name="control_filter_empty">这个筛选下暂无应用</string>
+    <string name="control_grid_footer">名单由琳琳下发，想调整跟琳琳说</string>
+    <string name="control_lock_badge">锁</string>
+    <string name="control_usage_need">需权限</string>
+    <string name="control_usage_value">%1$d 分钟</string>
+    <string name="detail_back">‹ 返回</string>
+    <string name="app_detail_icon_desc">应用图标</string>
+    <string name="app_detail_group">使用与状态</string>
+    <string name="app_detail_today">今日时长：%1$s</string>
+    <string name="app_detail_week">本周时长：%1$s</string>
+    <string name="app_detail_state">当前状态：%1$s</string>
+    <string name="app_detail_state_managed">受管</string>
+    <string name="app_detail_state_allowed">放行</string>
+    <string name="app_detail_state_never">永不拦</string>
+    <string name="app_detail_blocks">历史被拦次数：%1$d 次</string>
+    <string name="app_detail_last_block">最近一次拦截：%1$s</string>
+    <string name="app_detail_none">暂无记录</string>
+    <string name="app_detail_footer">名单由琳琳下发，想调整跟琳琳说</string>
+    <string name="app_detail_need_permission">需要开启使用情况访问</string>
+    <string name="app_detail_minutes">%1$d 分钟</string>
+
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
     <string name="accessibility_service_description">安守守护服务，用于前台应用监测与手动抽查截图</string>

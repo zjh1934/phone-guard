@@ -137,6 +137,12 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
-    </application>
+        <!-- C 项：应用详情二级页（宫格点格子进），只读，非导出 -->
+    <activity
+        android:name=".AppDetailActivity"
+        android:exported="false"
+        android:label="@string/app_detail_group" />
+
+</application>
 
 </manifest>
