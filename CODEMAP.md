@@ -285,7 +285,7 @@ app/
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.12`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.13`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除**；**我的页各项改带返回的独立二级页**，底部抽屉只留给长按菜单信息与名单补充调整弹窗。
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。

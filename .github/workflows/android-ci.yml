@@ -278,11 +278,20 @@ jobs:
           script: bash scripts/capture_screenshots.sh "$VERSION"
 
       - name: Upload screenshots artifact
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: phone-guard-${{ env.VERSION }}-screenshots
           path: screenshots/*.png
-          if-no-files-found: error
+          if-no-files-found: warn
+
+      - name: Upload launch diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-guard-${{ env.VERSION }}-launch-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
 
       - name: Attach screenshots to GitHub Release
         run: |

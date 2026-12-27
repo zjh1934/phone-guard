@@ -19,15 +19,55 @@ echo "== launch MainActivity =="
 # 先清掉安装/升级残留的既有 task，确保从干净启动态开始切页（v0.1.11 同图疑点加固）
 adb shell am force-stop com.zjh1934.phoneguard
 adb shell am start -n com.zjh1934.phoneguard/.MainActivity
-sleep 5
-adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
-# 启动态诊断：页签文字应都在层级里；缺失说明启动停在弹窗/崩溃界面，把摘要写成 notice
-DUMP_TEXT="$(adb shell cat /sdcard/window.xml 2>/dev/null | tr -d '\r' || true)"
-for label in 状态 管控 指令 我的; do
-  if ! echo "$DUMP_TEXT" | grep -q "text=\"$label\""; then
-    echo "::notice::启动态层级里缺少页签文字「$label」，前 400 字符：${DUMP_TEXT:0:400}"
-  fi
-done
+sleep 3
+
+# 从 uiautomator 层级取当前窗口文本；启动期若被系统窗口（ANR / 权限 / 安装提示）盖住，
+# 四个页签文字会全部缺失，此时任何坐标点击都无效 —— 这正是 v0.1.11 四页同图与 v0.1.12
+# 自检失败的根因（check-run 注解显示顶层为 package="android" 的对话框窗口）。
+dump_now() {
+  adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+  adb shell cat /sdcard/window.xml 2>/dev/null | tr -d '\r' || true
+}
+
+home_ready() {
+  local text="$1"
+  for label in 状态 管控 指令 我的; do
+    echo "$text" | grep -q "text=\"$label\"" || return 1
+  done
+  return 0
+}
+
+wait_home() {
+  local text
+  for attempt in $(seq 1 12); do
+    text="$(dump_now)"
+    if home_ready "$text"; then
+      echo "主界面就绪（第 $attempt 次探测）"
+      return 0
+    fi
+    echo "::notice::主界面未就绪（第 $attempt 次），窗口文字：$(echo "$text" | grep -o 'text="[^"]*"' | head -20 | tr '\n' ' ')"
+    # 先按返回键消掉系统对话框，再复检
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+    text="$(dump_now)"
+    if home_ready "$text"; then
+      echo "关闭系统对话框后主界面就绪"
+      return 0
+    fi
+    # 仍不行则重启应用再等
+    adb shell am force-stop com.zjh1934.phoneguard
+    adb shell am start -n com.zjh1934.phoneguard/.MainActivity >/dev/null 2>&1 || true
+    sleep 2
+  done
+  echo "::error::主界面多次探测仍未就绪，保留现场截图供排查"
+  mkdir -p diagnostics
+  adb shell screencap -p /sdcard/anshou.png
+  adb pull /sdcard/anshou.png "diagnostics/home-not-ready.png" >/dev/null || true
+  adb shell cat /sdcard/window.xml > "diagnostics/window.xml" 2>/dev/null || true
+  return 1
+}
+
+wait_home
 
 # 从 uiautomator 层级中找底栏页签文字（取 y 最大者，避开顶部标题同名文字）
 center_of() {
@@ -98,8 +138,9 @@ capture() {
       echo "::notice::$label 第 $attempt 次截图与上一张相同，重试切页"
       LAST_HASH="$hash"
       adb shell am force-stop com.zjh1934.phoneguard
-      adb shell am start -n com.zjh1934.phoneguard/.MainActivity
-      sleep 3
+      adb shell am start -n com.zjh1934.phoneguard/.MainActivity >/dev/null 2>&1 || true
+      sleep 2
+      wait_home || return 1
       continue
     fi
     LAST_HASH="$hash"
@@ -123,6 +164,14 @@ for pass in 1 2; do
   adb shell am force-stop com.zjh1934.phoneguard
   adb shell am start -n com.zjh1934.phoneguard/.MainActivity --ez ci_preview_intercept true
   sleep 4
+  # 预览入口同样可能被系统窗口挡住：探测拦截页特征文字，缺失则按返回键后重来
+  for probe in 1 2 3; do
+    TEXT="$(dump_now)"
+    if echo "$TEXT" | grep -q 'text="申请解锁"'; then break; fi
+    echo "::notice::拦截页第 $pass 遍第 $probe 次探测未见申请解锁按钮，窗口文字：$(echo "$TEXT" | grep -o 'text="[^"]*"' | head -20 | tr '\n' ' ')"
+    adb shell input keyevent 4 >/dev/null 2>&1 || true
+    sleep 1
+  done
   adb shell screencap -p /sdcard/anshou.png
   rm -f "$OUT/anshou-${VERSION}-intercept.png"
   adb pull /sdcard/anshou.png "$OUT/anshou-${VERSION}-intercept.png" >/dev/null
