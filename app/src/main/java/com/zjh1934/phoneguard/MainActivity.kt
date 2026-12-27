@@ -125,6 +125,9 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var gridData: GridData? = null
 
+    /** 宫格 View 是否已构建：构建一次后切页只切可见性，不重复建树（v0.2.2 切页卡顿修复） */
+    private var gridBuilt = false
+
     private fun loadGridDataAsync() {
         val appContext = applicationContext
         val pm = packageManager
@@ -144,7 +147,10 @@ class MainActivity : AppCompatActivity() {
                 )
             }
             runOnUiThread {
-                if (!isFinishing && !isDestroyed) renderAppGrid()
+                if (!isFinishing && !isDestroyed) {
+                    gridBuilt = false // 数据已更新，作废旧 View 树，下次渲染按新数据重建
+                    renderAppGrid()
+                }
             }
         }.start()
     }
@@ -398,6 +404,7 @@ class MainActivity : AppCompatActivity() {
                 chip.setBackgroundResource(if (i == index) R.drawable.bg_chip_selected else R.drawable.bg_chip)
                 chip.setTextColor(getColor(if (i == index) R.color.tab_text_selected else R.color.text_secondary))
             }
+            gridBuilt = false // 筛选变了，宫格按新筛选重建
             renderAppGrid()
         }
         chips.forEachIndexed { index, chip ->
@@ -518,8 +525,9 @@ class MainActivity : AppCompatActivity() {
 
     /** 规则页：一句人话写清当前是否拦截、为什么，以及阈值/时段/开关/权限 */
 
-    /** C 项：管控宫格——真图标/名称/今日时长，4 列只读，点格子进应用详情页。数据由 loadGridDataAsync 后台备齐，本函数只构建 View（v0.2.1 白屏修复） */
+    /** C 项：管控宫格——真图标/名称/今日时长，4 列只读，点格子进应用详情页。数据由 loadGridDataAsync 后台备齐，本函数只构建 View（v0.2.1 白屏修复）；同一份数据只建一次树，筛选切换与切页回来直接复用（v0.2.2） */
     private fun renderAppGrid() {
+        if (gridBuilt) return
         val grid = findViewById<LinearLayout>(R.id.controlAppGrid)
         grid.removeAllViews()
         val managed = EntertainmentApps.effective(this)
@@ -554,6 +562,7 @@ class MainActivity : AppCompatActivity() {
             }
             grid.addView(row)
         }
+        gridBuilt = true
     }
 
     /** 单格：真实图标 + 名称 + 今日时长；受管=红锁角标 + 略降饱和 + 时长标红，放行=原色 */
@@ -755,6 +764,8 @@ class MainActivity : AppCompatActivity() {
         applyPill(findViewById(R.id.guardPill), if (accessibilityReady) LEVEL_READY else LEVEL_PENDING)
         refreshTodayUsage()
         val decision = GuardRules.evaluate(this)
+        // 文案与状态一致（v0.2.2 修复）：正在拦截就用「正在拦截」前缀，
+        // 旧逻辑把 hint_on 错绑在 accessibilityReady 上，与决策脱节、自相矛盾
         findViewById<TextView>(R.id.guardInterceptHint).text = getString(
             if (decision.intercepting) R.string.guard_intercept_hint_on else R.string.guard_intercept_hint_off,
             decision.reason,

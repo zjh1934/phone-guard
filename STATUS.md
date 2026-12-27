@@ -1,8 +1,8 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**v0.2.1 白屏修复（琳琳主开发）：首帧重活全量移入后台（扫描/图标/时长聚合）+ versionCode 随版本号自动推导 —— 待本轮 CI 发版验收**
-上一轮收工：**v0.2.0 热更新壳已发布**（Release v0.1.23，CI #86 三 job 全绿；新信任根 root-02 + 指令包 v2 + 指令通道接通 + Worker 写入面 + 签发工具）。**哥哥真机反馈点开纯白屏**：根因经独立审查深挖为三层主线程重活叠加——全量应用扫描（GuardApp.onCreate + MainActivity 宫格 renderAppGrid 同步 scan）、宫格逐格 minutesFor 每格重查一遍全天 UsageEvents 事件流、逐格 getApplicationIcon；真机应用多时首帧被堵死，模拟器应用少测不出，CI 五图正常（intercept 图拍到首页属截图触发时机问题、与白屏无关）。v0.2.1 修复：MainActivity 新增 GridData 后台备数据（refresh+scan+图标预加载+AppUsage.todayMinutesByPackage 一次聚合），renderAppGrid/gridCell 只消费现成数据；GuardApp 扫描后台化；InstalledAppCatalog.refresh 加 AtomicBoolean 在跑守卫；CI versionCode 改为 major*10000+minor*100+patch 自动推导。再上一轮 v0.1.22 已发布（琳琳亲改拦截页小修：圆钮两字化、深底白描边、去字幕；CI #85 三 job 全绿）。
+当前阶段：**v0.2.2 首页文案自洽 + 切页卡顿修复（琳琳主开发）：拦截提示前缀跟随真实决策 + 宫格 View 树建一次复用 —— 待本轮 CI 发版验收**
+上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
 ## 本轮发版与 CI（真实结果）
 
