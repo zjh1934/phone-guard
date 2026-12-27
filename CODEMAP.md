@@ -380,6 +380,14 @@ app/
 - **I/H**：新增 `Haptic.kt`（VIBRATE 权限 + 短震/双段震）、`CatalogReport.kt`（00:05 闹钟经 `HttpsUploader` 回传目录与今日时长）、`server/worker/scripts/catalog_report_check.mjs`（CI 契约级核对）；页面切换与菜单 250ms 动画；`ChannelPull.onDailyAlarm()` 先跑 `CatalogReport.submitOnce()`。
 - **本轮未落地**：E 拦截页全屏视频 + 三角圆钮、G 蓝球定案（快照上报 / 扇形三键 / 呼吸态 / 今日守护小结页），下一轮派单处理。默认 `versionName=0.1.19` 与 Gradle、`docs/RELEASE_NOTES.md` 对齐。
 
+## v0.1.20 结构变化（拦截页全屏视频 + 三角圆钮、蓝球定案 / M19）
+
+- **E 拦截页**：`activity_intercept.xml` 重写为全屏 `FrameLayout`——`interceptStage`（`bg_card` 24dp 圆角、`ViewOutlineProvider.BACKGROUND` + `clipToOutline`）内 `interceptPortrait` 静态图兜底、`interceptVideo` 铺满 `VideoView`、`bg_gradient_bottom` 底部渐变罩；`interceptSubtitle` 台词字幕浮在底部中央按钮之间、`interceptWaiting` 等回应态。三圆钮 `interceptDismiss`（左上 56dp）/ `interceptOpenVault`（左下 56dp）/ `interceptRequest`（右下 64dp 实心蓝），新增 `bg_glass_circle`、`bg_main_action_circle`、`bg_gradient_bottom`；三键 `clipToOutline` 裁圆。
+- **E 播放逻辑**：`InterceptActivity.kt` 重写——`InterceptMedia.selectLine()` 六条轮换、`stageVideo()` 媒体三层、`playLineAudio()` 语音；`bindMediaLayers()` 播完不停帧由 `startLoopVideo()` 切 `linlin_loop.mp4` 无声循环垫底（无素材主视频循环）；`Handler` 60 秒后每 30 秒跑 `subtitleRotate`、任何操作 `respondWithVoice()` 切回带语音版本；`showVaultPicker()` 居中弹窗列未用卡、`useCard()` 一键使用后直接放行；`onDestroy` 清 handler/播放器。点按长按语义逐条按 IA-DETAIL。
+- **G 蓝球**：`MainActivity.setupMainAction()` 单击 → `StatusSnapshot.send(KIND_CALL)` + `bounceBall()` 回弹 + `showToldLinlin()` 浮层；长按 → `showFanMenu()`（`view_fan_menu.xml` + `bg_fan_key`，`setStartDelay` 弹性 250ms 展开，三键申请解锁 / 跳口令匣 / 跳今日守护）；`startBreathing()` / `stopBreathing()` 1.6s 呼吸待机；`refreshUnreadDot()` 读 `LinlinWords.unread` 显 `bg_pink_dot` 并轻晃。旧 `showActionMenu` 上行菜单、`showPasscodeDialog` / `showTodayGuard` 死代码删除，旧语义不并存；`statusUnlockEntry` 次级按钮保留申请解锁。
+- **G 新增文件**：`StatusSnapshot.kt`（`build()` 组 `/report` 契约 JSON：schema / event / today_usage_minutes / today_usage_text / foreground_app / mode；`send()` 子线程经 `HttpsUploader` 上报、主线程回调；`emergency()` 落本地事件 + 即时上报）、`TodayGuardActivity.kt`（今日时长 / 被拦次数读守护层日志 / 用掉口令读 `PasscodeVault` / 琳琳留言，只读）、`activity_today_guard.xml`、`view_fan_menu.xml`；Manifest 注册非导出 `.TodayGuardActivity`；`activity_main.xml` 增 `unreadDot`。
+- **版本与文档**：默认 `versionName=0.1.20` 与 `app/build.gradle.kts`、`docs/RELEASE_NOTES.md`、`STATUS.md` 对齐。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。
