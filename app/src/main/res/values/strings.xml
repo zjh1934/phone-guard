@@ -282,11 +282,11 @@
 
     <!-- 权限全要集中页（v0.1.15）：九项一页收口，HyperOS 人话引导 -->
     <string name="perm_hub_title">权限全要</string>
-    <string name="perm_group_caption">九项权限 · 集中收口</string>
-    <string name="perm_hub_body">九项权限一次开齐：每张卡都写了 REDMI K80（HyperOS）里怎么找，点「去开启」跳对应系统设置页，回来这页自动刷新；全部开齐就整页变绿。开不完也不影响别的功能，安守按缺的权限优雅降级。</string>
-    <string name="perm_summary_done">九项都开齐了，安守能稳稳守住；以后想复查随时回来这页看一眼。</string>
+    <string name="perm_group_caption">十项权限 · 集中收口</string>
+    <string name="perm_hub_body">十项权限一次开齐：每张卡都写了 REDMI K80（HyperOS）里怎么找，点「去开启」跳对应系统设置页或弹系统授权框，回来这页自动刷新；全部开齐就整页变绿。开不完也不影响别的功能，安守按缺的权限优雅降级。</string>
+    <string name="perm_summary_done">十项都开齐了，安守能稳稳守住；以后想复查随时回来这页看一眼。</string>
     <string name="perm_foot_hint">从系统设置页返回会自动刷新每项的已开 / 未开；自启动这类系统不给读的开关，按卡上路径开好后点「我已开好」确认，点「接口实测」看第 25 项逐项依据（只作诊断，不冒充系统读数）。</string>
-    <string name="perm_foot_done">九项都已开齐，本页保持绿色完成态；系统里改了开关，回来会自动复检。</string>
+    <string name="perm_foot_done">十项都已开齐，本页保持绿色完成态；系统里改了开关，回来会自动复检。</string>
     <string name="perm_state_on">已开</string>
     <string name="perm_state_off">未开</string>
     <string name="perm_state_confirm">待确认</string>
@@ -297,10 +297,12 @@
     <string name="perm_confirm">我已开好</string>
     <string name="perm_unconfirm">取消确认</string>
     <string name="perm_open_failed">没找到对应系统设置页，可按卡上的 REDMI K80 路径进系统设置手动开。</string>
+    <string name="perm_open_failed_reason">系统设置页打不开（%1$s），可按卡上的 REDMI K80 路径手动进系统设置开。</string>
+    <string name="perm_shizuku_request">已向 Shizuku 申请授权，请在弹出的系统框里选「始终允许」；回来本页自动复检。</string>
     <string name="perm_notice_denied">通知授权没通过，可以再去系统设置页开；不开也不影响其他功能。</string>
     <string name="mine_permissions">权限全要</string>
-    <string name="mine_permission_value">九项权限一页收口，回来自动刷新</string>
-    <string name="mine_permission_summary">%1$d / 9 项已开</string>
+    <string name="mine_permission_value">十项权限一页收口，回来自动刷新</string>
+    <string name="mine_permission_summary">%1$d / %2$d 项已开</string>
     <string name="mine_permission_all">9 项全部开齐</string>
 
     <!-- v0.1.16：第 25 项接口实测 / 媒体包本地导入 / 通道预埋 -->
@@ -386,7 +388,7 @@
     <string name="mine_muse">Muse 控制会话</string>
     <string name="mine_muse_value">由你开关 · 端到端加密 · 可随时停止</string>
     <string name="muse_title">Muse 控制会话</string>
-    <string name="muse_desc">只有你在这里打开会话，Muse 才能按守卫程序动手机</string>
+    <string name="muse_desc">只有你在这里打开会话，Muse 才能操作手机、执行它写来的自动化脚本</string>
     <string name="muse_status_on">会话进行中</string>
     <string name="muse_status_off">已关闭</string>
     <string name="muse_btn_start">打开控制会话</string>
@@ -401,7 +403,10 @@
     <string name="muse_registering">正在注册…</string>
     <string name="muse_audit_title">最近几步</string>
     <string name="muse_audit_empty">还没有控制记录</string>
-    <string name="muse_footer">这页只管开关与审计；能做什么由端上封闭原语白名单、守卫与硬阻断说了算。</string>
+    <string name="muse_footer">这页只管开关与审计；命令面已开放，硬阻断、去重与手机确认仍由端上把关。</string>
+    <string name="muse_shell_off">特权命令：关（点此打开）</string>
+    <string name="muse_shell_on">特权命令：开（点此关闭）</string>
+    <string name="muse_shell_hint">打开后 Muse 才能用 Shizuku 执行 shell 类命令；每条命令仍会在手机上弹窗问你一次，并过拒绝清单。</string>
 
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>

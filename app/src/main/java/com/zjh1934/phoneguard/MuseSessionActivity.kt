@@ -48,6 +48,11 @@ class MuseSessionActivity : AppCompatActivity() {
             setResultText(getString(R.string.muse_code_regen_done))
             render()
         }
+        findViewById<View>(R.id.museShellSwitch).setOnClickListener {
+            Haptic.tap(this)
+            MuseShellSwitch.set(this, !MuseShellSwitch.enabled(this))
+            render()
+        }
         findViewById<View>(R.id.museRegister).setOnClickListener {
             setResultText(getString(R.string.muse_registering))
             Thread {
@@ -78,6 +83,9 @@ class MuseSessionActivity : AppCompatActivity() {
         pill.setTextColor(getColor(if (on) R.color.status_ready else R.color.status_hint))
         findViewById<Button>(R.id.museToggle).text =
             getString(if (on) R.string.muse_btn_stop else R.string.muse_btn_start)
+        findViewById<Button>(R.id.museShellSwitch).text = getString(
+            if (MuseShellSwitch.enabled(this)) R.string.muse_shell_on else R.string.muse_shell_off,
+        )
         findViewById<TextView>(R.id.museCode).text =
             if (codeVisible) MusePairing.code(this) else getString(R.string.muse_code_hidden)
         // 审计摘要只读指令层最近若干条，日志里本来就只有命令类型与结果码，没有内容

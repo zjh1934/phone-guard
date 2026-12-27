@@ -42,6 +42,7 @@ android {
 
     buildFeatures {
         buildConfig = true
+        aidl = true // R23：Muse 特权 shell 通道的 IMusePrivileged.aidl
     }
 
     signingConfigs {

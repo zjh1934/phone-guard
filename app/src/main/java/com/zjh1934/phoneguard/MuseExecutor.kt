@@ -19,6 +19,11 @@ import java.io.File
  *
  * 这就是「Muse 怎么操作手机」的落点：点击 / 长按 / 滑动 / 输入 / 全局键 / 打开应用 /
  * 按文本或 id 找节点 / 屏幕树与截图 / OCR 行与模板匹配 / 批次 / 技能存回放 / 快捷方式。
+ *
+ * R23（哥哥定案：Muse 是伸在手机里动手的一只手）：补三块——
+ * ① 规则与名单控制（rules_get/rules_set/apps_add/apps_remove），Muse 能随手改拦截策略；
+ * ② 技能编译（skill_compile），把一次自动化任务的轨迹编成可回放脚本；
+ * ③ Shizuku 特权 shell 通道（shell* 六类），由 MusePrivileged 的 UserService 真正执行。
  */
 object MuseExecutor {
 
@@ -28,7 +33,8 @@ object MuseExecutor {
         "wait_text", "screen_tree", "snap", "screenshot", "tap_ref", "act", "set_range",
         "shortcut", "batch", "batch_cancel", "program", "ocr", "template",
         "skill_list", "skill_put", "skill_get", "skill_delete", "skill_replay",
-        "trajectory_last",
+        "skill_compile", "trajectory_last",
+        "rules_get", "rules_set", "apps_add", "apps_remove",
     )
 
     val SHELL_TYPES = setOf("shell", "shell_tap", "shell_swipe", "shell_key", "shell_shot", "shell_dump")
@@ -97,6 +103,74 @@ object MuseExecutor {
                 val steps = skill.optJSONArray("steps") ?: JSONArray()
                 return runBatch(ctx, JSONObject().put("steps", steps).put("max_ms", args.optLong("max_ms", 60000)))
             }
+            // ===== R23：Muse 直接改拦截策略（复用指令包 v2 的规则段落地口径） =====
+            "rules_get" -> {
+                val s = GuardRules.read(ctx)
+                return mapOf(
+                    "mode" to s.mode,
+                    "daily_limit_minutes" to s.dailyLimitMinutes,
+                    "focus_start_hour" to s.focusStartHour,
+                    "focus_end_hour" to s.focusEndHour,
+                    "intercept_enabled" to s.interceptEnabled,
+                    "source" to s.source,
+                    "entertainment_apps" to EntertainmentApps.effective(ctx).toList(),
+                    "decision" to GuardRules.evaluate(ctx).reason,
+                )
+            }
+            "rules_set" -> {
+                val update = GuardRules.CommandUpdate(
+                    mode = args.optString("mode", "").takeIf { it == GuardRules.MODE_DAILY || it == GuardRules.MODE_FOCUS },
+                    dailyLimitMinutes = args.optLong("daily_limit_minutes", -1L).takeIf { it in 1..1440 },
+                    focusStartHour = args.optInt("focus_start_hour", -1).takeIf { it in 0..23 },
+                    focusEndHour = args.optInt("focus_end_hour", -1).takeIf { it in 0..23 },
+                    interceptEnabled = if (args.has("intercept_enabled")) args.optBoolean("intercept_enabled") else null,
+                    entertainmentAdd = stringList(args, "entertainment_add"),
+                    entertainmentRemove = stringList(args, "entertainment_remove"),
+                )
+                val s = GuardRules.applyCommand(ctx, update)
+                val chosen = EntertainmentApps.selected(ctx).toMutableSet()
+                chosen.addAll(update.entertainmentAdd)
+                chosen.removeAll(update.entertainmentRemove.toSet())
+                EntertainmentApps.save(ctx, chosen)
+                LocalLog.write(ctx, LocalLog.Layer.INSTRUCTION,
+                    "Muse 改了守护规则：模式=${s.mode} 阈值=${s.dailyLimitMinutes} 名单=${chosen.size} 项（内容不记日志）")
+                return mapOf(
+                    "mode" to s.mode, "daily_limit_minutes" to s.dailyLimitMinutes,
+                    "focus_start_hour" to s.focusStartHour, "focus_end_hour" to s.focusEndHour,
+                    "intercept_enabled" to s.interceptEnabled, "entertainment_apps" to chosen.size,
+                )
+            }
+            "apps_add", "apps_remove" -> {
+                val pkgs = stringList(args, "packages").ifEmpty { listOf(args.optString("pkg")) }.filter { it.isNotBlank() }
+                if (pkgs.isEmpty()) throw MuseCmdException("internal", "缺 packages / pkg")
+                val chosen = EntertainmentApps.selected(ctx).toMutableSet()
+                if (type == "apps_add") chosen.addAll(pkgs) else chosen.removeAll(pkgs.toSet())
+                EntertainmentApps.save(ctx, chosen)
+                LocalLog.write(ctx, LocalLog.Layer.INSTRUCTION,
+                    "Muse ${if (type == "apps_add") "加入" else "移出"}娱乐名单 ${pkgs.size} 项（包名不记日志）")
+                return mapOf("count" to chosen.size, "changed" to pkgs.size)
+            }
+            // ===== R23：把一次自动化任务的轨迹编成技能，之后可 skill_replay 回放 =====
+            "skill_compile" -> {
+                val f = File(ctx.filesDir, "muse_trajectory.json")
+                if (!f.exists()) throw MuseCmdException("internal", "还没有可编译的轨迹")
+                val arr = JSONObject(f.readText()).optJSONArray("trajectory") ?: JSONArray()
+                val steps = JSONArray()
+                for (i in 0 until arr.length()) {
+                    val t = arr.optJSONObject(i) ?: continue
+                    if (!t.optBoolean("ok", false)) continue
+                    val fields = t.optJSONObject("fields") ?: JSONObject()
+                    steps.put(fields.put("op", t.optString("op")))
+                }
+                val name = args.optString("name").ifBlank { "auto-${System.currentTimeMillis()}" }
+                if (!name.matches(Regex("[A-Za-z0-9_\\-\\u4e00-\\u9fa5]{1,40}")))
+                    throw MuseCmdException("internal", "技能名不合法")
+                val id = "s${System.currentTimeMillis()}"
+                val skill = JSONObject().put("id", id).put("name", name)
+                    .put("compiled_at", System.currentTimeMillis()).put("steps", steps)
+                File(skillDir(ctx), "$id.json").writeText(skill.toString())
+                return mapOf("id" to id, "name" to name, "steps" to steps.length())
+            }
             "shortcut" -> {
                 val name = args.optString("name")
                 ShortcutRegistry.validate(name, args.toMapCompat())?.let { throw MuseCmdException("internal", it) }
@@ -113,17 +187,34 @@ object MuseExecutor {
         }
 
         if (type in SHELL_TYPES) {
-            // 拒绝清单先过（MuseShellGuard 承接 RekanBridge ShellGuard）；Shizuku 特权通道下一轮接
+            // R23：与 RekanBridge Executor.executeShell 同序的闸门——
+            // 用户开关 → 拒绝清单 → Shizuku 就绪 → 手机逐命令确认 → UserService 执行。
+            if (!MuseShellSwitch.enabled(ctx)) {
+                throw MuseCmdException("shell_disabled", "请先在「Muse 控制会话」页打开「特权命令」")
+            }
             val cmd = when (type) {
                 "shell" -> args.optString("cmd")
                 "shell_tap" -> "input tap ${args.optInt("x")} ${args.optInt("y")}"
                 "shell_swipe" -> "input swipe ${args.optInt("x1")} ${args.optInt("y1")} ${args.optInt("x2")} ${args.optInt("y2")} ${args.optLong("dur_ms", 300)}"
                 "shell_key" -> "input keyevent ${args.optString("action")}"
-                "shell_shot" -> "screencap"
-                else -> "uiautomator dump"
+                "shell_shot" -> "screencap -p /sdcard/anshou-muse-shot.png && echo saved"
+                else -> "uiautomator dump /data/local/tmp/anshou_dump.xml >/dev/null 2>&1; cat /data/local/tmp/anshou_dump.xml"
             }
             MuseShellGuard.denyReason(cmd)?.let { throw MuseCmdException("internal", it) }
-            throw MuseCmdException("shell_disabled", "Shizuku 特权通道尚未接入；该命令已记录待执行")
+            val st = MusePrivileged.state(ctx)
+            if (st != MusePrivileged.State.READY) {
+                throw MuseCmdException("shizuku_not_ready", "Shizuku 未就绪：$st；请到「权限全要 → 软件授权」开好")
+            }
+            if (MuseConfirmGate.request(ctx, "Muse 想以 ${MusePrivileged.uidLabel()} 执行：$cmd") == MuseConfirmGate.DENY) {
+                throw MuseCmdException("denied_by_user", "用户未同意")
+            }
+            val svc = MusePrivileged.get(ctx)
+                ?: throw MuseCmdException("shizuku_not_ready", "特权服务绑定失败")
+            val raw = runCatching {
+                svc.shell(cmd, MuseShellGuard.clampTimeout(args.optInt("timeout_sec", 30)))
+            }.getOrElse { throw MuseCmdException("internal", "特权命令执行异常：${it.javaClass.simpleName}") }
+            LocalLog.write(ctx, LocalLog.Layer.INSTRUCTION, "Muse 执行了一条特权命令（内容不记日志）")
+            return mapOf("uid_label" to MusePrivileged.uidLabel(), "shell" to JSONObject(raw).toMapCompat())
         }
 
         if (!GuardAccessibilityService.isAlive()) throw MuseCmdException("a11y_off", "无障碍服务未连接")
@@ -225,9 +316,14 @@ object MuseExecutor {
             if (op.isBlank()) continue
             val t1 = SystemClock.elapsedRealtime()
             val res = runCatching { oneStep(ctx, op, s) }
-                .onFailure { trajectory.put(JSONObject().put("op", op).put("error", it.message.orEmpty())) }
+                .onFailure {
+                    trajectory.put(JSONObject().put("op", op).put("error", it.message.orEmpty())
+                        .put("ok", false).put("fields", JSONObject(s.toString())))
+                }
             val took = SystemClock.elapsedRealtime() - t1
-            trajectory.put(JSONObject().put("op", op).put("ms", took).put("ok", res.isSuccess))
+            // R23：轨迹带上原始参数，skill_compile 才能把它编成可回放脚本
+            trajectory.put(JSONObject().put("op", op).put("ms", took).put("ok", res.isSuccess)
+                .put("fields", JSONObject(s.toString())))
             executed++
             if (res.isFailure) break
         }
@@ -320,6 +416,12 @@ object MuseExecutor {
         val name = args.optString("name")
         return mapOf("found" to false, "name" to name, "screen_w" to w, "screen_h" to h,
             "hint" to "模板匹配骨架已接，样本库待总工下发")
+    }
+
+    private fun stringList(obj: JSONObject, key: String): List<String> {
+        val a = obj.optJSONArray(key) ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optString(it, "").takeIf { s -> s.isNotBlank() } }
+            .filter { it.matches(Regex("[A-Za-z0-9_.\\-]{1,120}")) }
     }
 
     private fun skillDir(ctx: Context) = File(ctx.filesDir, "muse_skills").apply { mkdirs() }

@@ -111,7 +111,10 @@ class CommandDedup(
 /** 哪些结果值得缓存：执行前就被状态拒绝的属瞬态，重投时重新判定；执行过的一律缓存 */
 object DedupPolicy {
 
-    private val TRANSIENT = setOf("session_inactive", "screen_off", "a11y_off")
+    // R23：特权通道未就绪/未授权属配置态拒绝，开好后同 cmd_id 重投应重新判定
+    private val TRANSIENT = setOf(
+        "session_inactive", "screen_off", "a11y_off", "shell_disabled", "shizuku_not_ready",
+    )
 
     fun isCacheable(type: String, ok: Boolean, errorCode: String?): Boolean {
         if (type == "status" || type == "cancel") return false

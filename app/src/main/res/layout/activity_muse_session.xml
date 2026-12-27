@@ -104,6 +104,31 @@
                 android:textColor="@color/tab_text_selected"
                 android:textSize="@dimen/text_secondary" />
 
+            <Button
+                android:id="@+id/museShellSwitch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/card_padding"
+                android:background="@drawable/bg_small_button"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="16dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="8dp"
+                android:stateListAnimator="@null"
+                android:text="@string/muse_shell_off"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_secondary" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/row_padding"
+                android:text="@string/muse_shell_hint"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_caption" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

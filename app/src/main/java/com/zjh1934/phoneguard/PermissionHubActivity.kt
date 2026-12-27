@@ -30,6 +30,7 @@ class PermissionHubActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_NOTIFICATIONS = 8801
+        private const val REQ_SHIZUKU = 8802
         private const val TAG_PROBE_RESULT = "probe_result"
     }
 
@@ -230,16 +231,36 @@ class PermissionHubActivity : AppCompatActivity() {
             }.onFailure { openSettings(item.key) }
             return
         }
+        if (item.key == PermissionHub.Key.SHIZUKU) {
+            // R23：软件授权给不了的根因之一——以前没有真正的授权入口。
+            val alive = runCatching { rikka.shizuku.Shizuku.pingBinder() }.getOrDefault(false)
+            if (alive && !runCatching { rikka.shizuku.Shizuku.isPreV11() }.getOrDefault(false)) {
+                runCatching { rikka.shizuku.Shizuku.requestPermission(REQ_SHIZUKU) }
+                    .onFailure { openSettings(item.key) }
+                Toast.makeText(this, getString(R.string.perm_shizuku_request), Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         openSettings(item.key)
     }
 
-    /** 国产 ROM 入口差异：按 intentsFor 顺序尝试，最后一律回落到应用详情页 */
+    /**
+     * 国产 ROM 入口差异：按 intentsFor 顺序**直接尝试 startActivity**。
+     * R23：以前用 resolveActivity 做硬门槛，HyperOS 上不少特殊权限页 resolve 不到却仍能启动，
+     * 结果「去开启」变成死键，用户理解为"权限给不了"；现在逐个试，最后兜底应用详情页。
+     */
     private fun openSettings(key: PermissionHub.Key) {
+        var lastError = ""
         PermissionHub.intentsFor(this, key).forEach { intent ->
-            if (intent.resolveActivity(packageManager) == null) return@forEach
-            if (runCatching { startActivity(intent) }.isSuccess) return
+            runCatching { startActivity(intent); return }
+                .onFailure { lastError = it.javaClass.simpleName }
         }
-        Toast.makeText(this, getString(R.string.perm_open_failed), Toast.LENGTH_SHORT).show()
+        Toast.makeText(
+            this,
+            if (lastError.isEmpty()) getString(R.string.perm_open_failed)
+            else getString(R.string.perm_open_failed_reason, lastError),
+            Toast.LENGTH_LONG,
+        ).show()
     }
 
     override fun onRequestPermissionsResult(

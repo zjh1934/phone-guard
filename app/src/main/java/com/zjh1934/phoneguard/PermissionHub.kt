@@ -35,7 +35,7 @@ object PermissionHub {
     /** 九项固定顺序，便于逐项要齐与 STATUS 对照 */
     enum class Key {
         ACCESSIBILITY, USAGE_STATS, DEVICE_ADMIN, NOTIFICATIONS, OVERLAY,
-        EXACT_ALARM, BATTERY, AUTOSTART, QUERY_APPS,
+        EXACT_ALARM, BATTERY, AUTOSTART, QUERY_APPS, SHIZUKU,
     }
 
     data class Item(
@@ -109,6 +109,11 @@ object PermissionHub {
             "娱乐应用自动识别默认管控要靠它。设置 → 应用设置 → 应用管理 → 安守 → 权限 → 已安装应用列表 → 允许；这里显示系统是否已把该权限授予安守。",
             queryAppsGranted(context),
         ),
+        Item(
+            Key.SHIZUKU, "授", "软件授权（Shizuku）",
+            "Muse 执行特权自动化任务要用的授权：先装 Shizuku 并按它的说明启动服务，回到本页点「去开启」会弹系统授权框，选「始终允许」；服务没运行时本页也会给入口。授权后可在这里复检真实状态。",
+            shizukuGranted(context),
+        ),
     )
 
     /** 已开数 / 总数；自启动按确认态计入，页面上明写「按用户确认计」不冒充系统读数 */
@@ -139,6 +144,12 @@ object PermissionHub {
                 .isIgnoringBatteryOptimizations(context.packageName)
         }.getOrDefault(false)
 
+    /** R23：Shizuku 服务存活 + 已授权，才算软件授权到位（官方 Shizuku-API 口径） */
+    private fun shizukuGranted(context: Context): Boolean = runCatching {
+        rikka.shizuku.Shizuku.pingBinder() &&
+            rikka.shizuku.Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
+
     private fun queryAppsGranted(context: Context): Boolean {
         val declared = runCatching {
             context.checkSelfPermission("android.permission.QUERY_ALL_PACKAGES") ==
@@ -163,31 +174,50 @@ object PermissionHub {
     fun intentsFor(context: Context, key: Key): List<Intent> {
         val list = mutableListOf<Intent>()
         when (key) {
-            Key.ACCESSIBILITY -> list.add(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            Key.USAGE_STATS -> list.add(
-                Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).setData(packageUri(context)),
-            )
-            Key.DEVICE_ADMIN -> list.add(
-                Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, SelfCheck.deviceAdminComponent(context))
-                    .putExtra(
-                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                        context.getString(R.string.device_admin_explanation),
-                    ),
-            )
-            Key.NOTIFICATIONS -> list.add(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-            )
+            Key.ACCESSIBILITY -> {
+                list.add(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                // HyperOS 的「已下载的服务」直达页；EXTRA 名称按 AOSP Settings 口径
+                list.add(Intent("android.settings.ACCESSIBILITY_SETTINGS"))
+            }
+            Key.USAGE_STATS -> {
+                list.add(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).setData(packageUri(context)))
+                // 部分 ROM 带 data 时 resolve 不到，补不带 data 的总列表页
+                list.add(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+            }
+            Key.DEVICE_ADMIN -> {
+                list.add(
+                    Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                        .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, SelfCheck.deviceAdminComponent(context))
+                        .putExtra(
+                            DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            context.getString(R.string.device_admin_explanation),
+                        ),
+                )
+                list.add(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            }
+            Key.NOTIFICATIONS -> {
+                list.add(
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+                )
+                list.add(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS))
+            }
             Key.OVERLAY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 list.add(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).setData(packageUri(context)))
+                list.add(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
             }
             Key.EXACT_ALARM -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 list.add(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(packageUri(context)))
+                list.add(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))
             }
             Key.BATTERY -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 list.add(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).setData(packageUri(context)))
                 list.add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            }
+            Key.SHIZUKU -> {
+                // 授权框由 onOpen 走 Shizuku.requestPermission；这里是服务未运行时的候选入口
+                context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")?.let { list.add(it) }
+                list.add(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
             }
             Key.AUTOSTART, Key.QUERY_APPS -> Unit
         }

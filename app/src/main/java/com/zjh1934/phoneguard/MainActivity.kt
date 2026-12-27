@@ -218,8 +218,12 @@ class MainActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.tabLabelInstructions),
             findViewById<TextView>(R.id.tabLabelMine),
         )
+        val swipe = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
         fun select(index: Int) {
             val t0 = android.os.SystemClock.elapsedRealtime()
+            // R23：外层 SwipeRefreshLayout 会吃掉垂直手势，导致管控页 RecyclerView 与整页滑不动；
+            // 下拉刷新只在状态页启用，其余页把滚动事件完整交还给内容区。
+            swipe.isEnabled = index == 0
             pages.forEachIndexed { i, page ->
                 page.visibility = if (i == index) View.VISIBLE else View.GONE
                 if (i == index) {
@@ -480,7 +484,7 @@ class MainActivity : AppCompatActivity() {
             if (granted == total) {
                 getString(R.string.mine_permission_all)
             } else {
-                getString(R.string.mine_permission_summary, granted)
+                getString(R.string.mine_permission_summary, granted, total)
             }
     }
 
@@ -541,6 +545,17 @@ class MainActivity : AppCompatActivity() {
         val grid = findViewById<RecyclerView>(R.id.controlAppGrid)
         grid.layoutManager = GridLayoutManager(this, 4)
         grid.setHasFixedSize(true)
+        // R23：ScrollView / SwipeRefreshLayout 会抢走垂直拖动；在宫格内按下时请求父链不要拦截，
+        // 让固定高度视窗里的 RecyclerView 自己滚（nestedScrollingEnabled=false 保持原口径）。
+        grid.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE ->
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL ->
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+            false // 不消费，点击与滚动仍由 RecyclerView 自己处理
+        }
         gridAdapter = GridAdapter { e ->
             Haptic.tap(this)
             startActivity(

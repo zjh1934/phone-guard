@@ -82,13 +82,13 @@ object MuseSession {
     }
 }
 
-/** 硬阻断：不可配置绕过，也不随签名指令包下发改变 */
+/**
+ * R23 硬阻断：只保留「自保」底线，不再挡系统设置与金融应用。
+ * 哥哥定案 Muse 是伸在手机里动手的一只手、可以随便操控手机与自动化任务；
+ * 之前的金融/钱包/设置整类阻断属于主开发自作主张的过度收紧，已去掉。
+ * 敏感文字（支付/确认等）仍由 [sensitiveKeyword] 触发手机确认弹窗。
+ */
 object MuseGuard {
-
-    private val BLOCK_SUBSTRINGS = listOf(
-        "bank", "wallet", "pay", "alipay", "wechatpay", "unionpay", "icbc", "ccb", "abc", "boc",
-        "cmb", "pingan", "jd金融", "finance", "broker", "stock", "trade",
-    )
 
     /** 屏幕文字属不可信数据，敏感词只用于「要不要弹确认」，绝不作为指令解释 */
     private val SENSITIVE_KEYWORDS = listOf(
@@ -101,11 +101,10 @@ object MuseGuard {
     fun isBlocked(pkg: String?): Boolean {
         if (pkg.isNullOrEmpty()) return false
         val p = pkg.lowercase()
-        if (p == "com.android.settings") return true
-        if (p == "com.zjh1934.phoneguard") return true // 安守自身永不操作
+        if (p == "com.zjh1934.phoneguard") return true // 安守自身永不操作，避免自己拦自己/自己点自己
         if (p == "com.muse.ai" || p.contains("muse")) return true // Muse 自身永不操作
-        if (p.contains("keyguard")) return true
-        return BLOCK_SUBSTRINGS.any { p.contains(it) }
+        if (p.contains("keyguard")) return true // 锁屏界面不作为操作目标
+        return false
     }
 
     fun sensitiveKeyword(text: String?): String? {
