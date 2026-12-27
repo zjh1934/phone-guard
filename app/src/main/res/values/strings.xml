@@ -320,6 +320,11 @@
     <string name="section_linlin_words">琳琳的话</string>
     <string name="linlin_words_local_tag">昨夜守护日记</string>
     <string name="linlin_words_downlink_tag">琳琳留言</string>
+    <!-- R20 设计还原配套：时长副行与守护日记时间，均按真值渲染，不编造时间 -->
+    <string name="today_mode_hint">%1$s · 到 %2$d 分钟开始拦截</string>
+    <string name="today_mode_hint_focus">%1$s · 打开就拦</string>
+    <string name="linlin_words_time_local">守护日记 · 昨夜写下</string>
+    <string name="linlin_words_time_downlink">守护日记 · %1$s 更新</string>
     <string name="section_current_rules">当前规则</string>
     <string name="current_rules_mode">模式</string>
     <string name="current_rules_limit">每日限额</string>

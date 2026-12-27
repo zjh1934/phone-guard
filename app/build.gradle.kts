@@ -86,6 +86,9 @@ dependencies {
     // AndroidX SwipeRefreshLayout（Apache-2.0）：规格要求的下拉刷新
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 
+    // AndroidX RecyclerView（Apache-2.0）：R20 管控宫格回收结构，只 layout 可见格
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
+
     // OkHttp 4.12.0（square/okhttp，Apache-2.0；传递依赖 Okio 3.6.0 同为 Apache-2.0）：
     // 统一热更新的 HTTPS 下载、超时、连接池与响应体流式读取，替代手写 HttpURLConnection。
     // 借鉴成熟开源客户端而非自搓网络层，来源与用法见 docs/HOT_UPDATE.md 与 CODEMAP.md。

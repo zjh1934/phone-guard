@@ -14,7 +14,9 @@ phone-guard/
 ├── docs/UI_SPEC.md                界面规格：24dp 卡片 / 图标块 / 状态胶囊 / 间距字号 / 禁止项
 ├── docs/IA-DRAFT.md              信息架构定稿 v2（含 v2.1 修订）：根本定位、全局结构、四页定案、蓝球定案、拦截页全屏视频、落地顺序
 ├── docs/IA-DETAIL.md             二级 / 三级页逐页设计：口令匣、特权口令、权限全要、关于、应用详情、今日守护小结、首次引导、拦截页三角圆钮
-├── docs/ia-preview.html           IA 各页 HTML 预览（总工随仓库补上）
+├── docs/ia-preview.html           IA 各页 HTML 预览 + R20 设计还原对照基准（规格表 / 差异清单 / 卡顿测量口径）
+├── docs/R20-DESIGN-DIFF.md       R20 差异清单、卡顿根因证据链、测量方法与回执模板
+├── docs/HANDOVER-TO-YUANBAO.md    R20 交接简报（分工、铁律、本轮任务与边界）
 ├── docs/COMMAND_PACKET.md         签名指令包格式、规范化签名串、端侧处理顺序
 ├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长、HMAC 强校验段、页面行为与验收
 ├── docs/INTERCEPT_MEDIA.md        拦截页媒体分层、六条台词与视频位、媒体包同名覆盖与下发接口
@@ -392,6 +394,14 @@ app/
 
 - **修复**：`bg_gradient_bottom.xml` 原以 `<gradient>` 作 drawable 根标签（非法根标签，运行时 inflate 抛异常），改为 `<shape android:shape="rectangle"><gradient .../></shape>`，按 Android 官方 `GradientDrawable` XML 口径。CI #75 模拟器注解「安守 keeps stopping」即由此引起；#78 修复后拦截页探测无崩溃对话框、截到独立画面。
 - **文档**：默认 `versionName=0.1.21` 与 `app/build.gradle.kts`、`docs/RELEASE_NOTES.md`（v0.1.21 正文含修复说明）、`STATUS.md` 对齐。
+
+## v0.1.26 结构变化（R20 设计还原 + 管控页卡顿根因修复 / 元宝主开发）
+
+- **状态页设计还原**：`page_status.xml` 按 `docs/ia-preview.html` 状态页重排五段（时长 hero 卡 → 守护状态卡 → 琳琳的话卡 → 当前规则卡 → 居中申请解锁）；新增 `linlinWordsTime` 时间行、`today_mode_hint` / `today_mode_hint_focus` / `linlin_words_time_*` 文案、`text_hero`(34sp) 与 `grid_height` 两个 dimen；`currentMode` 由单独标签+值合并为按 `GuardRules` 真值渲染的一句人话；`guardSummary` / `guardInterceptHint` / `guardPill` 的刷新逻辑与 v0.2.2 文案口径一字未改。
+- **主布局**：`activity_main.xml` 删除顶部标题行（`headerTitle` / `headerMore`），`mainAction` 由 `ImageButton`(ic_fab_lock) 改 `TextView`「守」+ `bg_fab` 蓝圆底；`setupNavigation()` 去掉 `titles` 与标题赋值，页签仍由底栏胶囊标识。`unreadDot`、`bottomBarRow`、`pageContainer` 结构不变。
+- **管控页回收化**：`page_control.xml` 的 `controlAppGrid` 由 `LinearLayout` 改 `androidx.recyclerview.widget.RecyclerView`（固定高度、`nestedScrollingEnabled=false`）；新增 `item_grid_cell.xml` 单格模板；`MainActivity` 删 `renderAppGrid()` / `gridCell()` / `appIconView()` / `gridBuilt`，改 `setupGrid()` + `bindGrid()` + 嵌套 `GridAdapter`/`CellHolder`（`GridLayoutManager(4)`）；`setupControlChips()` 只 `bindGrid()` 换数据。
+- **数据节流与打点**：`loadGridDataAsync(force)` 加 `GRID_REFRESH_INTERVAL_MS`(10min) 节流与包名/时长比对，未变化不 notify；下拉刷新 `force=true`；`onResume` 保留轻量 `bindGrid()`；新增 `androidx.recyclerview:recyclerview:1.3.2` 依赖（Apache-2.0）；守护层日志新增「宫格后台备数据 / 切页首帧」两条耗时打点（`Choreographer.postFrameCallback`）；切页 `AnimationSet` 视图动画改 `ViewPropertyAnimator` alpha 淡入。**v0.2.1 的 GridData / 后台扫描 / 图标预加载 / 时长一次聚合全部保留。**
+- **文档**：`docs/ia-preview.html` 增设计语言规格表、五页差异清单、架构分层与卡顿测量口径；新增 `docs/R20-DESIGN-DIFF.md`（差异清单、根因证据链、测量方法、回执模板）；`docs/RELEASE_NOTES.md` 顶部本版正文；`STATUS.md` 收工回填。对照基准与逐项结论以这两份文档为准。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

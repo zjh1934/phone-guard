@@ -3,7 +3,7 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-> 当前阶段：**热更新底层借鉴成熟开源方案重写（TUF / Chromium Component Updater / Omaha / OkHttp / Okio / AtomicFile / Zip Slip 修复），不手搓**。三类包统一流水线、六条台词与媒体包、规则包管名单/阈值/模式；服务端端点待总工下发通道地址，本地功能可正常使用。
+> 当前阶段：**R20 设计还原 + 管控页卡顿根因修复（元宝主开发）**，对照基准 `docs/ia-preview.html` 与 `docs/UI_SPEC.md`。基线 v0.2.2 热更新壳已发布：指令包 v2 五段、root-02 信任根、通道拉取验签逐段落地与回执上报已接通；Worker 管理写入面代码在仓、服务端尚未部署，邮件兜底与 ntfy 真实接入不在本轮。状态以 `STATUS.md` 为准。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 >
 > **下载 APK：只从 [Releases](https://github.com/zjh1934/phone-guard/releases) 页取最新版本的 `phone-guard-vX.Y.Z.apk`**，不用 Actions artifact。
@@ -14,6 +14,7 @@
 |---|---|
 | 端侧守护 App | Kotlin 原生，Shizuku 提权、无障碍前台监测与抽查截图、UsageStats 采集、设备管理员防卸载；四页签界面 |
 | 实时指令中继 | Cloudflare Workers 下发指令，全链路签名校验，规则包热更新（验签 → 应用 → 失败回滚） |
+| 热更新四层与指令包 | L0 冻结壳（APK）/ L1 规则策略 / L2 内容（媒体、台词、留言）/ L3 签名动作编排（白名单小步脚本，不下发可执行代码）；指令包 v2 一包五段（rules / message / passcodes / unlock_decision / actions），RSA-SHA256 验签、逐段落地互不阻塞、落地回执上报 |
 | 邮件兜底 | 中继不可达时以邮件通道承载指令与状态回报 |
 | **ntfy 唤醒** | 端侧休眠/实时通道不可达时经 ntfy 推送拉起 App，唤醒后主动取指令；唤醒报文同样验签，不作为绕过校验的后门 |
 | 状态归档 | GitHub 私有仓归档运行状态与规则版本，便于审计与复盘 |
@@ -40,7 +41,7 @@
 - **我的页新增「热更新检查」**：后台线程依次检查三类包，「规则包版本」与「热更新检查」二级页显示版本号、文件清单与上次失败原因；地址未下发时给「通道地址未下发，暂不能热更新（本地版本不变）」。
 - **文档**：`docs/HOT_UPDATE.md` 新增「借鉴的成熟开源方案」章节、Canonical JSON 签名口径、AtomicFile 状态与 Omaha 三段式，包格式/版本号/清单/下发端点/回滚齐全；`docs/INTERCEPT_MEDIA.md`、`docs/COMMAND_PACKET.md`、`docs/ARCHITECTURE.md`、`CODEMAP.md`、`STATUS.md`、`docs/RELEASE_NOTES.md` 同步。
 - **沿用**：设置二级页、五页 CI 截图与撞图自检、琳琳形象区 + 台词 + 三按键、口令匣与 HMAC 强校验、指令页人话卡片、守护服务存活自检、拦截规则层、名单图标与搜索、自动识别排除通道、异步回传导出、固定 00:05 闹钟、UI-SPEC、签名指令包导入、抽查截图、三层本地日志、同签名同包名覆盖安装前提；中文名「安守」与包名不变。
-- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/HOT_UPDATE.md`（热更新包格式与下发接口）、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
+- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/ia-preview.html`（R20 对照基准）、`docs/R20-DESIGN-DIFF.md`（差异清单与卡顿测量口径）、`docs/HANDOVER-TO-YUANBAO.md`（R20 交接简报）、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/HOT_UPDATE.md`（热更新包格式与下发接口）、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
 
 本地构建（需 Android SDK 35 与 JDK 17）：
 
@@ -72,4 +73,5 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 - **第十七轮**：服务端已上线并由总工实测四路全通、第一份媒体包下发线上验一致；客户端 `ChannelConfig.DEFAULT_BASE_URL` 对齐线上地址、签名密钥走构建注入不进仓库，未注入时保持未就绪降级；文档与 STATUS 如实记录总工实测结论（v0.1.18）。
 - **第十八轮**：信息架构 v2.2 样式定稿、首页瘦身、管控宫格真抓数据、我的页两组、四处居中弹窗、震动与动画、目录回传契约核对（v0.1.19）。
 - **第十九轮**：拦截页全屏视频 + 三角圆钮（E）、蓝球定案（G）——单击快照上报 + 回弹 + 「已告诉琳琳」浮层、长按扇形三键、呼吸待机、未读粉点、今日守护小结页（v0.1.20 首发；v0.1.21 修复拦截页渐变 drawable 崩溃）。
+- **第二十轮（R20）**：设计还原四页对照预览稿（状态页顺序 / 34sp 大数字 / 守护日记时间行 / 居中申请解锁 / 删顶部标题栏 / 蓝球「守」字）+ 管控页卡顿根因修复（4 列 RecyclerView 回收、备数据 10 分钟节流、切页改属性动画）；预览稿补规格表与差异清单（v0.1.26，元宝主开发）。
 - 后续：固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与 Workers 中继/邮件兜底 + ntfy 唤醒 → 私有仓归档。

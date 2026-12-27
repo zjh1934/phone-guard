@@ -26,35 +26,7 @@
                 android:paddingEnd="@dimen/page_padding"
                 android:paddingBottom="180dp">
 
-                <!-- 顶部大标题左对齐 + 右上圆形图标按钮 -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="@dimen/card_gap"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/headerTitle"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/header_status"
-                        android:textColor="@color/text_primary"
-                        android:textSize="@dimen/text_body"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/headerMore"
-                        android:layout_width="@dimen/circle_button_size"
-                        android:layout_height="@dimen/circle_button_size"
-                        android:background="@drawable/bg_circle_button"
-                        android:contentDescription="@string/header_more_desc"
-                        android:gravity="center"
-                        android:text="⋯"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="@dimen/text_body" />
-                </LinearLayout>
+                <!-- R20 设计还原：预览稿 v2.2 无顶部标题栏，四页由底栏胶囊标识 -->
 
                 <include
                     android:id="@+id/pageStatus"
@@ -236,18 +208,22 @@
             android:layout_gravity="center_vertical"
             android:layout_marginStart="@dimen/card_gap">
 
-            <ImageButton
+            <!-- 预览稿 v2.2：底栏右侧同排蓝色圆球写「守」，不是孤立锁钮 -->
+            <TextView
                 android:id="@+id/mainAction"
                 android:layout_width="@dimen/fab_size"
                 android:layout_height="@dimen/fab_size"
                 android:background="@drawable/bg_fab"
                 android:contentDescription="@string/main_action_desc"
                 android:elevation="6dp"
+                android:gravity="center"
                 android:longClickable="true"
-                android:padding="14dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_fab_lock"
-                android:stateListAnimator="@null" />
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="守"
+                android:textColor="@color/card_bg"
+                android:textSize="@dimen/text_body"
+                android:textStyle="bold" />
 
             <!-- G 项：琳琳未读留言粉点，数据源先本地占位，默认隐藏 -->
             <View

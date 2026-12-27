@@ -85,13 +85,14 @@
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_secondary" />
 
-        <!-- 代码按 4 列生成：图标 + 名称 + 今日时长 + 受管红锁角标 -->
-        <LinearLayout
+        <!-- R20：4 列回收宫格，固定视窗高度只 layout 可见格；nestedScrollingEnabled=false 让格子在内滚动 -->
+        <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/controlAppGrid"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/grid_height"
             android:layout_marginTop="@dimen/row_padding"
-            android:orientation="vertical" />
+            android:clipToPadding="false"
+            android:nestedScrollingEnabled="false" />
 
         <TextView
             android:layout_width="match_parent"

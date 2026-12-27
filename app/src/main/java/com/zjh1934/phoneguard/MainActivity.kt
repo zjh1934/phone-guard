@@ -23,6 +23,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doOnTextChanged
+import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import rikka.shizuku.Shizuku
 
@@ -43,6 +45,9 @@ class MainActivity : AppCompatActivity() {
         private const val LEVEL_ERROR = 2
         private const val LEVEL_HINT = 3
         private const val MAX_INSTRUCTION_CARDS = 30
+
+        /** R20：后台备数据节流窗口，避免每次 onResume 都全量重扫并作废宫格数据 */
+        private const val GRID_REFRESH_INTERVAL_MS = 10 * 60 * 1000L
 
         /** D 项：测试拦截仅验收用，代码开关默认隐藏，不出现在日常界面 */
         private const val SHOW_TEST_INTERCEPT = false
@@ -73,13 +78,14 @@ class MainActivity : AppCompatActivity() {
         val swipe = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
         swipe.setOnRefreshListener {
             refresh()
+            loadGridDataAsync(force = true) // R20：用户主动下拉才越过节流窗口重扫宫格数据
             swipe.isRefreshing = false
         }
 
         // 管控页：内置表 + 自动识别默认生效，宫格只读展示（名单由琳琳下发）
         // 重活全在后台备数据（v0.2.1 白屏修复），主线程只渲染现成数据。
+        setupGrid()
         loadGridDataAsync()
-        renderAppGrid()
         renderInstructionList()
         refreshTodayUsage()
         updateVaultRow()
@@ -100,9 +106,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        loadGridDataAsync() // 新装/卸载应用后更新清单与宫格数据（后台备数据，不堵首帧）
+        loadGridDataAsync() // 节流后台备数据：仅首次 / 超过 10 分钟 / 下拉刷新才重扫，不堵首帧
         refresh() // 从系统设置页返回后自动复检
-        renderAppGrid()
+        bindGrid() // 名单被热更新改过时只重绑可见格，不重建 View 树
         renderInstructionList()
         refreshTodayUsage()
         updateVaultRow()
@@ -125,31 +131,55 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     private var gridData: GridData? = null
 
-    /** 宫格 View 是否已构建：构建一次后切页只切可见性，不重复建树（v0.2.2 切页卡顿修复） */
-    private var gridBuilt = false
+    /** R20：宫格回收结构，RecyclerView + Adapter 只建一次，之后换数据不重建 View 树 */
+    private var gridAdapter: GridAdapter? = null
+    private var lastGridLoadAt = 0L
 
-    private fun loadGridDataAsync() {
+    /**
+     * 后台备数据（v0.2.1 白屏修复成果不回退）+ R20 节流：
+     * 旧实现 onCreate / 每次 onResume 都全量重扫，完成后无条件在主线程重建整棵宫格树；
+     * 从任意二级页返回都会作废一次树，再切管控页就是一次集中 addView + measure/layout。
+     * 现在仅首次、超过 10 分钟或下拉刷新才重扫；数据未变化时连 notify 都不做。
+     */
+    private fun loadGridDataAsync(force: Boolean = false) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && gridData != null && now - lastGridLoadAt < GRID_REFRESH_INTERVAL_MS) return
+        lastGridLoadAt = now
         val appContext = applicationContext
         val pm = packageManager
         Thread {
-            runCatching {
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val fresh = runCatching {
                 InstalledAppCatalog.refresh(appContext)
                 val entries = InstalledAppCatalog.scan(appContext)
                 val icons = entries.associate { e ->
                     e.pkg to runCatching { pm.getApplicationIcon(e.pkg) }.getOrNull()
                 }
                 val minutes = AppUsage.todayMinutesByPackage(appContext)
-                gridData = GridData(entries, icons, minutes)
+                GridData(entries, icons, minutes)
             }.onFailure {
                 LocalLog.write(
                     appContext, LocalLog.Layer.GUARD,
                     "后台宫格数据加载异常已拦截：${it.javaClass.simpleName}",
                 )
-            }
-            runOnUiThread {
-                if (!isFinishing && !isDestroyed) {
-                    gridBuilt = false // 数据已更新，作废旧 View 树，下次渲染按新数据重建
-                    renderAppGrid()
+            }.getOrNull()
+            if (fresh != null) {
+                val cost = android.os.SystemClock.elapsedRealtime() - t0
+                LocalLog.write(
+                    appContext, LocalLog.Layer.GUARD,
+                    "宫格后台备数据 ${cost}ms · ${fresh.entries.size} 个应用",
+                )
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        val old = gridData
+                        val changed = old == null ||
+                            old.entries.map { it.pkg } != fresh.entries.map { it.pkg } ||
+                            old.minutes != fresh.minutes
+                        if (changed) {
+                            gridData = fresh
+                            bindGrid()
+                        }
+                    }
                 }
             }
         }.start()
@@ -188,31 +218,24 @@ class MainActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.tabLabelInstructions),
             findViewById<TextView>(R.id.tabLabelMine),
         )
-        val titles = listOf(
-            R.string.header_status,
-            R.string.header_control,
-            R.string.header_instructions,
-            R.string.header_mine,
-        )
         fun select(index: Int) {
+            val t0 = android.os.SystemClock.elapsedRealtime()
             pages.forEachIndexed { i, page ->
                 page.visibility = if (i == index) View.VISIBLE else View.GONE
                 if (i == index) {
-                    // I 项：页面切换 250ms 淡入 + 轻微上移，落在 200–300ms 区间
-                    page.startAnimation(android.view.animation.AnimationSet(false).apply {
-                        addAnimation(android.view.animation.AlphaAnimation(0.6f, 1f))
-                        addAnimation(
-                            android.view.animation.TranslateAnimation(
-                                android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
-                                android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
-                                android.view.animation.Animation.RELATIVE_TO_SELF, 0.02f,
-                                android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
-                            ),
-                        )
-                        duration = 250
-                        interpolator = android.view.animation.DecelerateInterpolator()
-                    })
+                    // R20：视图动画每帧 invalidate 整棵页面树，数百格时放大掉帧；
+                    // 属性动画只动容器 RenderNode，不触发子 View 重绘，淡入 250ms 口径不变
+                    page.alpha = 0.6f
+                    page.animate().alpha(1f).setDuration(250)
+                        .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
                 }
+            }
+            // 切页首帧耗时打点：真机可从守护日志读「切页首帧」与当前格数，作为卡顿测量数据
+            android.view.Choreographer.getInstance().postFrameCallback {
+                LocalLog.write(
+                    this, LocalLog.Layer.GUARD,
+                    "切页首帧 ${android.os.SystemClock.elapsedRealtime() - t0}ms · 页 $index · 应用格 ${gridAdapter?.itemCount ?: 0}",
+                )
             }
             tabs.forEachIndexed { i, tab ->
                 tab.setBackgroundResource(if (i == index) R.drawable.bg_tab_selected else 0)
@@ -227,7 +250,7 @@ class MainActivity : AppCompatActivity() {
                     getColor(if (i == index) R.color.tab_text_selected else R.color.tab_text_normal),
                 )
             }
-            findViewById<TextView>(R.id.headerTitle).setText(titles[index])
+            // 预览稿 v2.2 无顶部标题栏，四页由底栏胶囊标识
         }
         tabs.forEachIndexed { index, tab ->
             tab.setOnClickListener { Haptic.tap(this); select(index) }
@@ -404,8 +427,7 @@ class MainActivity : AppCompatActivity() {
                 chip.setBackgroundResource(if (i == index) R.drawable.bg_chip_selected else R.drawable.bg_chip)
                 chip.setTextColor(getColor(if (i == index) R.color.tab_text_selected else R.color.text_secondary))
             }
-            gridBuilt = false // 筛选变了，宫格按新筛选重建
-            renderAppGrid()
+            bindGrid() // R20：筛选变了只换 adapter 数据，不重建 View 树
         }
         chips.forEachIndexed { index, chip ->
             chip.setOnClickListener { Haptic.tap(this); select(index) }
@@ -493,28 +515,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 补充调整弹窗：搜索框 + 卡片化应用行（图标块 + 名称 + 包名小字 + 勾选框） */
-    /** 应用图标统一 36dp；加载失败退回单字图标块 */
-    private fun appIconView(pkg: String, label: String, preloaded: android.graphics.drawable.Drawable?): View {
-        val size = resources.getDimensionPixelSize(R.dimen.icon_block_size)
-        val drawable = preloaded
-        if (drawable != null) {
-            return ImageView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(size, size)
-                setImageDrawable(drawable)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = label
-            }
-        }
-        return TextView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(size, size)
-            setBackgroundResource(R.drawable.bg_icon_block)
-            gravity = Gravity.CENTER
-            text = label.take(1)
-            setTextColor(getColor(R.color.tab_text_selected))
-            textSize = 13f
-        }
-    }
-
     /** F 项：底部抽屉改居中弹窗卡（左右 inset 16dp + 白底 24dp 圆角），无底部滑入动画 */
     private fun makeCenteredDialog(dialog: AlertDialog) {
         dialog.setOnShowListener {
@@ -525,11 +525,30 @@ class MainActivity : AppCompatActivity() {
 
     /** 规则页：一句人话写清当前是否拦截、为什么，以及阈值/时段/开关/权限 */
 
-    /** C 项：管控宫格——真图标/名称/今日时长，4 列只读，点格子进应用详情页。数据由 loadGridDataAsync 后台备齐，本函数只构建 View（v0.2.1 白屏修复）；同一份数据只建一次树，筛选切换与切页回来直接复用（v0.2.2） */
-    private fun renderAppGrid() {
-        if (gridBuilt) return
-        val grid = findViewById<LinearLayout>(R.id.controlAppGrid)
-        grid.removeAllViews()
+    /**
+     * C 项 / R20：管控宫格改 4 列 RecyclerView 回收结构。
+     * 旧实现一次性构建整棵 View 树（数百格 × 每格 5–6 View + 每行一层 LinearLayout），
+     * 四页同处一个 ScrollView，GONE→VISIBLE 要对整棵树做一次 measure/layout/draw；
+     * gridBuilt 只省了 addView，没省这次集中遍历。现在只 layout 可见格，
+     * 数据 / 筛选变化走 adapter 换数据，切页不再有整树测量。
+     */
+    private fun setupGrid() {
+        val grid = findViewById<RecyclerView>(R.id.controlAppGrid)
+        grid.layoutManager = GridLayoutManager(this, 4)
+        grid.setHasFixedSize(true)
+        gridAdapter = GridAdapter { e ->
+            Haptic.tap(this)
+            startActivity(
+                Intent(this, AppDetailActivity::class.java)
+                    .putExtra(AppDetailActivity.EXTRA_PKG, e.pkg),
+            )
+        }
+        grid.adapter = gridAdapter
+        bindGrid()
+    }
+
+    /** 只换 adapter 数据 + 空状态文案，不碰 View 树；测量打点落在后台备数据与切页首帧两条日志 */
+    private fun bindGrid() {
         val managed = EntertainmentApps.effective(this)
         val data = gridData
         val entries = data?.entries ?: emptyList()
@@ -540,95 +559,90 @@ class MainActivity : AppCompatActivity() {
                 else -> true
             }
         }
+        gridAdapter?.submit(
+            shown, managed,
+            data?.icons ?: emptyMap<String, android.graphics.drawable.Drawable?>(),
+            data?.minutes,
+        )
         val empty = findViewById<TextView>(R.id.controlAppsEmpty)
         empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         empty.text = getString(
             if (data == null || entries.isEmpty()) R.string.control_apps_empty else R.string.control_filter_empty,
         )
-        val dp = resources.displayMetrics.density
-        shown.chunked(4).forEach { chunk ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                )
-            }
-            chunk.forEach { e -> row.addView(gridCell(e, e.pkg in managed, dp, data)) }
-            repeat(4 - chunk.size) {
-                row.addView(View(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
-                })
-            }
-            grid.addView(row)
-        }
-        gridBuilt = true
     }
 
-    /** 单格：真实图标 + 名称 + 今日时长；受管=红锁角标 + 略降饱和 + 时长标红，放行=原色 */
-    private fun gridCell(e: InstalledAppCatalog.Entry, managed: Boolean, dp: Float, data: GridData?): View {
-        val cell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            setPadding(0, (6 * dp).toInt(), 0, (10 * dp).toInt())
-            setOnClickListener {
-                Haptic.tap(this@MainActivity)
-                startActivity(
-                    Intent(this@MainActivity, AppDetailActivity::class.java)
-                        .putExtra(AppDetailActivity.EXTRA_PKG, e.pkg),
-                )
-            }
+    /** 4 列回收 adapter：onBind 只更新可见格，复用 item_grid_cell.xml 模板 */
+    private class GridAdapter(
+        private val onClick: (InstalledAppCatalog.Entry) -> Unit,
+    ) : RecyclerView.Adapter<GridAdapter.CellHolder>() {
+
+        private var items: List<InstalledAppCatalog.Entry> = emptyList()
+        private var managed: Set<String> = emptySet()
+        private var icons: Map<String, android.graphics.drawable.Drawable?> = emptyMap()
+        private var minutes: Map<String, Int>? = null
+
+        fun submit(
+            items: List<InstalledAppCatalog.Entry>,
+            managed: Set<String>,
+            icons: Map<String, android.graphics.drawable.Drawable?>,
+            minutes: Map<String, Int>?,
+        ) {
+            this.items = items
+            this.managed = managed
+            this.icons = icons
+            this.minutes = minutes
+            notifyDataSetChanged()
         }
-        val iconBox = android.widget.FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt())
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): CellHolder {
+            val view = android.view.LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_grid_cell, parent, false)
+            return CellHolder(view)
         }
-        val icon = appIconView(e.pkg, e.label, data?.icons?.get(e.pkg))
-        (icon.layoutParams as? LinearLayout.LayoutParams)?.let { p ->
-            p.width = (48 * dp).toInt()
-            p.height = (48 * dp).toInt()
-            icon.layoutParams = p
-        }
-        if (managed && icon is ImageView) {
-            icon.colorFilter = android.graphics.PorterDuffColorFilter(
-                android.graphics.Color.argb(60, 128, 128, 128),
-                android.graphics.PorterDuff.Mode.SRC_ATOP,
-            )
-        }
-        iconBox.addView(icon)
-        if (managed) {
-            iconBox.addView(TextView(this).apply {
-                text = getString(R.string.control_lock_badge)
-                setBackgroundResource(R.drawable.bg_lock_badge)
-                setTextColor(getColor(R.color.card_bg))
-                textSize = 9f
-                layoutParams = android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
-                ).apply { gravity = Gravity.END or Gravity.TOP }
-            })
-        }
-        cell.addView(iconBox)
-        cell.addView(TextView(this).apply {
-            text = e.label
-            setTextColor(getColor(R.color.text_primary))
-            textSize = 11f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-        })
-        // 时长口径与旧逐格查询对齐：整表为 null=未授权（显示需权限）；包不在表里=今天没用过，按 0 分钟
-        val minutes = data?.minutes?.let { it[e.pkg] ?: 0 }
-        cell.addView(TextView(this).apply {
-            text = if (minutes == null) {
-                getString(R.string.control_usage_need)
+
+        override fun onBindViewHolder(holder: CellHolder, position: Int) {
+            val e = items[position]
+            val blocked = e.pkg in managed
+            val drawable = icons[e.pkg]
+            holder.icon.visibility = if (drawable != null) View.VISIBLE else View.GONE
+            holder.fallback.visibility = if (drawable == null) View.VISIBLE else View.GONE
+            if (drawable != null) {
+                holder.icon.setImageDrawable(drawable)
+                holder.icon.colorFilter = if (blocked) {
+                    android.graphics.PorterDuffColorFilter(
+                        android.graphics.Color.argb(60, 128, 128, 128),
+                        android.graphics.PorterDuff.Mode.SRC_ATOP,
+                    )
+                } else {
+                    null
+                }
             } else {
-                getString(R.string.control_usage_value, minutes)
+                holder.fallback.text = e.label.take(1)
             }
-            setTextColor(getColor(if (managed) R.color.status_error else R.color.text_caption))
-            textSize = 10f
-            maxLines = 1
-        })
-        return cell
+            holder.badge.visibility = if (blocked) View.VISIBLE else View.GONE
+            holder.label.text = e.label
+            // 时长口径沿用：整表为 null=未授权（显示需权限）；包不在表里=今天没用过，按 0 分钟
+            val mins = minutes?.let { it[e.pkg] ?: 0 }
+            val ctx = holder.usage.context
+            holder.usage.text = if (mins == null) {
+                ctx.getString(R.string.control_usage_need)
+            } else {
+                ctx.getString(R.string.control_usage_value, mins)
+            }
+            holder.usage.setTextColor(ctx.getColor(if (blocked) R.color.status_error else R.color.text_caption))
+            holder.root.setOnClickListener { onClick(e) }
+        }
+
+        class CellHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val root: LinearLayout = view.findViewById(R.id.cellRoot)
+            val icon: ImageView = view.findViewById(R.id.cellIcon)
+            val fallback: TextView = view.findViewById(R.id.cellIconFallback)
+            val badge: TextView = view.findViewById(R.id.cellLockBadge)
+            val label: TextView = view.findViewById(R.id.cellLabel)
+            val usage: TextView = view.findViewById(R.id.cellUsage)
+        }
     }
 
     /** 指令页：本地指令日志 → 人话卡片（时间 / 做了什么 / 结果 + 同类合并计数），不出现英文标记裸日志 */
@@ -723,11 +737,17 @@ class MainActivity : AppCompatActivity() {
         } else {
             UsageStatsReader.format(minutes)
         }
-        // v0.1.9 修复：管控模式读 GuardRules 真实值，不再写死「日常」
-        val mode = GuardRules.read(this).mode
-        findViewById<TextView>(R.id.currentMode).text = getString(
-            if (mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
+        // 预览稿副行：模式 + 限额一句人话，两项都读 GuardRules 真值（v0.1.9 起不写死「日常」）
+        val rules = GuardRules.read(this)
+        val modeText = getString(
+            if (rules.mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
         )
+        findViewById<TextView>(R.id.currentMode).text =
+            if (rules.mode == GuardRules.MODE_FOCUS) {
+                getString(R.string.today_mode_hint_focus, modeText)
+            } else {
+                getString(R.string.today_mode_hint, modeText, rules.dailyLimitMinutes)
+            }
         renderLinlinWords()
         renderCurrentRules()
     }
@@ -739,6 +759,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.linlinWordsTag).setText(
             if (words.kind == "local") R.string.linlin_words_local_tag else R.string.linlin_words_downlink_tag,
         )
+        // 预览稿「守护日记 · 更新时间」行：sentAt 为空时用人话兜底，不编造时间
+        findViewById<TextView>(R.id.linlinWordsTime).text =
+            if (words.sentAt.isBlank()) {
+                getString(R.string.linlin_words_time_local)
+            } else {
+                getString(R.string.linlin_words_time_downlink, words.sentAt)
+            }
     }
 
     /** B 项：当前规则只读小卡，三行都读 GuardRules 真值，页内不可改 */

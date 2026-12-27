@@ -41,11 +41,18 @@
   .arch { max-width: 860px; margin: 26px auto 0; background: #fff; border-radius: 16px; padding: 16px 18px; font-size: 13px; line-height: 1.9; }
   .arch b { color: #2563EB; }
   .cut { color: #B45309; }
+  /* R20 对照基准：规格表与差异清单 */
+  .arch table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px; }
+  .arch th, .arch td { border-top: 1px solid #EEF2F7; padding: 6px 8px; text-align: left; vertical-align: top; line-height: 1.6; }
+  .arch th { color: #475569; background: #F8FAFD; font-weight: 700; }
+  .arch td:first-child { color: #2563EB; font-weight: 700; white-space: nowrap; }
+  .ok { color: #15803D; }
+  .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: #EFF6FF; color: #2563EB; }
 </style>
 </head>
 <body>
 <h1>安守 · 信息架构预览</h1>
-<div class="sub">v2.2 · 拦截页三角圆钮 · 二三级页展开 · 宫格真抓数据</div>
+<div class="sub">v2.2 · R20 设计还原对照基准 · 拦截页三角圆钮 · 二三级页展开 · 宫格真抓数据</div>
 
 <div class="wrap">
 
@@ -197,6 +204,59 @@
 
 <div class="arch">
   <b>数据地基（宫格的前提）：</b>宫格里的图标、应用名、时长全部真抓——已装应用目录回传给琳琳，琳琳据此定名单下发拦截。抓不到就没有，不预设假数据；收不到目录，琳琳就管不了。
+</div>
+
+<div class="arch" style="margin-top:26px;">
+  <b>R20 · 设计还原对照基准（元宝主开发，2026-12-27）</b><br>
+  上面五张手机图是界面唯一对照基准；下面把图中要素逐项翻译成规格、实现落点与验收结论。预览稿没画到的细节按 <b>docs/UI_SPEC.md</b> 补齐，不改结构、不自由发挥。
+</div>
+
+<div class="arch">
+  <b>① 设计语言规格（与 UI_SPEC 同口径）</b>
+  <table>
+    <tr><th>项</th><th>规格</th><th>代码落点</th></tr>
+    <tr><td>底色 / 卡片</td><td>#F5F7FA 底；白卡 24dp 圆角、20dp 内边距、2dp 轻阴影</td><td>page_bg / bg_card / card_padding</td></tr>
+    <tr><td>主题色</td><td>#2563EB 主蓝、#EFF6FF 浅蓝底、#DBEAFE 深一档浅蓝</td><td>primary_blue / blue_tint / blue_tint_deep</td></tr>
+    <tr><td>字阶</td><td>主文 17sp、行标题 15sp、说明与胶囊 13sp；首页时长大数字 34sp 主题蓝加粗</td><td>text_body / text_secondary / text_caption / text_hero</td></tr>
+    <tr><td>间距</td><td>页面左右 16dp、卡片间距 12dp、行间距 12dp、底部留 180dp 给底栏</td><td>page_padding / card_gap / row_padding</td></tr>
+    <tr><td>图标块 / 胶囊</td><td>行左 36dp 圆角浅蓝块（宫格单格 48dp）；状态胶囊 999dp 圆角 + 8dp 状态点</td><td>bg_icon_block / bg_status_pill_* / item_grid_cell.xml</td></tr>
+    <tr><td>底栏</td><td>白色胶囊四页签 weight=1，右侧蓝色圆球同排、写「守」，不浮起、不加孤立锁钮</td><td>bottomBarRow / bg_capsule / bg_fab / mainAction</td></tr>
+  </table>
+</div>
+
+<div class="arch">
+  <b>② 五页逐项差异清单与 R20 结论</b>
+  <table>
+    <tr><th>页 / 项</th><th>预览稿要素</th><th>R20 落点</th><th>结论</th></tr>
+    <tr><td>状态 · 顺序</td><td>时长 → 守护状态 → 琳琳的话 → 当前规则 → 申请解锁</td><td>page_status.xml 卡片顺序按稿重排</td><td class="ok">已改齐</td></tr>
+    <tr><td>状态 · 大数字</td><td>34px 蓝色 hero「1 小时 24 分」+ 副行「日常模式 · 到 60 分钟开始拦截」</td><td>todayUsage 34sp 主题蓝；currentMode 按 GuardRules 真值出一句人话</td><td class="ok">已改齐</td></tr>
+    <tr><td>状态 · 守护卡</td><td>「正在守护中」+ 绿胶囊的小卡</td><td>降为第二张；guardSummary / guardPill / guardInterceptHint 文案逻辑沿用 v0.2.2 真实决策不动</td><td class="ok">层级改齐、文案未动</td></tr>
+    <tr><td>状态 · 琳琳的话</td><td>正文 +「守护日记 · 今早 7:30 更新」小字</td><td>加 linlinWordsTime：sentAt 为空写「昨夜写下」，有值写真实时间，不编造时刻</td><td class="ok">已改齐</td></tr>
+    <tr><td>状态 · 规则卡</td><td>模式 / 每日限额 / 专注时段三行右对齐带分隔线</td><td>三行之间加 1dp divider，三行读 GuardRules 真值不变</td><td class="ok">已改齐</td></tr>
+    <tr><td>状态 · 申请解锁</td><td>页面底部居中小药丸</td><td>statusUnlockEntry 从时长卡移到状态页末尾居中</td><td class="ok">已改齐</td></tr>
+    <tr><td>顶部标题栏</td><td>预览稿无「状态」标题与右上「···」圆钮</td><td>删除标题行；四页由底栏胶囊标识，setupNavigation 同步去掉标题文案</td><td class="ok">已删</td></tr>
+    <tr><td>管控 · 结构</td><td>全部 / 受管 / 放行 三 chip + 4 列宫格 + 页脚说明</td><td>chip 组与页脚不变；宫格改 RecyclerView 4 列回收（详见 ④）</td><td class="ok">形态保持、性能重做</td></tr>
+    <tr><td>管控 · 单格</td><td>48px 图标、红锁角标、名称、时长标红、放行原色</td><td>item_grid_cell.xml 模板化，adapter 只重绑可见格</td><td class="ok">视觉不变</td></tr>
+    <tr><td>指令 / 我的</td><td>指令页人话行卡片 + 空状态一句；我的页两组四行</td><td>布局与预览稿已一致，本轮不动</td><td class="ok">核对通过</td></tr>
+    <tr><td>拦截页</td><td>全屏形象 + 左上知道 / 左下口令 / 右下申请 三角圆钮</td><td>本轮不在范围内，沿用 v0.1.22 两字圆钮与深色玻璃底</td><td class="ok">沿用</td></tr>
+  </table>
+</div>
+
+<div class="arch">
+  <b>③ 架构分层与热更新边界（界面之外，R20 不扩范围）</b><br>
+  <span class="tag">L0</span> 冻结壳（APK 固定签名、同包名覆盖安装保数据） →
+  <span class="tag">L1</span> 规则策略 → <span class="tag">L2</span> 内容（媒体 / 台词 / 留言） →
+  <span class="tag">L3</span> 签名动作编排（白名单小步脚本，不下发可执行代码）。<br>
+  指令包 v2 一包五段（rules / message / passcodes / unlock_decision / actions），RSA-SHA256 验签、逐段落地互不阻塞、落地回执上报；通道以拉取为主（00:05 闹钟 + 打开 App + 关键动作后），ntfy 空信号只唤醒不传内容，邮件兜底与私有仓归档各守一段。<br>
+  <b>R20 只碰界面还原与切页性能</b>：Worker 部署、指令端到端验收、TUF 完整角色与门限签名、三类包跨包事务均不在本轮，契约字段一个不改。
+</div>
+
+<div class="arch">
+  <b>④ 切页卡顿：根因、改法与测量口径</b><br>
+  <b>已知事实</b>：四页同处一个 ScrollView 靠 GONE/VISIBLE 切换；管控页数百格；v0.2.2 的 gridBuilt 只让「构建一次」，没挡住首显整树 measure/layout/draw。<br>
+  <b>深挖结论（不沿用上一轮判断）</b>：① 首显时 ScrollView 对 wrap_content 内容全量测量，整棵宫格树集中爆发；② 250ms 视图动画每帧 invalidate 整棵页面树，数百格时放大掉帧；③ loadGridDataAsync 在 onCreate 与<b>每次 onResume</b> 都跑，后台完成无条件 gridBuilt=false 在主线程重建整棵树，从任意二级页返回再切管控页必卡；④ 数百个图标 Drawable 常驻并参与绘制。<br>
+  <b>本轮改法</b>：宫格换 RecyclerView + GridLayoutManager(4) + 固定高度视窗，只 layout 可见格；数据与筛选变化走 adapter 换数据，不重建 View 树；备数据加 10 分钟节流与「数据未变则不 notify」，下拉刷新才强制重扫；切页改属性动画只动容器 RenderNode。<b>v0.2.1 的后台备数据结构不回退。</b><br>
+  <b>测量方法与数据</b>：代码埋三条守护日志打点——「宫格后台备数据 Nms · M 个应用」「切页首帧 Nms · 页 X · 应用格 M」，以及 adapter 当前 itemCount；真机在守护日志里即可读出切页与备数据耗时。沙盒无真机、无 Android SDK 与模拟器，<b>本轮真机 / 帧耗时实测数值测不到</b>，最终以哥哥数百应用量级真机体感为准；模拟器应用少，测不出该卡顿。
 </div>
 
 </body>

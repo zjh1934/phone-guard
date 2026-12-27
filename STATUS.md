@@ -1,9 +1,31 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R20 交接元宝主开发（哥哥 2026-12-27 22:36 定案）：设计还原四页对齐预览稿 + 管控页卡顿由元宝重新深挖，每轮必须出包 —— 交接简报 docs/HANDOVER-TO-YUANBAO.md，待元宝接手发版 v0.1.26**
+当前阶段：**R20 主开发接手完成（元宝）：四页设计还原按预览稿改齐 + 管控页卡顿根因级修复（4 列 RecyclerView 回收 + 备数据节流 + 切页属性动画），代码与文档已落盘本地仓库工作树并与 HEAD `2d57e81` 对齐；发版 v0.1.26 待推仓 —— 卡在推仓凭据与本地构建条件（见「本轮卡点」），CI 三 job / Release / 五页截图尚未产生，按工程纪律第 8 条停下来报告，不猜不绕**
 上一阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
+
+## 本轮 R20 交付与卡点（元宝主开发，2026-12-27）
+
+### 已完成（代码 + 文档，逐文件手写）
+
+- **设计还原**：`page_status.xml` 按预览稿重排五段（时长 34sp 主题蓝 hero → 守护状态 → 琳琳的话含守护日记时间行 → 当前规则带分隔线 → 居中申请解锁）；`activity_main.xml` 删顶部标题栏、蓝球由锁图标改「守」字球；`MainActivity` 去掉标题同步与旧逐格建 View 函数；`strings.xml` / `dimens.xml` 补配套资源。守护卡 `guardInterceptHint` 的 v0.2.2 真实决策文案逻辑一字未动。
+- **卡顿根因重挖**（不沿用上一轮判断）：首显整树 measure/layout/draw、250ms 视图动画每帧 invalidate 整页、每次 `onResume` 无条件重建整棵宫格树、数百图标常驻绘制，四条证据链与逐项改法见 `docs/R20-DESIGN-DIFF.md` §2。实现：宫格改 `RecyclerView` + `GridLayoutManager(4)` + `item_grid_cell.xml` + `GridAdapter`/`CellHolder`；`setupGrid()` / `bindGrid()` 取代 `renderAppGrid()` / `gridCell()` / `gridBuilt`；`loadGridDataAsync(force)` 加 10 分钟节流与数据比对；下拉刷新强制重扫；切页改 `ViewPropertyAnimator`；新增 `androidx.recyclerview:recyclerview:1.3.2`。**v0.2.1 后台备数据结构原样保留，未退回主线程同步调用。**
+- **测量打点**：守护层日志新增「宫格后台备数据 Nms · M 个应用」「切页首帧 Nms · 页 X · 应用格 M」（`Choreographer.postFrameCallback`），真机可读；沙盒无真机与模拟器，实测数值照实写测不到。
+- **文档完善**：`docs/ia-preview.html` 增设计语言规格表、五页逐项差异清单、架构分层与卡顿测量口径；新增 `docs/R20-DESIGN-DIFF.md`；`docs/RELEASE_NOTES.md` 顶部本版正文与真机验收清单；`CODEMAP.md` 增 v0.1.26 结构变化节；`README.md` 当前阶段、架构分层表、文档清单、里程碑回填。
+- **静态检查实测通过**：全部 XML 良构（含新增 `item_grid_cell.xml`）；625 处 `@string/@dimen/@color/@drawable` 引用零缺失；全仓 `R.id/R.string/R.dimen/R.color/R.drawable` 引用零缺失；`MainActivity.kt` 花括号与圆括号配平；预览稿两张表闭合正常；旧符号 `gridBuilt`/`renderAppGrid`/`gridCell`/`appIconView`/`headerTitle`/`headerMore` 仅剩注释中的一次 `gridBuilt` 说明。
+
+### 本轮卡点（如实）
+
+- **推仓凭据**：本地 git 只有 `origin` 的 https 远端，无 GitHub 写权限 token / credential helper；按工程纪律「遇到需要 token 或权限的地方停下来报告，不猜、不绕」，不自行试各种认证路径。
+- **本地无法出包**：沙盒仅 JDK 11，无 Android SDK 35；`services.gradle.org` 与 `dl.google.com` 出站 403，Gradle 8.9 wrapper 与 Maven 依赖拉不下来。出包只能走仓库 CI（推仓后 `[release]` 触发三 job）。
+- 因此本轮**尚未产生 CI 编号、Release 地址、APK 直链、五页截图结论与真机数据**，回执模板已备在 `docs/R20-DESIGN-DIFF.md` §3，待发版后逐字填真实页面。
+
+### 下一步（拿到凭据即可一轮发版）
+
+1. 推仓：`git push origin main`（发版提交信息带 `[release]`）；CI 按 tag 补丁位递增出 **v0.1.26**、versionCode 自动推导 126。
+2. 回填：CI 编号与三 job 结果、Release 地址与 APK 直链（逐字抄真实页面）、五页截图逐张结论、`docs/R20-DESIGN-DIFF.md` §3 回执模板。
+3. 哥哥真机按 `docs/RELEASE_NOTES.md` 本版验收清单逐项验，重点：数百应用量级下切管控页体感、首页对照预览稿、覆盖安装保数据。
 
 ## 本轮发版与 CI（真实结果）
 
@@ -77,8 +99,8 @@ artifact：`phone-guard-v0.1.20-screenshots` 2,300,153 字节（#75）；#78 的
 - 未做（等总工另行派单）：第 25 项真机回读、私仓归档、邮件兜底与 ntfy 真实接入、服务端签发口令验签、TUF 完整角色与门限签名、URL 多镜像回退、三类包跨包事务、听本中继网络闭环、`InstructionChannel` 响应体解析与规则落地；脚本引擎与留言/日记下发按 IA-DRAFT 落地顺序属下一里程碑。
 - 已知边界：`queryEvents` 历史窗口、部分 ROM 后台启动与无障碍保活限制、`QUERY_ALL_PACKAGES` 隐私管控影响识别覆盖度、`SCHEDULE_EXACT_ALARM` 被撤销时退回固定窗口、Actions v4 系 Node 20 弃用与 `setup-java@v4` 迁移提示（仅告警）；本沙盒 npm registry 被出站策略 403 拒绝，wrangler 本地 `dev`/`deploy` 不可执行。
 
-## 下一步（等总工验收，不自行开下一轮）
+## 下一步（本轮收工口径）
 
-1. 总工从 v0.1.21 Release 附件做五页截图第三方视角验收；真机按 Release 正文清单逐项验证，重点覆盖安装保数据与拦截页三圆钮点按长按。
-2. 第 25 项、私仓归档、邮件兜底与 ntfy 等按总工另行派单处理。
+1. 以「本轮 R20 交付与卡点」的「拿到凭据即可一轮发版」三步为准：推仓 → CI 出 v0.1.26 → 回填回执与真机验收。
+2. 第 25 项、私仓归档、邮件兜底与 ntfy、Worker 部署与指令端到端验收按总工另行派单处理，不自行扩范围。
 3. 任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
