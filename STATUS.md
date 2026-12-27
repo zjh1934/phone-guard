@@ -1,7 +1,7 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。目标 v0.1.33。**
+当前阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
 上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
 上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
@@ -14,6 +14,13 @@
 - **文档**：`docs/MUSE_CONTROL.md` §0 补 R22 逐件对照、§5 改为「方向修正」、§6 补完整命令面与验收清单；`docs/RELEASE_NOTES.md` 顶部本版正文；README 里程碑。
 - **验证**：本地静态检查（XML 良构、资源与 R 引用、Python 语法、Kotlin 括号配平）；首次推仓 `4f6f24f` 的 CI 报 9 处编译错——新加的无障碍能力函数误落在 companion 外、MuseExecutor 用类名当实例、`execute` 缺 return；`9a19679` 三处修完后 run 52175565070 / Build debug APK success（含 Muse 契约自检），发版三 job 待收工提交触发。
 - **如实未接**：`shell*` 六类过 `MuseShellGuard` 后返回 `shell_disabled`，Shizuku 特权通道（`ShizukuBridge.kt`/`PrivilegedService.kt`/AIDL）下一轮；`ocr` 用无障碍节点文本+坐标，ML Kit 版与 NCC 模板样本库后续可替换；`WsClient.kt`/`Cbor.kt` 双通道未替换现有 Worker 队列。这些不是边界收紧。
+
+### 本轮 R22 发版真实结果
+
+- `66c3c3a` 触发 run **52175761728**：`Build debug APK`（161341277861）/ `Signed release APK + GitHub Release`（161341687949）/ `Emulator screenshots`（161342694069）**三 job 全 success**，四阶段进度注解齐全、无崩溃注解。
+- Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.33 ，APK https://github.com/zjh1934/phone-guard/releases/download/v0.1.33/phone-guard-v0.1.33.apk （3,490,933 字节，比 v0.1.32 大约 13KB，为新增执行面代码）。
+- 五页截图两两哈希不同、已挂 Release 附件（status `2c5f71aa…` / control `f672c727…` / instructions `a93a8ab6…` / mine `5bed2bc2…` / intercept `9c357aa3…`）。
+- 下一步：Worker `/muse/*` 端点部署 + 真机联调（直接跟哥哥对接）；再接 Shizuku 特权 shell 通道、ML Kit OCR、WS/CBOR 双通道。
 
 ## 上轮 R21 交付与验证（元宝主开发，2026-12-27）
 
