@@ -48,3 +48,38 @@
 沿用 `docs/UI_SPEC.md`：白卡片 `bg_card`（24dp 圆角）、36dp 图标块 `bg_icon_block`、状态胶囊 `bg_status_pill_ready/pending/hint`、`bg_small_button` 小键、顶部圆形返回；总览卡显示「还差 N 项 / 全部开齐」，九张卡各含标题、13sp 人话引导、状态胶囊与操作键。全绿完成态时总览文案与底部说明同步切换。
 
 不破坏既有功能：拦截链路、热更新三类包、口令匣、守护日志、抽查截图、00:05 闹钟全部保持；固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据不变；Muse 与安守永不拦、娱乐应用自动识别默认管控、哥哥零操作不变；凭据与签名材料不进仓库不回显。
+
+## 五、第 25 项收口：自启动 / 后台保活真实读数实测结论（v0.1.16）
+
+**结论：读不到，保持降级，不撤确认态，不伪造读数。** 在 REDMI K80（HyperOS）上，Shizuku 可用也不能普遍真实读到小米自启动、「省电无限制」档位与最近任务锁；只能读到特权身份与 AOSP 相邻状态。因此九项里的第 8 项仍按「HyperOS 路径引导 + 用户确认」计入，卡上明写「系统不提供读取这个开关的接口」，**确认态不冒充系统读数**。
+
+### 试过哪些接口、结果是什么
+
+| 接口 / 方案 | 结果 | 能否当小米自启动读数 |
+|---|---|---|
+| Shizuku 官方 `pingBinder()` / `getUid()` / `checkSelfPermission()` / `isPreV11()` | 能读到 Binder 存活与身份：ADB 启动为 shell UID 2000，root 为 0；`checkSelfPermission` 只是客户端是否被 Shizuku 授权 | 否。UID 2000 不自动获得小米 `signatureOrSystem` 私有权限 |
+| `ShizukuBinderWrapper` + `SystemServiceHelper.getSystemService("package")` | 官方能力是以 shell/root 身份做远程 Binder 调用（demo 示例为 `grantRuntimePermission`） | 否。不提供厂商开关读数 API；Shizuku SDK 也没有官方封装 `dumpsys`/`cmd` 执行 |
+| UserService / rish 里执行 `dumpsys` / `cmd` / `content` | 可执行（shell/root 身份），但 `dumpsys` 是诊断输出、格式不保证兼容 | 否。只证明 AOSP/包状态，不能证明小米 UI 开关 |
+| `content://com.lbe.security.miui.permmgr` 私有 provider（旧 `suggestAccept` 位 / `1<<14`） | 受 `miui.permission.READ_AND_WIRTE_PERMISSION_MANAGER` 保护（signatureOrSystem）；HyperOS 3 权限管理服务 1.9.2 已把「保持自启动」迁到 `PermissionConfigSharePref` / 云端白名单，新调度器不再消费 `suggestAccept` | 否。shell 通常被拒；root 读到也只是遗留位，跨版本失真 |
+| `AutoStartProvider` / `miui.securitycenter.provider` | 未找到 AOSP、小米公开文档或成熟 Shizuku 项目将其作为受支持 API 的证据 | 否。不据此拼装 `Settings.Secure` 键 |
+| `PowerManager.isIgnoringBatteryOptimizations()` | **能读**：AOSP Doze 电池优化白名单（本页第 7 项在用） | 否。不等价于小米「省电无限制」档位 |
+| `AppOpsManager` 的 `OPSTR_RUN_IN_BACKGROUND` / `OPSTR_RUN_ANY_IN_BACKGROUND`、`cmd appops get <pkg>` | **能读**：AOSP 后台运行限制 | 否。不是安全中心自启动开关的镜像；`OPSTR_BOOT_COMPLETED` 非可移植用户授权位 |
+| `UsageStatsManager.getAppStandbyBucket()` / `dumpsys deviceidle whitelist` / `dumpsys package` | **能读**：待机分桶、Doze 白名单、清单接收器与包状态 | 否。瞬时/诊断状态，不证明省电档位或任务锁 |
+| 最近任务锁（防止一键清理） | **无公开状态 API**；小米支持页只描述用途与设置路径 | 否。screen pinning 回调不是该锁 |
+| 小米官方 `miui.intent.action.OP_AUTO_START` / 自启动管理页 | 只是**跳转入口**，跳成功不代表用户已切换，也不提供 `isEnabled` | 否。仅用于「去开启」 |
+
+成熟开源方案核验：`RikkaApps/Shizuku-API` 与官方 demo、`RikkaApps/AppOps`、`MuntashirAkon/AppManager`（root/ADB 能力分层）、`Thanox`（Shizuku 模式功能降级）、`Canta`、`awesome-shizuku` 列表、`Vendetta26/MIUI-autostart`（隐藏 API 试探，测试仅到 MIUI 14）均**未提供**跨 HyperOS 版本稳定读取任意应用自启动开关的接口；MIUI-autostart 自身也提示隐藏 API 绕过有 Play 合规风险。
+
+### 客户端落地
+
+- 新增 `AutostartProbe.kt`：用 Shizuku 官方 API 判身份、AOSP 公开 API 读相邻状态、官方 `content` 命令试探私有 provider；逐项结果写守护层日志，结论在权限页「接口实测」键显示。**探针只作诊断，不改 `permission_hub.autostart_confirmed`，不产生任何开关读数**。
+- `scripts/probe_autostart.sh` 在 CI 官方 `android-35;google_apis;x86_64` 模拟器上逐条试上述接口并输出 `::notice::item25 …`，作为接口存在性/权限边界的实测依据；**该镜像是 AOSP 而非 HyperOS，结果不冒充 REDMI K80 真机读数**，真机结论以总工实测与小米/Shizuku 官方资料为准。
+- 权限页第 8 项保持「待确认 → 我已开好 / 取消确认」，总览「还差 N 项」仍按确认态计；新增卡上「接口实测」按钮与逐项依据文案，`perm_foot_hint` 同步说明。
+
+### 来源
+
+- 小米开发者平台「自启动」说明 https://dev.mi.com/console/doc/detail?pId=941 、HyperOS 自启动原则 https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1624 、MIUI 隐私白皮书 https://trust.mi.com/docs/miui-privacy-white-paper-global/3/1
+- Shizuku-API https://github.com/RikkaApps/Shizuku-API 、Shizuku 中文站 https://shizuku.rikka.app/zh-hans/ 、AppOps 技术说明 https://appops.rikka.app/zh-hans/guide/technical/run_in_background
+- Android 官方：后台优化 `cmd appops set RUN_IN_BACKGROUND ignore` https://developer.android.com/topic/performance/background-optimization 、dumpsys https://developer.android.com/studio/command-line/dumpsys 、`RunningAppProcessInfo` https://developer.android.com/reference/android/app/ActivityManager.RunningAppProcessInfo
+- 小米支持：后台自动启动路径 https://www.mi.com/global/support/faq/details/KA-497681/ 、后台应用锁 https://www.mi.com/hk/support/faq/details/KA-535844/
+- 开源核验：`MuntashirAkon/AppManager` https://github.com/MuntashirAkon/AppManager 、`Vendetta26/MIUI-autostart` https://gitlab.com/Vendetta26/MIUI-autostart 、`awesome-shizuku` https://github.com/timschneeb/awesome-shizuku

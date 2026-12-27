@@ -6,12 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.util.Base64
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Calendar
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * HTTPS 回传接口预留（地址可配置，带签名头）：通道地址由总工后续下发，
@@ -22,57 +19,34 @@ import javax.crypto.spec.SecretKeySpec
  */
 object HttpsUploader {
 
-    private const val PREF_NAME = "channel_config"
-    const val KEY_URL = "upload_url"
-    const val KEY_SIGN_KEY = "upload_sign_key"
-    private const val HEADER_SIGNATURE = "X-Anshou-Signature"
+    // v0.1.16：配置与端点拼接集中到 ChannelConfig，避免地址口径散落；旧常量保留为别名
+    const val KEY_URL = ChannelConfig.KEY_URL
+    const val KEY_SIGN_KEY = ChannelConfig.KEY_SIGN_KEY
     private const val TIMEOUT_MS = 10_000
 
-    fun url(context: Context): String =
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_URL, "") ?: ""
+    fun url(context: Context): String = ChannelConfig.url(context)
 
     /** 地址可配置：我的页「回传地址」行输入，只接受 https:// */
-    fun setUrl(context: Context, value: String) {
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_URL, value.trim()).apply()
-        LocalLog.write(context, LocalLog.Layer.GUARD, "回传地址已配置（值不记日志）")
-    }
+    fun setUrl(context: Context, value: String) = ChannelConfig.setUrl(context, value)
 
-    /** 服务端下发签名密钥后由通道写入；本轮我的页可手动录入用于验收，界面不回显已有值 */
-    fun setSignKey(context: Context, value: String) {
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .edit().putString(KEY_SIGN_KEY, value).apply()
-        LocalLog.write(context, LocalLog.Layer.GUARD, "回传签名密钥已更新（值不记日志、不回显）")
-    }
-
-    private fun signature(context: Context, body: String): String {
-        val key = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_SIGN_KEY, "") ?: ""
-        if (key.isBlank()) return ""
-        return runCatching {
-            val mac = Mac.getInstance("HmacSHA256")
-            mac.init(SecretKeySpec(key.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-            Base64.encodeToString(mac.doFinal(body.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-        }.getOrDefault("")
-    }
+    /** 服务端下发签名密钥后由通道写入；界面不回显已有值 */
+    fun setSignKey(context: Context, value: String) = ChannelConfig.setSignKey(context, value)
 
     /** @return true 表示 2xx 上报成功；地址未配置或非 https 时只记日志返回 false */
     fun submit(context: Context, json: String): Boolean {
-        val endpoint = url(context)
-        if (endpoint.isBlank() || !endpoint.startsWith("https://")) {
-            LocalLog.write(context, LocalLog.Layer.GUARD, "HTTPS 回传：通道地址未下发，跳过上报（JSON 已本地落盘）")
+        if (!ChannelConfig.configured(context)) {
+            LocalLog.write(context, LocalLog.Layer.GUARD, "HTTPS 回传：通道地址未配置，跳过上报（JSON 已本地落盘）")
             return false
         }
         return runCatching {
-            val conn = URL(endpoint).openConnection() as HttpURLConnection
+            val conn = URL(ChannelConfig.reportEndpoint(context)).openConnection() as HttpURLConnection
             conn.requestMethod = "POST"
             conn.doOutput = true
             conn.connectTimeout = TIMEOUT_MS
             conn.readTimeout = TIMEOUT_MS
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            conn.setRequestProperty(HEADER_SIGNATURE, signature(context, json))
-            conn.setRequestProperty("X-Anshou-Schema", "anshou.report.v1")
+            conn.setRequestProperty(ChannelConfig.HEADER_SIGNATURE, ChannelConfig.signature(context, json))
+            conn.setRequestProperty("X-Anshou-Schema", ChannelConfig.SCHEMA_REPORT)
             conn.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             conn.disconnect()
@@ -137,6 +111,14 @@ class ReportReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         Thread {
             runCatching { ReportExporter.exportScheduled(context) }
+            // v0.1.16：自动定时拉取接到既有固定 00:05 闹钟；地址未配置时 ChannelPull 只写守护日志并跳过
+            runCatching { ChannelPull.onDailyAlarm(context) }
+                .onFailure {
+                    LocalLog.write(
+                        context, LocalLog.Layer.GUARD,
+                        "定时通道拉取异常已拦截，不影响闹钟重排：${it.javaClass.simpleName}",
+                    )
+                }
             ReportScheduler.schedule(context)
         }.start()
     }

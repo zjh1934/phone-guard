@@ -21,7 +21,7 @@ android {
         targetSdk = 35
         // 覆盖安装保数据验证时由 CI 传入不同 versionCode；发版 versionName 与 Release tag 对齐
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.15"
+        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.16"
     }
 
     buildFeatures {

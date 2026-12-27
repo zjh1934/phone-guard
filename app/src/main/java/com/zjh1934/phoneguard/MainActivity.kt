@@ -331,6 +331,7 @@ class MainActivity : AppCompatActivity() {
             R.id.mineRowChannelConfig to SettingsDetailActivity.KEY_CHANNEL_CONFIG,
             R.id.mineRowTestIntercept to SettingsDetailActivity.KEY_TEST_INTERCEPT,
             R.id.mineRowHotUpdate to SettingsDetailActivity.KEY_HOT_UPDATE,
+            R.id.mineRowMediaImport to SettingsDetailActivity.KEY_MEDIA_IMPORT,
             R.id.mineRowAbout to SettingsDetailActivity.KEY_ABOUT,
         )
         rows.forEach { (id, key) ->

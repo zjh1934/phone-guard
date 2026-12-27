@@ -271,7 +271,7 @@
     <string name="detail_hot_update_body">从通道拉取三类包，走下载→验签→解压→切换，失败自动回滚到上一版。</string>
     <string name="detail_action_hot_update">检查并更新</string>
     <string name="hot_update_running">正在后台检查三类包，完成后显示结果</string>
-    <string name="hot_update_no_channel">通道地址未下发，暂不能热更新（本地版本不变）</string>
+    <string name="hot_update_no_channel">通道地址未配置（待总工下发），暂不能热更新（本地版本不变，不降级为不验签通过）</string>
     <string name="detail_command_recheck">回到主界面后会自动复检规则与名单</string>
 
     <!-- 媒体包下发接口预留 -->
@@ -285,7 +285,7 @@
     <string name="perm_group_caption">九项权限 · 集中收口</string>
     <string name="perm_hub_body">九项权限一次开齐：每张卡都写了 REDMI K80（HyperOS）里怎么找，点「去开启」跳对应系统设置页，回来这页自动刷新；全部开齐就整页变绿。开不完也不影响别的功能，安守按缺的权限优雅降级。</string>
     <string name="perm_summary_done">九项都开齐了，安守能稳稳守住；以后想复查随时回来这页看一眼。</string>
-    <string name="perm_foot_hint">从系统设置页返回会自动刷新每项的已开 / 未开；自启动这类系统不给读的开关，按卡上路径开好后点「我已开好」确认。</string>
+    <string name="perm_foot_hint">从系统设置页返回会自动刷新每项的已开 / 未开；自启动这类系统不给读的开关，按卡上路径开好后点「我已开好」确认，点「接口实测」看第 25 项逐项依据（只作诊断，不冒充系统读数）。</string>
     <string name="perm_foot_done">九项都已开齐，本页保持绿色完成态；系统里改了开关，回来会自动复检。</string>
     <string name="perm_state_on">已开</string>
     <string name="perm_state_off">未开</string>
@@ -302,6 +302,19 @@
     <string name="mine_permission_value">九项权限一页收口，回来自动刷新</string>
     <string name="mine_permission_summary">%1$d / 9 项已开</string>
     <string name="mine_permission_all">9 项全部开齐</string>
+
+    <!-- v0.1.16：第 25 项接口实测 / 媒体包本地导入 / 通道预埋 -->
+    <string name="perm_probe">接口实测</string>
+    <string name="perm_probe_hint">点「接口实测」看第 25 项逐项依据；结论只作诊断，不改变确认态。</string>
+    <string name="perm_probe_running">正在逐项实测接口…</string>
+    <string name="mine_media_import">导入媒体包</string>
+    <string name="mine_media_import_value">本地导入已签发示例包，验全链路</string>
+    <string name="detail_media_import_body">选已签发的媒体包 zip，走与网络下载同源的验签 / 解压 / 生效 / 回滚流水线；地址未配置时仍可本地导入验收，不降级为不验签通过。</string>
+    <string name="detail_action_import_media">选择媒体包</string>
+    <string name="media_import_title">从文件选择器选媒体包 zip</string>
+    <string name="media_import_running">正在后台验签并导入媒体包…</string>
+    <string name="media_import_done">媒体包导入成功：%1$s</string>
+    <string name="media_import_failed">媒体包导入失败：%1$s</string>
 
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>

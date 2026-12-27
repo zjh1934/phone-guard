@@ -19,7 +19,9 @@ import androidx.appcompat.app.AppCompatActivity
  * 的国产 ROM 回退（详见 docs/PERMISSIONS.md）：每项显示真实「已开 / 未开」状态胶囊、
  * 一句人话说明与按 REDMI K80（HyperOS）实际路径写的引导，点「去开启」直达对应系统设置页；
  * 从设置页回来 onResume 自动刷新；全部开齐时总览与九张卡整页变绿完成态。
- * 自启动/后台保活没有标准读取接口，按「用户确认」计入并在卡上明写，不冒充系统读数。
+ * 自启动/后台保活没有标准读取接口，按「用户确认」计入并在卡上明写，不冒充系统读数；
+ * 第 25 项另给「接口实测」诊断键，用 AutostartProbe 把 Shizuku 官方 API 与 AOSP/厂商私有接口的
+ * 逐项结果写守护日志并在卡上显示结论，结果只作诊断，不改变确认态。
  *
  * 界面沿用 UI-SPEC：白卡片 bg_card、36dp 图标块 bg_icon_block、状态胶囊 bg_status_pill_*、
  * bg_small_button 小键，不堆全宽大按钮、不做主动锁机动作。
@@ -28,6 +30,7 @@ class PermissionHubActivity : AppCompatActivity() {
 
     companion object {
         private const val REQ_NOTIFICATIONS = 8801
+        private const val TAG_PROBE_RESULT = "probe_result"
     }
 
     private val dp: Float get() = resources.displayMetrics.density
@@ -146,9 +149,36 @@ class PermissionHubActivity : AppCompatActivity() {
                     render()
                 },
             )
+            // 第 25 项：接口实测诊断入口，只给依据不改确认态
+            actions.addView(smallButton(getString(R.string.perm_probe)) { runProbe(card) })
         }
         if (actions.childCount > 0) card.addView(actions)
+        if (item.needsConfirm) {
+            card.addView(TextView(this).apply {
+                tag = TAG_PROBE_RESULT
+                text = getString(R.string.perm_probe_hint)
+                setTextColor(getColor(R.color.text_caption))
+                textSize = 13f
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = px(8f) }
+            })
+        }
         return card
+    }
+
+    /** 探针在后台线程跑（含 content 命令试探），结论回主线程显示，完整逐项结果写守护日志 */
+    private fun runProbe(card: View) {
+        val out = card.findViewWithTag<TextView>(TAG_PROBE_RESULT) ?: return
+        out.text = getString(R.string.perm_probe_running)
+        Thread {
+            val report = runCatching { AutostartProbe.run(this) }
+                .getOrElse { AutostartProbe.Report(emptyList(), "探针异常：${it.javaClass.simpleName}") }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) out.text = report.humanText()
+            }
+        }.start()
     }
 
     private fun stylePill(pill: TextView, granted: Boolean, needsConfirm: Boolean) {

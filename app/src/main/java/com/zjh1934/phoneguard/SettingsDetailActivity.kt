@@ -35,15 +35,17 @@ class SettingsDetailActivity : AppCompatActivity() {
         const val KEY_CHANNEL_CONFIG = "channel_config"
         const val KEY_TEST_INTERCEPT = "test_intercept"
         const val KEY_HOT_UPDATE = "hot_update"
+        const val KEY_MEDIA_IMPORT = "media_import"
         const val KEY_ABOUT = "about"
 
         private const val REQUEST_CODE_IMPORT_COMMAND = 2401
+        private const val REQUEST_CODE_IMPORT_MEDIA = 2402
     }
 
     private enum class Kind {
         INFO, PASSCODE, CHANNEL_CONFIG,
         ACTION_LOG, ACTION_REPORT, ACTION_COMMAND, ACTION_SCREENSHOT, ACTION_TEST,
-        ACTION_HOT_UPDATE,
+        ACTION_HOT_UPDATE, ACTION_MEDIA_IMPORT,
     }
 
     private data class Spec(
@@ -125,6 +127,11 @@ class SettingsDetailActivity : AppCompatActivity() {
             getString(R.string.mine_hot_update),
             getString(R.string.detail_hot_update_body) + "\n\n" + HotUpdate.status(this), "更",
             Kind.ACTION_HOT_UPDATE, getString(R.string.detail_action_hot_update),
+        )
+        KEY_MEDIA_IMPORT -> Spec(
+            getString(R.string.mine_media_import),
+            getString(R.string.detail_media_import_body) + "\n\n" + HotUpdate.status(this), "媒",
+            Kind.ACTION_MEDIA_IMPORT, getString(R.string.detail_action_import_media),
         )
         else -> Spec(
             getString(R.string.mine_channel), getString(R.string.info_channel_body), "通",
@@ -220,6 +227,7 @@ class SettingsDetailActivity : AppCompatActivity() {
                 }
             }
             Kind.ACTION_COMMAND -> pickCommandFile()
+            Kind.ACTION_MEDIA_IMPORT -> pickMediaFile()
             Kind.ACTION_SCREENSHOT -> {
                 val started = GuardAccessibilityService.captureScreenshot(this)
                 showResult(
@@ -279,10 +287,39 @@ class SettingsDetailActivity : AppCompatActivity() {
         runCatching { startActivityForResult(pick, REQUEST_CODE_IMPORT_COMMAND) }
     }
 
+    /** 导入示例媒体包：SAF 选 zip，走 HotUpdate.applyLocalZip 的流式落盘 + 统一状态机 */
+    private fun pickMediaFile() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream"))
+        }
+        showResult(getString(R.string.media_import_title))
+        runCatching { startActivityForResult(pick, REQUEST_CODE_IMPORT_MEDIA) }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CODE_IMPORT_COMMAND || resultCode != Activity.RESULT_OK) return
+        if (resultCode != Activity.RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == REQUEST_CODE_IMPORT_MEDIA) {
+            showResult(getString(R.string.media_import_running))
+            Thread {
+                val result = HotUpdate.importMediaZip(this, uri)
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        showResult(
+                            getString(
+                                if (result.ok) R.string.media_import_done else R.string.media_import_failed,
+                                result.message,
+                            ) + "\n\n" + HotUpdate.status(this),
+                        )
+                    }
+                }
+            }.start()
+            return
+        }
+        if (requestCode != REQUEST_CODE_IMPORT_COMMAND) return
         val text = runCatching {
             contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
         }.getOrNull()

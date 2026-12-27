@@ -103,7 +103,7 @@
 
 ## 3. 下发接口（Omaha 三段式会话）
 
-基址来自「我的 → 回传地址」配置（`HttpsUploader.url()`，只认 `https://`，总工后续下发），与回传上报同源：
+基址来自「我的 → 回传地址」配置（v0.1.16 起集中在 `ChannelConfig`，只认 `https://`、默认未配置，总工后续下发），与回传上报同源：
 
 | 端点 | 方法 | 请求头 | 响应 |
 |---|---|---|---|
@@ -128,8 +128,6 @@
 
 **已做**：统一流水线（下载/验签/解压/切换/回滚）、版本号单调与三类包清单核对、规则包生效动作、台词包六条文字覆盖、媒体包六条音频与形象图/视频同名覆盖、版本号与清单人话状态页、「我的 → 热更新检查」后台触发、本地 zip 导入验收入口、包内信任根与指令包统一；v0.1.12 另落地**借鉴成熟开源方案**：TUF 元数据/Canonical JSON 口径、Chromium 状态机与错误码、Omaha 三段式会话、OkHttp/Okio 真实依赖、AtomicFile 原子状态、Zip Slip canonicalPath 防护；CI 五页截图加固（启动清场、同图重试、两两哈希不同断言）。
 
-**未做**：服务端三个端点（通道地址待总工下发）、真实包体签发的示例 zip（签名私钥不进仓库）、自动定时拉取（当前为手动 / 后续接 ntfy 唤醒）、TUF 完整角色分工（root/snapshot/timestamp/targets 四类元数据与门限签名，本工程是单 manifest 的简化版）、URL 多镜像回退（当前单地址，失败记错误码）、三类包跨包事务（各自独立回滚）。
-
 验收建议：
 1. 「我的 → 规则包版本」与「热更新检查」页显示三类包版本与文件清单（末尾标注信任根为 APK 内置公钥）；地址未配置时点「检查并更新」应给「通道地址未下发，暂不能热更新（本地版本不变）」，界面不卡顿。
 2. 通道地址下发后，构造 `version=1` 的媒体包（六条 mp3 + png + mp4）、台词包（六句）、规则包（阈值/模式/名单）：依次检查更新，拦截页六条台词轮换、媒体层摘要写「媒体包已就绪 / 媒体包视频」，管控页阈值与名单同步变化。
@@ -137,3 +135,15 @@
 4. 再发 `version=2` 正常包 → 生效后调用 `rollback()` 或手动恢复，确认 `previous` 的旧版效果重新生效。
 5. 覆盖安装 v0.1.11 后，旧 `SharedPreferences(hot_update)` 版本号应迁移进 `state.json`，`filesDir/hotupdate/` 下的 active/previous 与版本保留（不卸载、不清数据）。
 6. 检查 Release 五张带版本号截图的 sha256 两两不同（CI 脚本末尾断言），总工从附件做第三方视角验收。
+
+## 6. v0.1.16 媒体包下发客户端收口（沿用同一状态机，不另起一套）
+
+**客户端全链路已完整**：`checkMedia()` / `checkAndApply(MEDIA)` → manifest 验签 → 按 `package_sha256` 取包 → `httpGetToFile()` 流式落盘 `download.zip` → 核包体 sha256 → `applyZip()` 同一 Chromium 状态机（Unzip → Verify → Install → Effect → Finish）→ `applyMedia()` 生效动作 → 失败 `finishFailure()` 回滚并 `preserveScene()` 留现场 → 全程 `ping-back errorcat=<阶段码>` 守护日志。`rollback()` 保留回滚链（5220397）。
+
+- **生效动作 `applyMedia()`**：切换后逐项核对 active 目录里 `line_01..06.mp3`、`linlin_portrait.png/.jpg`、`linlin_portrait.mp4`，写「台词音频 N/6、形象图/视频有无、共 M 个文件」守护日志与结果文案；目录无有效文件即视为生效失败，由 `applyZip` 统一触发 `rollback()` 与 `EFFECT` 错误码。媒体文件由 `InterceptMedia` 按同名覆盖规则读取，不拷贝、不改 APK 内置素材。
+- **失败保留现场 `preserveScene()`**：`finishFailure()` 与下载摘要不符两处，在清暂存前把 `reason.txt`（type/version/stage/时间戳/文件清单）、包内 `manifest.json`、`package.sha256` 与包体副本归档到 `filesDir/hotupdate/<type>/failed-<version>-<时间戳>/`，只留一份；包体 >32MB 只记摘要不复制，避免媒体包撑爆私有目录。守护日志写 `失败现场已保留在 …`。
+- **地址可配置、默认未配置**：配置集中在 `ChannelConfig.kt`（`upload_url` / `upload_sign_key` 与四个端点拼接）。`checkAndApply()` / `checkAll()` 先查 `configured()`（只认 https://）；缺地址给「通道地址未配置（待总工下发），暂不能热更新（本地版本不变，不降级为不验签通过）」，写守护日志、不联网、本地版本不变。`HotUpdate.status()` 的通道行直接用 `ChannelConfig.status()` 显示未配置态。
+- **本地导入验收**：「我的 → 导入媒体包」经 SAF 选 zip → `HotUpdate.importMediaZip()` → `applyLocalZip(Uri)` 流式落盘（64KB 缓冲，媒体包几十 MB 不进内存）→ 同一 `applyZip` 状态机。新增 `docs/examples/anshou-media-v0.1.16.zip`（六条短静音 mp3 + 形象 png + 形象 mp4，本工程自产素材）、`.zip.sha256` 与 `anshou-media-v0.1.16.manifest.json`（端点形态，含真实 `package_sha256` 与独立签名）。签名私钥只在沙盒外置路径，经 `scripts/build_sample_media_pack.py --key` 传入，**不进仓库、不回显**；`scripts/verify_sample_media_pack.py` 用与 `verifyStage()` 同口径的 Canonical JSON 复核 RSA 验签、有效期、版本、逐文件 sha256/size、Zip Slip 与 sidecar 摘要。
+- **包内 manifest 的 `package_sha256` 为空串**：本地导入入口不校验该字段，完整性由签名 + `files[]` 保证；网络路径的 `package_sha256` 来自 `{base}/hotupdate/manifest/{type}` 返回的**端点形态 manifest**，既是 `/hotupdate/package/{sha256}` 的寻址摘要，也是下载后 `sha256Hex(zip)` 的比对值。两者不混用，避免「包内 manifest 含自身容器摘要」的自指矛盾。服务端端点待总工下发地址后接入，本轮不假装已打通。
+
+**仍未做**：服务端三个端点（Cloudflare 地址待哥哥注册 / 总工下发）、真实 HTTPS 上报与指令闭环、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务（各自独立回滚）、听本中继网络闭环。自动定时拉取的**客户端骨架**已在 v0.1.16 接到 00:05 闹钟（`ChannelPull.onDailyAlarm()`），地址未配置时只写守护日志并跳过。

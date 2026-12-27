@@ -14,3 +14,7 @@
 .release_signing
 release-signing*
 /build.log
+__pycache__/
+*.pyc
+*.pem
+.command_private_key.pem

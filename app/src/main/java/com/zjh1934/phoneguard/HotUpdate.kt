@@ -1,6 +1,7 @@
 package com.zjh1934.phoneguard
 
 import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import androidx.core.util.AtomicFile
 import okhttp3.OkHttpClient
@@ -17,8 +18,6 @@ import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
  * 统一热更新底层（v0.1.12 借鉴成熟开源方案重写，不自搓协议与网络/文件事务）。
@@ -50,7 +49,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * 端侧目录：filesDir/hotupdate/<type>/{active, previous, staging-<version>}；
  * active 为当前生效版、previous 为可回滚上一版，切换用目录重命名，失败即恢复 previous。
- * 通道地址来自「我的 → 回传地址」（HttpsUploader.url()，只认 https://），
+ * 通道地址来自「我的 → 回传地址」（ChannelConfig.url()，只认 https://，默认未配置），
  * 地址未下发时不做任何网络动作、本地版本不变；签名头沿用 X-Anshou-Signature 的
  * HMAC 约定（密钥只存设备私有配置）。
  *
@@ -63,7 +62,6 @@ object HotUpdate {
     private const val ROOT_DIR = "hotupdate"
     private const val MANIFEST_NAME = "manifest.json"
     private const val STATE_NAME = "state.json"
-    private const val HEADER_SIGNATURE = "X-Anshou-Signature"
     private const val TIMEOUT_MS = 10_000L
     private const val MAX_TEXT_LINES = 6
 
@@ -233,16 +231,17 @@ object HotUpdate {
             if (lastError(context, t).isNotBlank()) append(" · 上次失败：").append(lastError(context, t))
             append('\n')
         }
-        append("通道：").append(
-            if (HttpsUploader.url(context).isBlank()) "地址未下发，本地版本不变" else "已配置，可检查更新",
-        )
+        // v0.1.16：缺地址时明确写「未配置」，且不降级为不验签通过
+        append("通道：").append(ChannelConfig.status(context))
         append(" · 信任根：APK 内置公钥，不依赖外部 PKI（TUF 口径）")
     }
 
     /** 三类包逐一套用同一流水线，结果拼成人话；由二级页放在后台线程调用 */
     fun checkAll(context: Context): String {
-        if (HttpsUploader.url(context).isBlank() || !HttpsUploader.url(context).startsWith("https://")) {
-            return context.getString(R.string.hot_update_no_channel)
+        if (!ChannelConfig.configured(context)) {
+            val text = context.getString(R.string.hot_update_no_channel)
+            LocalLog.write(context, LocalLog.Layer.GUARD, "热更新定时/手动检查：$text（不降级为不验签通过）")
+            return text
         }
         return PackType.values().joinToString("\n") { t ->
             val r = checkAndApply(context, t)
@@ -250,15 +249,19 @@ object HotUpdate {
         }
     }
 
+    /** 媒体包单独检查：与三类包共用同一状态机，不另起一套（v0.1.16 媒体下发客户端收口） */
+    fun checkMedia(context: Context): ApplyResult = checkAndApply(context, PackType.MEDIA)
+
     /**
      * Omaha protocol_3.1 的三段式会话：Update Check（manifest）→ Download（按 sha256 取包）→
      * Ping-back（守护层日志按阶段错误码分类）。hash/size 不符也算下载错误，本地版本不变。
      */
     fun checkAndApply(context: Context, type: PackType): ApplyResult {
-        val base = HttpsUploader.url(context)
-        if (base.isBlank() || !base.startsWith("https://")) {
-            return ApplyResult(false, "通道地址未下发，热更新未执行")
+        if (!ChannelConfig.configured(context)) {
+            // 地址可配置、默认未配置态：明确显示未配置，绝不降级为不验签通过（v0.1.16）
+            return ApplyResult(false, context.getString(R.string.hot_update_no_channel))
         }
+        val base = ChannelConfig.url(context)
         return runCatching {
             val manifestUrl = manifestUrl(base, type)
             val manifestText = String(httpGet(context, manifestUrl, manifestUrl), Charsets.UTF_8)
@@ -268,7 +271,7 @@ object HotUpdate {
                 return stageFail(context, type, StageError.SIGNATURE, "manifest 验签失败，已丢弃")
             }
             if (remote.version <= activeVersion(context, type)) {
-                // 已是最新是正常状态，不写错误、不记攻击日志（总工审查修复）
+                // 已是最新是正常状态，不写错误、不记攻击日志（总工审查修复 5220397）
                 return ApplyResult(true, "已是最新 v${activeVersion(context, type)}，无需更新")
             }
             val zipUrl = packageUrl(base, remote.packageSha256)
@@ -276,6 +279,9 @@ object HotUpdate {
             val zip = File(typeDir(context, type), "download.zip").apply { delete() }
             httpGetToFile(context, zipUrl, zipUrl, zip)
             if (sha256Hex(zip) != remote.packageSha256.lowercase()) {
+                // 失败保留现场：坏包与原因一起归档，不静默删除（v0.1.16 媒体下发收口）
+                preserveScene(context, type, remote.version, StageError.DOWNLOAD_HASH,
+                    "包体 sha256 与 manifest 不符，已丢弃", zip, null)
                 zip.delete()
                 return stageFail(context, type, StageError.DOWNLOAD_HASH, "包体 sha256 与 manifest 不符，已丢弃")
             }
@@ -292,7 +298,7 @@ object HotUpdate {
         return ApplyResult(false, message)
     }
 
-    /** 本地导入验收入口：与网络下载共用验签 / 解压 / 切换 / 回滚全流程 */
+    /** 本地导入验收入口（ByteArray）：与网络下载共用验签 / 解压 / 切换 / 回滚全流程 */
     fun applyLocalZip(context: Context, type: PackType, zip: ByteArray): ApplyResult {
         val file = File(typeDir(context, type), "local-import.zip").apply { delete() }
         return runCatching {
@@ -300,6 +306,31 @@ object HotUpdate {
             applyZip(context, type, file)
         }.getOrElse { ApplyResult(false, "本地包读取失败：${it.javaClass.simpleName}") }
     }
+
+    /**
+     * 本地导入验收入口（SAF Uri）：流式落盘，媒体包几十 MB 也不进内存（v0.1.16）。
+     * 落盘后走与网络下载完全相同的 applyZip 状态机，不另起一套。
+     */
+    fun applyLocalZip(context: Context, type: PackType, uri: Uri): ApplyResult {
+        val file = File(typeDir(context, type), "local-import.zip").apply { delete() }
+        return runCatching {
+            val src = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("无法读取所选文件")
+            src.use { input ->
+                file.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
+            }
+            if (!file.isFile || file.length() == 0L) throw IllegalStateException("所选文件为空")
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "热更新 ${type.label} 本地包已流式落盘（${file.length()} 字节），交给统一状态机验签解压",
+            )
+            applyZip(context, type, file)
+        }.getOrElse { ApplyResult(false, "本地包读取失败：${it.javaClass.simpleName}，本地版本不变") }
+    }
+
+    /** 媒体包本地导入专用入口：可导入已签发示例媒体包验证全链路 */
+    fun importMediaZip(context: Context, uri: Uri): ApplyResult =
+        applyLocalZip(context, PackType.MEDIA, uri)
 
     /**
      * Chromium ComponentUnpacker 状态机：Verify → Unzip → Install → Finish，
@@ -447,6 +478,8 @@ object HotUpdate {
         context: Context, type: PackType, staging: File?, temp: File,
         active: File, previous: File, stage: StageError, message: String,
     ): ApplyResult {
+        // v0.1.16：先留现场再清暂存，失败不静默消失（媒体包下发链路验收要能复盘）
+        preserveScene(context, type, activeVersion(context, type), stage, message, temp, staging)
         staging?.deleteRecursively()
         temp.delete()
         if (!active.exists() && previous.exists()) previous.renameTo(active)
@@ -456,6 +489,49 @@ object HotUpdate {
             "热更新 ${type.label} 失败已回滚：ping-back errorcat=${stage.name} ${stage.label} · $message",
         )
         return ApplyResult(false, "$message，本地版本不变", activeVersion(context, type), true)
+    }
+
+    /**
+     * 失败现场保留（v0.1.16）：把原因、阶段错误码、包内 manifest 与包体副本归档到
+     * filesDir/hotupdate/<type>/failed-<version>-<时间戳>/，并写守护层日志。
+     * 现场只留一份（每次覆盖上一份），包体超过 32MB 只记摘要不复制，避免媒体包撑爆私有目录。
+     */
+    private fun preserveScene(
+        context: Context, type: PackType, version: Int, stage: StageError,
+        message: String, zip: File?, staging: File?,
+    ) {
+        runCatching {
+            val dir = File(typeDir(context, type), "failed-$version-${System.currentTimeMillis()}")
+            if (!dir.mkdirs()) return@runCatching
+            typeDir(context, type).listFiles()
+                ?.filter { it.isDirectory && it.name.startsWith("failed-") && it != dir }
+                ?.forEach { it.deleteRecursively() }
+            val manifest = staging?.let { File(it, MANIFEST_NAME) }
+            if (manifest?.isFile == true) manifest.copyTo(File(dir, MANIFEST_NAME), overwrite = true)
+            val entries = staging?.listFiles()?.joinToString(", ") { "${it.name}(${it.length()}B)" }.orEmpty()
+            File(dir, "reason.txt").writeText(
+                "type=${type.key}\nversion=$version\nstage=${stage.name} / ${stage.label}\n" +
+                    "message=$message\ntime=${System.currentTimeMillis()}\nentries=$entries\n",
+            )
+            if (zip != null && zip.isFile) {
+                val digest = sha256Hex(zip)
+                File(dir, "package.sha256").writeText("$digest  ${zip.length()} bytes\n")
+                if (zip.length() <= 32 * 1024 * 1024L) {
+                    zip.copyTo(File(dir, "package.zip"), overwrite = true)
+                } else {
+                    File(dir, "package-omitted.txt").writeText("包体超过 32MB，仅保留摘要，不复制原包\n")
+                }
+            }
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "热更新 ${type.label} 失败现场已保留在 ${dir.name}：ping-back errorcat=${stage.name} · $message",
+            )
+        }.onFailure {
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "热更新 ${type.label} 失败现场保留未成功：${it.javaClass.simpleName}（不影响回滚）",
+            )
+        }
     }
 
     /** 显式回滚：active 与 previous 互换并重新应用上一版的效果（状态仍由 AtomicFile 提交） */
@@ -498,7 +574,29 @@ object HotUpdate {
     private fun applyEffects(context: Context, type: PackType, version: Int): ApplyResult = when (type) {
         PackType.RULES -> applyRules(context, version)
         PackType.DIALOGUE -> applyDialogue(context)
-        PackType.MEDIA -> ApplyResult(true, "六条台词音频与形象素材从媒体包目录读取")
+        PackType.MEDIA -> applyMedia(context, version)
+    }
+
+    /**
+     * 媒体包生效动作（v0.1.16 收口）：切换后逐项核对 active 目录里六条台词音频、
+     * 形象图与形象视频是否可读，写守护层日志与人话摘要；目录为空即视为生效失败，
+     * 由 applyZip 统一触发 rollback() 与 EFFECT 阶段错误码。
+     * 媒体文件由 InterceptMedia 按同名覆盖规则读取，此处不做拷贝、不改 APK 内置素材。
+     */
+    private fun applyMedia(context: Context, version: Int): ApplyResult {
+        val dir = activeDir(context, PackType.MEDIA)
+        val files = dir.listFiles()?.filter { it.isFile && it.length() > 0 }.orEmpty()
+        if (files.isEmpty()) throw IllegalStateException("媒体包 active 目录无有效文件")
+        val audio = (1..6).count { n ->
+            activeMediaFile(context, "line_%02d.mp3".format(n)) != null
+        }
+        val image = InterceptMedia.hotPortraitImage(context)
+        val video = activeMediaFile(context, "linlin_portrait.mp4")
+        val text = "媒体包 v$version 已生效：台词音频 $audio/6，形象图" +
+            (if (image != null) "有" else "无") + "，形象视频" + (if (video != null) "有" else "无") +
+            "，共 ${files.size} 个文件从 active 目录读取"
+        LocalLog.write(context, LocalLog.Layer.GUARD, "热更新 $text")
+        return ApplyResult(true, "台词音频 $audio/6，形象图/视频按媒体包目录读取，共 ${files.size} 个文件")
     }
 
     /** 规则包：模式 / 阈值 / 专注时段 / 开关 + 管控名单增删替换 + 自动识别排除通道 */
@@ -674,8 +772,8 @@ object HotUpdate {
     private fun httpGetToFile(context: Context, url: String, signBody: String, target: File) {
         val request = Request.Builder()
             .url(url)
-            .header(HEADER_SIGNATURE, hmac(context, signBody))
-            .header("X-Anshou-Schema", "anshou.hotupdate.v1")
+            .header(ChannelConfig.HEADER_SIGNATURE, ChannelConfig.signature(context, signBody))
+            .header("X-Anshou-Schema", ChannelConfig.SCHEMA_HOT_UPDATE)
             .get()
             .build()
         httpClient.newCall(request).execute().use { response ->
@@ -691,8 +789,8 @@ object HotUpdate {
     private fun httpGet(context: Context, url: String, signBody: String): ByteArray {
         val request = Request.Builder()
             .url(url)
-            .header(HEADER_SIGNATURE, hmac(context, signBody))
-            .header("X-Anshou-Schema", "anshou.hotupdate.v1")
+            .header(ChannelConfig.HEADER_SIGNATURE, ChannelConfig.signature(context, signBody))
+            .header("X-Anshou-Schema", ChannelConfig.SCHEMA_HOT_UPDATE)
             .get()
             .build()
         httpClient.newCall(request).execute().use { response ->
@@ -701,20 +799,9 @@ object HotUpdate {
         }
     }
 
-    private fun hmac(context: Context, body: String): String {
-        val key = context.getSharedPreferences("channel_config", Context.MODE_PRIVATE)
-            .getString(HttpsUploader.KEY_SIGN_KEY, "") ?: ""
-        if (key.isBlank()) return ""
-        return runCatching {
-            val mac = Mac.getInstance("HmacSHA256")
-            mac.init(SecretKeySpec(key.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-            Base64.encodeToString(mac.doFinal(body.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-        }.getOrDefault("")
-    }
-
     fun manifestUrl(base: String, type: PackType): String =
-        base.trimEnd('/') + "/hotupdate/manifest/" + type.key
+        ChannelConfig.hotUpdateManifestUrl(base, type.key)
 
     fun packageUrl(base: String, sha256: String): String =
-        base.trimEnd('/') + "/hotupdate/package/" + sha256
+        ChannelConfig.hotUpdatePackageUrl(base, sha256)
 }

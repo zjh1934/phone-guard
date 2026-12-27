@@ -17,12 +17,18 @@ phone-guard/
 ├── docs/INTERCEPT_MEDIA.md        拦截页媒体分层、六条台词与视频位、媒体包同名覆盖与下发接口
 ├── docs/HOT_UPDATE.md            三类包统一热更新：借鉴开源方案（§0）/包格式/版本号/清单/Canonical JSON/下发端点/回滚
 ├── docs/PERMISSIONS.md           权限全要集中页（v0.1.15）：九项状态来源、官方/XXPermissions 交互口径、HyperOS 人话路径
+├── docs/PERMISSIONS.md §五       第 25 项接口实测结论（v0.1.16）：Shizuku/AOSP/小米私有接口逐一核验、降级口径与来源
 ├── docs/examples/command-packet-v0.1.6.json  可导入验收的示例指令包（真实 RSA 签名）
 ├── docs/examples/passcodes-v0.1.7.txt        口令匣文本格式示意（旧公开校验位演示编码已失效，v0.1.9 不可导入）
+├── docs/examples/anshou-media-v0.1.16.zip    可本地导入的已签发示例媒体包（六条音频 + 形象图/视频，自产素材）
+├── docs/examples/anshou-media-v0.1.16.zip.sha256 / .manifest.json  包体摘要与端点形态 manifest（含真实 package_sha256）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
-├── .gitignore                     Android/Gradle 忽略项 + 签名材料防护
-├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release + v0.1.9 截图撞图核实 + KVM 模拟器五页截图（三个 job）
+├── .gitignore                     Android/Gradle 忽略项 + 签名材料/Python 缓存/私钥防护
+├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release + v0.1.9 截图撞图核实 + KVM 模拟器五页截图 + 第 25 项接口实测（三个 job）
 ├── scripts/capture_screenshots.sh CI 模拟器内装 APK、切四页、force-stop 重截拦截页、五图 sha256 自检
+├── scripts/build_sample_media_pack.py  生成示例媒体包（私钥经 --key 外置传入，不进仓库）
+├── scripts/verify_sample_media_pack.py 以 verifyStage() 同口径离线复核示例包签名/清单/Zip Slip/摘要
+├── scripts/probe_autostart.sh        第 25 项 CI 接口实测：在官方模拟器逐条试接口并输出 item25 notice
 ├── settings.gradle.kts             插件仓库、依赖仓库、模块包含（:app）
 ├── build.gradle.kts                根构建：AGP 8.6.1 / Kotlin 2.0.20（apply false）
 ├── gradle.properties               Gradle JVM 参数、AndroidX 开关
@@ -52,7 +58,10 @@ app/
     │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、蓝球点按/长按上行菜单、规则页渲染、
     │   │                          名单图标行与搜索、指令页人话卡片、服务存活卡、我的页各行跳二级页、
     │   │                          EXTRA_CI_PREVIEW_INTERCEPT（CI 截图由应用内拉起非导出拦截页）
-    │   ├── SettingsDetailActivity.kt 设置二级页：十一项 key 分发信息/输入/操作形态（含热更新检查），带返回，不用底部卡片
+    │   ├── SettingsDetailActivity.kt 设置二级页：十二项 key 分发信息/输入/操作形态（含热更新检查与媒体包导入），带返回，不用底部卡片
+    │   ├── ChannelConfig.kt      通道配置唯一收口处（v0.1.16）：可配置地址/设备私有签名密钥/签名头常量/四个端点拼接/默认未配置态
+    │   ├── ChannelPull.kt        指令通道骨架 InstructionChannel（OkHttp GET 只记响应码）+ ChannelPull.onDailyAlarm()（00:05 接指令拉取与三类包检查）
+    │   ├── AutostartProbe.kt     第 25 项接口实测探针：Shizuku 官方 API 身份、AOSP 相邻状态、content 私有 provider 试探，写守护日志仅作诊断
     │   ├── PermissionHub.kt      权限集中页状态层（v0.1.15）：九项 Key/Item、真实状态读取、HyperOS 人话引导、
     │   │                          自启动用户确认态、intentsFor() 候选设置页与 appDetailsIntent() 兜底
     │   ├── PermissionHubActivity.kt 权限全要独立二级页：总览卡 + 九张状态卡动态生成、去开启/系统通知授权框、
@@ -69,7 +78,8 @@ app/
     │   │                          签名串 / OkHttp 下载 / Okio 流式解压与 HashingSource 摘要 / AtomicFile 状态 /
     │   │                          Chromium 状态机 Unzip→Verify→Install→Finish / StageError 错误码 /
     │   │                          Zip Slip canonicalPath 校验 / Omaha 三段式与 ping-back 日志 /
-    │   │                          三类包生效动作 / status 版本清单 / checkAll / rollback
+    │   │                          三类包生效动作（v0.1.16 含 applyMedia）/ status 版本清单 / checkAll / checkMedia
+    │   │                          / rollback / applyLocalZip(Uri) / importMediaZip / preserveScene 失败现场
     │   ├── InterceptMedia.kt      拦截页媒体分层（v0.1.11）：FIXED_LINES 六条台词音频清单、selectLine 1→6→1 轮换、
     │   │                          按条目音频解析（媒体包 > 缓存同名 > 固定层 assets > 静默）、台词包文字覆盖、
     │   │                          媒体包形象图/视频优先、固定视频位复制、stageVideo 选层、playLineAudio 播放/释放、
@@ -84,7 +94,8 @@ app/
     │   │                          （同文件内 CatalogChannel.submit() 为通道回传接口预留）
     │   ├── UsageStatsReader.kt    今日娱乐时长：queryEvents 事件合并、硬窗口 [今日0点, 当前] 与格式化
     │   ├── ReportExporter.kt      回传 JSON：清单 + 今日时长 + 日志摘要、异步系统分享、下载目录「安守回传」、定时导出
-    │   ├── ChannelUpload.kt       HttpsUploader（可配置地址 + HMAC 签名头）/ ReportScheduler（固定 00:05 精确闹钟）/ ReportReceiver
+    │   ├── ChannelUpload.kt       HttpsUploader（v0.1.16 起读 ChannelConfig）/ ReportScheduler（固定 00:05 精确闹钟）/
+    │   │                          ReportReceiver（exportScheduled 后调 ChannelPull.onDailyAlarm 再重排闹钟）
     │   ├── CommandPacket.kt       指令包：RSA-SHA256 验签、nonce/seq/时间戳重放防护、更新规则与名单
     │   ├── SelfCheck.kt           四项真实状态读取（Shizuku/无障碍/UsageStats/设备管理员）
     │   │                          + accessibilityServiceAlive / rebindRequired 存活快照
@@ -102,7 +113,7 @@ app/
         │   ├── page_control.xml   chip 组 + 应用白卡（自动识别摘要 + 搜索框 + 卡片化名单增删）
         │   │                      + 规则白卡（当前是否拦截/为什么 + 模式/阈值/时段/开关 + 触发条件/悬浮窗提示）
         │   ├── page_instructions.xml 分组白卡 + 人话指令卡片列（时间/做了什么/结果/同类计数）+ 空状态
-        │   ├── page_mine.xml      分组白卡列表十三行（权限全要/通道/规则包/日志导出/特权口令/口令匣/守护抽查/回传导出/
+        │   ├── page_mine.xml      分组白卡列表十四行（权限全要/导入媒体包/通道/规则包/日志导出/特权口令/口令匣/守护抽查/回传导出/
         │   │                      导入指令包/回传地址/测试拦截/热更新检查/关于），权限行副标题 minePermissionValue 动态
         │   └── view_action_menu.xml 长按蓝球在上方「上行弹出」的三项选择菜单
         ├── drawable/
@@ -210,7 +221,8 @@ app/
 - `buildJson()` 用 Android 平台自带 `org.json` 生成 `anshou.report.v1`：`installed_apps`（包名/应用名/分类/是否默认管控）、`installed_count` / `default_managed_count`、`today_usage_minutes` 与可读文本、`guard_log_summary`（`LocalLog.summary()` 三层行数 + 最近 20 条）、`rules`（模式/阈值/专注/开关/当前是否拦截与原因/豁免到期/规则来源）。
 - `exportAndShare(context, onResult)`（v0.1.9 修复，我的页「回传导出」）：后台 `Thread` 跑 `exportOnly()`（`trim` → `buildJson` → 写 `cacheDir/export/anshou-report-<时间>.json` → `writeToDownloads()` 写下载目录 **「安守回传」**（API 29+ `MediaStore.Downloads.RELATIVE_PATH`，低版本公共目录，失败回退 `getExternalFilesDir`）→ `HttpsUploader.submit`），`Handler(Looper.getMainLooper())` 回主线程发 FileProvider `ACTION_SEND` chooser 与结果回调；UI 线程不做 IO/网络，二级页显示「生成中 / 已生成 / 失败」。
 - `exportScheduled()` + `ReportScheduler` + `ReportReceiver`（`android:exported=false`，后台线程落盘）实现定时导出，`GuardApp.onCreate` 注册；定时路径不弹界面。**v0.1.9 修复**：`ReportScheduler` 取消 `setInexactRepeating`（会顺延漂移），`cancel` 旧闹钟 → `nextTriggerAt()` 次日固定 00:05 → `setExactAndAllowWhileIdle`；API 31+ `canScheduleExactAlarms()` 不可用时 `setWindow` 固定 10 分钟窗口；Manifest 加 `SCHEDULE_EXACT_ALARM`；触发后重排下一固定时刻。
-- `HttpsUploader`：地址存 `SharedPreferences(channel_config).upload_url`（我的页「回传地址」配置，只接受 https://，已配置时不回显）；`X-Anshou-Signature` = `HmacSHA256(body, upload_sign_key)` 的 Base64，`X-Anshou-Schema` 标 schema；地址未配置/非 https 固定跳过并记守护日志。签名密钥仅存设备私有配置，不进仓库、不进日志、不回显。
+- `HttpsUploader`（v0.1.16）：配置读 `ChannelConfig`（`channel_config.upload_url`，只接受 https://，默认未配置、地址不回显）；`X-Anshou-Signature` = `HmacSHA256(body, upload_sign_key)` 的 Base64，`X-Anshou-Schema` 标 schema；地址未配置/非 https 固定跳过并记守护日志。签名密钥仅存设备私有配置，不进仓库、不进日志、不回显。
+- **通道骨架与定时拉取（v0.1.16）**：`ChannelConfig` 为唯一收口处（地址/密钥/签名头/四个端点拼接/`configured()`/`status()`）；`InstructionChannel` 按可配置地址预埋 GET 与 HMAC 头，只记响应码与守护日志，不解析响应体、不写规则、不假装服务端闭环；`ChannelPull.onDailyAlarm()` 由 `ReportReceiver`（既有固定 00:05 闹钟）调用，依次跑指令拉取与 `HotUpdate.checkAll()`，地址未配置时跳过并写守护日志，不报错不崩、不降级为不验签通过。
 
 ## 指令包下行预留
 
@@ -223,7 +235,7 @@ app/
 
 ## 设置二级页与拦截页媒体分层（v0.1.8 骨架 / v0.1.10 轮换 / v0.1.11 热更新）
 
-- **二级页**：`MainActivity.openSetting(key)` → `SettingsDetailActivity`（`EXTRA_KEY`，`exported=false`，左上返回 `finish()`）。十一项 key 与 `Kind`（INFO / PASSCODE / CHANNEL_CONFIG / ACTION_*，含 `ACTION_HOT_UPDATE`）集中在 `specOf()`；信息直接写在白卡、输入在 `detailExtra` 内嵌、操作点 `detailAction` 小键并在 `detailResult` 给人话结果。「规则包版本」与「热更新检查」页拼接 `HotUpdate.status()` 显示三类包版本与文件清单；热更新检查在后台 `Thread` 跑 `checkAll()` 后 `runOnUiThread` 回填。**我的页各项不再用底部弹出卡片。**
+- **二级页**：`MainActivity.openSetting(key)` → `SettingsDetailActivity`（`EXTRA_KEY`，`exported=false`，左上返回 `finish()`）。十二项 key 与 `Kind`（INFO / PASSCODE / CHANNEL_CONFIG / ACTION_*，含 `ACTION_HOT_UPDATE` / `ACTION_MEDIA_IMPORT`）集中在 `specOf()`；「导入媒体包」经 SAF 选 zip，后台走 `HotUpdate.importMediaZip()` 流式落盘与统一状态机；信息直接写在白卡、输入在 `detailExtra` 内嵌、操作点 `detailAction` 小键并在 `detailResult` 给人话结果。「规则包版本」与「热更新检查」页拼接 `HotUpdate.status()` 显示三类包版本与文件清单；热更新检查在后台 `Thread` 跑 `checkAll()` 后 `runOnUiThread` 回填。**我的页各项不再用底部弹出卡片。**
 - **拦截页骨架**：`interceptStage`（固定层图 / `VideoView` 视频位 / 人话提示）→ 台词文字区（`interceptLine` 轮换台词 + 被拦应用 / 原因 / 剩余时长 / `interceptMediaState` 媒体层摘要）→ 三枚小键（申请解锁 / 打开口令匣 / 知道了）。
 - **媒体分层**：`InterceptMedia` 的 `fixed` / `fixed_video` / `media_pack` / `personalized_audio_cache` / `personalized_video_delivery`；目录 `assets/media/fixed/`（固定层仓库下发位）、`filesDir/hotupdate/media/active/`（媒体包热更新同名覆盖）、`filesDir/media/audio`、`filesDir/media/video`、`filesDir/media/fixed`（固定视频复制位）。
 - **六条台词与轮换（v0.1.11）**：`FIXED_LINES` 六条 `line_01..06.mp3` + `intercept_line_1..6` + `lineId=rest-reminder-01..06`；`selectLine()` 按 1→6→1 推进（游标存 `SharedPreferences(intercept_media).line_index`），`InterceptActivity.onCreate` 只推进一次，台词与音频共用同一条目。`dialogueText()` 取 `HotUpdate.activeDialogueTexts()` 台词包六句，缺条目回落固定层；`resolveAudio()` = 媒体包同名 > 个性化缓存同名 > 固定层 assets（`AssetFileDescriptor` 直喂 `MediaPlayer`，压缩资产回退复制）> 静默；`playLineAudio(context, line)` 完成/出错自动释放、fd 用完即关。
@@ -293,7 +305,7 @@ app/
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.15`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.16`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除**；**我的页各项改带返回的独立二级页**，底部抽屉只留给长按菜单信息与名单补充调整弹窗。
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
@@ -309,7 +321,7 @@ app/
 
 1. **job `build-debug-apk`**：`actions/checkout@v4` → `setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `setup-gradle@v4` → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`）→ 成功上传 `phone-guard-debug-apk`；失败上传 `ci-build-log` 并把关键错误行转成 check-run annotations。
 2. **job `release`**（`needs` 上一 job，且**仅 push 且 commit message 含 `[release]`**，输出 `version`）：全量 checkout → JDK / SDK / Gradle 同上 → 校验四个签名 Secrets 齐备 → 在 `$RUNNER_TEMP` 还原 keystore → 从已有 `v0.*` tag 计算下一版本号（首个 `v0.1.0`，之后补丁位 +1）→ `assembleRelease`（注入 versionCode/versionName）→ `apksigner verify --print-certs` → 用 `-PreleaseVersionCode=2` 再出一版并比对两版证书 SHA-256 与包名（同签名同包名静态验证）→ 复制为 `phone-guard-vX.Y.Z.apk` → `git tag` + push → `softprops/action-gh-release@v2` 以 `docs/RELEASE_NOTES.md` 为正文上传 APK；失败上传 `ci-release-build-log` + 错误注解。
-3. **job `emulator-screenshots`**（`needs: release`、同一 `[release]` 条件、读 `needs.release.outputs.version`）：checkout → JDK 17 → udev 放行 `/dev/kvm` → `gh release download` 取本版 APK → `reactivecircus/android-emulator-runner@v2`（api-level 35 / google_apis / x86_64 / pixel_5 / 关动画）运行 `scripts/capture_screenshots.sh <版本>`：装 APK、启动 MainActivity、`uiautomator dump` 定位四个页签文字（取 y 最大者避开顶部标题）、`input tap` 切页、`screencap` + `adb pull` 输出 `screenshots/anshou-<版本>-{status,control,instructions,mine}.png`（取不到层级时按 `wm size` 与布局 16/24/56/12dp 推算坐标）；再 `am force-stop` 清掉既有 task，以 `am start -n .../.MainActivity --ez ci_preview_intercept true` 经应用内入口拉起非导出拦截页，**force-stop 后重截一次**（v0.1.10），截第五张 `anshou-<版本>-intercept.png`；脚本末尾做五图完整性自检（均非空、逐张 sha256、断言 `intercept != mine`）。job 内另有 `Verify v0.1.9 five-page screenshots are distinct` 步骤下载 v0.1.9 五页附件做 sha256 撞图核实并输出 notice。→ 上传 artifact `phone-guard-<版本>-screenshots` → `gh release upload` 把五张图挂到 Release 附件。该 job 在 release 之后独立运行，失败不影响 APK 与 Release。
+3. **job `emulator-screenshots`**（`needs: release`、同一 `[release]` 条件、读 `needs.release.outputs.version`）：checkout → JDK 17 → udev 放行 `/dev/kvm` → `gh release download` 取本版 APK → `reactivecircus/android-emulator-runner@v2`（api-level 35 / google_apis / x86_64 / pixel_5 / 关动画）运行 `scripts/capture_screenshots.sh <版本>`：装 APK、启动 MainActivity、`uiautomator dump` 定位四个页签文字（取 y 最大者避开顶部标题）、`input tap` 切页、`screencap` + `adb pull` 输出 `screenshots/anshou-<版本>-{status,control,instructions,mine}.png`（取不到层级时按 `wm size` 与布局 16/24/56/12dp 推算坐标）；再 `am force-stop` 清掉既有 task，以 `am start -n .../.MainActivity --ez ci_preview_intercept true` 经应用内入口拉起非导出拦截页，**force-stop 后重截一次**（v0.1.10），截第五张 `anshou-<版本>-intercept.png`；脚本末尾做五图完整性自检（均非空、逐张 sha256、断言 `intercept != mine`）。job 内另有 `Verify v0.1.9 five-page screenshots are distinct` 步骤下载 v0.1.9 五页附件做 sha256 撞图核实并输出 notice。→ 上传 artifact `phone-guard-<版本>-screenshots` → `gh release upload` 把五张图挂到 Release 附件。v0.1.16 起同一 `script` 在五图自检后另跑 `scripts/probe_autostart.sh`，逐条试第 25 项相关接口并输出 `::notice::item25 …`（AOSP 镜像，只作接口存在性/权限边界依据，不冒充 HyperOS 真机读数）。该 job 在 release 之后独立运行，失败不影响 APK 与 Release。
 
 产物路径：debug `app/build/outputs/apk/debug/app-debug.apk`；release `app/build/outputs/apk/release/app-release.apk`；用户下载入口为 **Releases 页**的 `phone-guard-vX.Y.Z.apk`；四页 + 拦截页共五张截图为同版 Release 附件与 Actions artifact。
 
@@ -322,6 +334,15 @@ app/
 - **日志与数据口径**：`LocalLog` 写操作 `synchronized(writeLock)`、日期格式局部创建、`summary().recent` 按行首时间戳跨层排序；`PasscodeVault` / `ReportExporter` 日期格式局部创建，`PasscodeVault.importText()` 异常原因不回显口令原文；`InstalledAppCatalog` 增 `stableDigest()`、`buildReport()` 循环外读排除名单；`ReportExporter` 分享前判断宿主 Activity 生命周期、`usage_permission_granted` 读真实权限。
 - **拦截页与文案**：`InterceptActivity` 增 `decodeSampled()` 按视图面积采样解码形象图（失败保留占位图）、注释订正为六条；`InterceptMedia.resolveAudio()` 复用已复制的压缩 assets 音频缓存；`strings.xml` 增权限集中页文案、订正悬浮窗提示路径与台词注释。
 - **借鉴来源补充（仅借鉴机制，未引入新依赖或素材）**：Android 官方「请求特殊权限」「请求运行时权限」「应用权限最佳做法」（`onResume` 复检、优雅降级、`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`）、[getActivity/XXPermissions](https://github.com/getActivity/XXPermissions)（Apache-2.0，国产 ROM 权限页差异与回退应用详情页）、AndroidX `NotificationManagerCompat`、Android 官方 Loading Large Bitmaps（`inSampleSize`）、小米官方「后台自动启动」支持页与 HyperOS 后台保活清单；许可与落点全文见 `docs/PERMISSIONS.md`。
+
+## v0.1.16 结构变化（第 25 项实测收口 + 媒体包下发客户端 + 通道预埋）
+
+- **带上总工审查修复 `5220397`**：`checkAndApply()` 已是最新不再写错误/攻击日志；`rollback()` 的 `setVersion()` 以被换下的 `current` 作为新 `prev_version`，保留回滚链。
+- **第 25 项（自启动/后台保活真实读数）**：调研结论为**读不到，保持降级**，不撤「我已开好」确认态、不伪造读数。新增 `AutostartProbe.kt`（Shizuku 官方 API 身份、AOSP AppOps/Doze 相邻状态、`content` 私有 provider 试探，逐项写守护日志仅作诊断）、`PermissionHubActivity` 的「接口实测」键与结果位、`scripts/probe_autostart.sh`（CI 官方模拟器逐条试接口输出 `item25` notice）、`docs/PERMISSIONS.md` §五实测结论与来源清单。确认态 `SharedPreferences(permission_hub).autostart_confirmed` 不变。
+- **媒体包下发客户端收口**：`HotUpdate` 新增 `checkMedia()` / `applyLocalZip(Uri)` / `importMediaZip()` / `applyMedia()` / `preserveScene()`；`finishFailure()` 与下载摘要不符两处先留现场再清暂存（归档 `reason.txt`、包内 manifest、`package.sha256` 与包体副本到 `failed-<version>-<时间戳>/`，>32MB 只记摘要）；包体与本地导入均走 `httpGetToFile` / 64KB 流式落盘，再进同一 `applyZip` Chromium 状态机，不另起一套。`SettingsDetailActivity` 增 `KEY_MEDIA_IMPORT` / `ACTION_MEDIA_IMPORT` 与 `REQUEST_CODE_IMPORT_MEDIA`；`page_mine.xml` 增 `mineRowMediaImport`。
+- **示例媒体包与脚本**：`docs/examples/anshou-media-v0.1.16.zip`（+ `.zip.sha256`、端点形态 `.manifest.json`）、`scripts/build_sample_media_pack.py`（私钥经 `--key` 外置传入）、`scripts/verify_sample_media_pack.py`（与 `verifyStage()` 同口径 Canonical JSON 复核）。
+- **通道配置集中与预埋**：新增 `ChannelConfig.kt`（地址/密钥/签名头常量/四个端点拼接/`configured()`/`status()`，默认未配置）、`ChannelPull.kt`（`InstructionChannel` GET 骨架 + `ChannelPull.onDailyAlarm()`）；`HttpsUploader` 与 `HotUpdate` 改读 `ChannelConfig`（旧 `KEY_URL`/`KEY_SIGN_KEY` 常量保留别名），`ReportReceiver` 在 `exportScheduled()` 后调 `ChannelPull.onDailyAlarm()` 再重排 00:05 闹钟；地址未配置时跳过并写守护日志，不报错不崩、不降级为不验签通过。
+- **借鉴来源补充（仅借鉴机制，未引入新依赖或素材）**：Shizuku 官方 `pingBinder()` / `getUid()` / `checkSelfPermission()` / `isPreV11()` 与 `ShizukuBinderWrapper` 身份边界、小米开发者平台「自启动」与 HyperOS 自启动原则、AOSP `AppOpsManager` / `dumpsys` / `content` 命令与 Android 官方后台优化文档、`RikkaApps/AppOps` / `MuntashirAkon/AppManager` / `Thanox` / `Canta` / `awesome-shizuku` / `Vendetta26/MIUI-autostart` 的能力边界核验；OkHttp/Okio 沿用 M13 既有依赖。逐项依据见 `docs/PERMISSIONS.md` §五与 `docs/HOT_UPDATE.md` §6。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

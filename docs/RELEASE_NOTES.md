@@ -2,40 +2,45 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（v0.1.15）—— 权限全要集中页 + 测试审查岗剩余 23 项分级修复
+## 本版变化（v0.1.16）—— 第 25 项实测收口 + 媒体包下发客户端完整 + 通道客户端预埋
 
-### 1. 权限全要集中页（九项一页收口）
+本版带上总工审查修复提交 `5220397`（热更新已是最新不再误报回滚攻击、回滚保留回滚链）。
 
-- 「我的 → 权限全要」进入独立二级页：九项权限——**无障碍服务、使用情况访问、设备管理员、通知、悬浮窗（显示在其他应用上层）、精确闹钟、忽略电池优化、自启动/后台保活引导、查询已装应用**——逐项要齐，每项有真实状态胶囊「已开 / 未开 / 待确认」、一句人话用途说明、按 **REDMI K80（HyperOS）实际路径**写的找法，以及「去开启」跳对应系统设置页。
-- **回来自动刷新**：`PermissionHubActivity.onResume` 与 `MainActivity.onResume` 现场重读系统状态，不缓存上一次结果；「我的」页权限行副标题同步显示「N / 9 项已开」。
-- **全绿完成态**：九项齐备时总览卡显示「全部开齐」并切换人话说明，九张卡与总览整页绿胶囊；缺项时显示「还差 N 项」，安守按既有逻辑优雅降级，不阻塞使用。
-- **交互口径不手搓**：Android 官方「请求特殊权限」（intent 跳系统设置 + `onResume` 复检，`ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 官方示例）、「请求运行时权限 / 应用权限最佳做法」（Android 13+ 通知先弹系统授权框，拒绝后可再去设置页）、[getActivity/XXPermissions](https://github.com/getActivity/XXPermissions)（Apache-2.0，国产 ROM 入口差异、跳不通回落应用详情页）；状态全部由平台 API 实读（`Settings.canDrawOverlays` / `PowerManager.isIgnoringBatteryOptimizations` / `AlarmManager.canScheduleExactAlarms` / `AppOpsManager` / `NotificationManagerCompat` / `DevicePolicyManager.isAdminActive`）。详见 `docs/PERMISSIONS.md`。
-- **自启动/后台保活**没有三方可读的系统 API：按「HyperOS 路径引导 + 用户确认」计入，卡上明写「系统不提供读取这个开关的接口」，**不把确认态冒充系统读数**；确认态存设备私有 `SharedPreferences(permission_hub)`。
+### 1. 第 25 项收口：自启动 / 后台保活真实读数（结论：读不到，保持降级）
 
-### 2. 测试审查岗剩余 23 项分级修复（逐项结果见 STATUS.md 分级表）
+- 先调研 Shizuku / 系统授权口径在 REDMI K80（HyperOS）上能否真实读到自启动与后台保活状态，借鉴 Shizuku 官方 API、小米开发者文档与成熟开源方案（XXPermissions、App Manager、AppOps、MIUI-autostart、awesome-shizuku 等），不手搓私有读数。
+- **结论**：小米公开面只有 `miui.intent.action.OP_AUTO_START` 跳转入口，没有状态查询 API；Shizuku 以 ADB 启动只把身份提升到 shell（UID 2000），不自动获得 `miui.permission.READ_AND_WIRTE_PERMISSION_MANAGER` 私有权限；HyperOS 3 权限管理服务已把「保持自启动」迁到内部白名单，旧 `suggestAccept` 位不再被消费。Shizuku 可用也只能读到特权身份与 AOSP 相邻状态（Doze 白名单、AppOps、精确闹钟、standby bucket），**不能普遍真实读取小米自启动、省电档位与最近任务锁**。逐项实测依据见 `docs/PERMISSIONS.md` §五与 `STATUS.md`。
+- 因此**保持降级、不撤「我已开好」确认态、不伪造读数**：权限页第 8 项仍按「HyperOS 路径引导 + 用户确认」计，卡上明写「系统不提供读取这个开关的接口」，确认态不冒充系统读数。
+- 新增 `AutostartProbe.kt` 与权限页「接口实测」键：用 Shizuku 官方 `pingBinder()` / `getUid()` / `checkSelfPermission()` / `isPreV11()`、AOSP `AppOpsManager` / `PowerManager`、官方 `content` 命令试探私有 provider，逐项结果写守护层日志并在卡上给结论；**探针只作诊断，不改变确认态**。CI 另跑 `scripts/probe_autostart.sh` 在官方 android-35 google_apis 模拟器采集接口存在性/权限边界证据（该镜像非 HyperOS，不冒充真机读数）。
 
-分级口径：会崩 / 会漏拦 / 数据错 = 高；体验与边界 = 中；文案与小瑕疵 = 低。23 项 = 高 10 / 中 10 / 低 3；高 10 项全部修完，中 10 项修完 9 项、1 项因平台限制按降级实现并在 STATUS 注明原因与留待轮次，低 3 项修完（共 22 已修 / 1 未修）。借鉴成熟开源 / 平台现有 API，不手搓奇怪流程。
+### 2. 媒体包下发客户端完整（沿用 M13 状态机，不另起一套）
 
-- **高优先级（10 项，全部已修）**：窗口事件链路的桌面名单 IPC 改进程内缓存并在服务连接时预热；今日时长读取不再触发 Shizuku binder ping 与存活状态写入；`todayMinutes` 连 null 结果一并缓存；清单文件与包体摘要改 Okio 流式哈希；热更新包体改 OkHttp 流式落盘（`download.zip`），不再整包进 `ByteArray`；应用清单摘要改稳定内容摘要（不含生成时间戳）；本地日志写串行化 + 日期格式局部创建；口令匣 / 回传导出的日期格式同样改局部创建；回滚生效失败时保留 `staging-rollback` 现场；口令导入异常原因不再回显整行口令文本（凭据不回显）。
-- **中优先级（9 项已修）**：使用情况访问跳设置页改 `package:<包名>` + 回退；OkHttp 总超时放宽到 3 分钟（单次读超时仍 10 秒）；回传分享在 Activity 结束后不再弹 chooser；清单报告循环外只读一次排除名单；拦截页形象图按官方 Loading Large Bitmaps 口径采样解码；压缩 assets 音频复制结果复用缓存；ROM 权限页跳不通按候选 intent 逐级回落到应用详情页；回传 JSON 的 `usage_permission_granted` 与 `LocalLog.summary()` 的「最近 20 条」改真实口径（跨层按时间戳排序）。
-- **低优先级（3 项已修）**：固定层台词注释订正为六条 1→6→1；规则页悬浮窗提示改指「我的 → 权限全要」；「我的」页权限行副标题按真实状态渲染。
-- **未修项（1 项，写明原因）**：自启动/后台保活的系统开关真实读数——HyperOS 无三方应用公开读取接口，需系统签名/特权通道；本轮以用户确认降级实现并明写口径，留待总工下发 Shizuku / 系统授权口径的轮次，不写成已修。
+- 媒体包链路在客户端做完整：`checkMedia()` → manifest 验签 → 按 sha256 取包 → **OkHttp 流式落盘** `download.zip` → 核包体摘要 → `applyZip()` 同一 Chromium 状态机（Unzip → Verify → Install → Effect → Finish）→ `applyMedia()` 生效 → 失败 `finishFailure()` 回滚 → `ping-back errorcat=<阶段码>` 守护日志。
+- `applyMedia()` 真实生效动作：核对 active 目录六条台词音频、形象图/视频，写「台词音频 N/6、形象图/视频有无、共 M 个文件」守护日志；目录无有效文件即触发 `EFFECT` 失败与回滚。
+- `preserveScene()` 失败保留现场：归档 `reason.txt`、包内 manifest、`package.sha256` 与包体副本到 `failed-<version>-<时间戳>/`，只留一份，>32MB 只记摘要；不再静默删掉坏包。
+- **地址可配置、默认未配置、不降级为不验签通过**：配置集中在 `ChannelConfig`，缺地址时「热更新检查 / 规则包版本 / 通道状态」明确显示「未配置（地址待总工下发）」并写守护日志，不联网、本地版本不变。
+- **可本地导入的已签发示例媒体包**：`docs/examples/anshou-media-v0.1.16.zip`（六条短静音 mp3 + 形象 png + 形象 mp4）、`.zip.sha256` 与端点形态 `anshou-media-v0.1.16.manifest.json`；「我的 → 导入媒体包」经 SAF 选 zip 走 `importMediaZip()` 流式落盘 + 同一状态机。签名用 APK 内置公钥同根的私钥，**私钥只在沙盒外置、不进仓库不回显**；`scripts/verify_sample_media_pack.py` 已按 `verifyStage()` 同口径复核验签、有效期、版本、逐文件 sha256/size、Zip Slip 与摘要。
 
-### 3. 沿用与硬约束
+### 3. 通道客户端预埋（不假装服务端已打通）
 
-沿用 v0.1.14 全部能力：热更新三类包（规则 / 媒体 / 台词，TUF 口径 manifest + Chromium 状态机 + Omaha 三段式 + OkHttp/Okio + AtomicFile + Zip Slip 修复）、拦截链路（相对锁 + 六条台词轮换 + 形象视频位）、口令匣与 HMAC 强校验、指令页人话卡片、守护服务存活自检、自动识别排除通道、异步回传导出、固定 00:05 闹钟、抽查截图、三层本地日志、UI-SPEC 界面语言、五页模拟器截图与哈希断言、签名指令包导入、同签名同包名覆盖安装前提。
+- `ChannelConfig.kt` 为配置唯一收口处：可配置地址、设备私有签名密钥、签名头常量与四个端点拼接集中一处；默认未配置态，地址与密钥不进仓库、不进日志、不回显、不进回传 JSON。
+- `InstructionChannel` / `ChannelPull` 为指令通道客户端骨架：按可配置地址预埋 GET 与 HMAC 签名头，**只记响应码与守护日志，不解析响应体、不写规则**，沿用 OkHttp 与热更新同一网络口径。
+- **自动定时拉取接到既有固定 00:05 闹钟**：`ReportReceiver` 在 `exportScheduled()` 后调用 `ChannelPull.onDailyAlarm()`（指令拉取 + 三类包热更新检查），再照常重排下一固定时刻；地址未配置时跳过并写守护日志，不报错、不崩、不降级为不验签通过。真实 HTTPS 闭环等总工下发地址后再验。
 
-硬约束不变：固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据；Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
+### 4. 沿用与硬约束
+
+沿用 v0.1.15 全部能力：权限全要集中页九项、热更新三类包（TUF Canonical JSON + Chromium 状态机 + Omaha 三段式 + OkHttp/Okio + AtomicFile + Zip Slip 防护）、拦截链路与六条台词轮换、口令匣、守护日志、抽查截图、指令包验签、UI-SPEC 界面语言、五页模拟器截图与哈希断言、同签名同包名覆盖安装前提。
+
+固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据；Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
 
 ## 真机验证清单（安装本 APK 后逐项确认）
 
-1. 从本 Release 的 Assets 下载 `phone-guard-v0.1.15.apk`；**覆盖安装 v0.1.14，不卸载、不清数据**，确认补充调整名单、日志、口令匣数据、豁免状态、媒体缓存、轮换游标、`filesDir/hotupdate/` 的 active/previous 与 `state.json` 版本号等本地数据保留。
-2. 「我的 → 权限全要」逐项核对九项状态与 REDMI K80（HyperOS）路径：点「去开启」能到对应系统设置页，开关后返回本页自动刷新为「已开」；九项全开时整页显示绿色完成态，「我的」页副标题显示「9 项全部开齐」。
-3. 通知项在 Android 13+ 先弹系统授权框；拒绝后给人话提示并允许再去设置页，不反复弹框、不阻塞其他功能。
-4. 自启动项按卡上路径开好后点「我已开好」，状态变「已开」；点「取消确认」恢复「待确认」，全程不谎报系统读数。
-5. 连触发六次拦截（或「我的 → 测试拦截」）：台词文字依次显示六条人话，媒体层摘要依次写「台词：第 1…6 条」；形象区显示固定层图，介质缺失时静默、无报错。
-6. 通道地址下发后，依次下发 `version=1` 的台词包、媒体包、规则包：拦截页文字/音频与形象、管控页阈值与名单同步变化，无需发版；故意改坏包内文件 sha256、把 `version` 改回 1、替换签名字节或构造 `../` 路径条目应全被拒，守护日志写 `ping-back errorcat=<阶段码>`；大媒体包下载与校验不 OOM。
-7. 用 `apksigner verify --print-certs` 比对 v0.1.14 与 v0.1.15 证书 SHA-256 与 `docs/SIGNING.md` 一致（同签名同包名前提）。
-8. 本 Release 附件与 Actions artifact 中的五张带版本号页面截图供第三方视角验收；CI 日志里有五张图 sha256 与两两不同断言结论。
+1. 从本 Release 的 Assets 下载 `phone-guard-v0.1.16.apk`；**覆盖安装 v0.1.15，不卸载、不清数据**，确认补充调整名单、日志、口令匣数据、豁免状态、媒体缓存、轮换游标、`filesDir/hotupdate/` 的 active/previous 与 `state.json` 版本号、权限页确认态等本地数据保留。
+2. 「我的 → 权限全要」第 8 项点「接口实测」：在 REDMI K80（HyperOS）真机核对 Shizuku 身份、AppOps 与私有 provider 试探的逐项结论；确认仍显示「待确认 / 我已开好」，不出现伪造的「已开」读数；其余八项直达与回页刷新、全绿完成态沿用已验收行为。
+3. 「我的 → 导入媒体包」选 `docs/examples/anshou-media-v0.1.16.zip`：应显示导入成功与媒体包 v1、台词音频 6/6、形象图/视频有无；连触发六次拦截看台词轮换与媒体层摘要；再导入一次应提示「版本不高于当前」并保持本地版本不变。
+4. 故意改坏包内文件 sha256、替换签名字节、构造 `../` 路径条目或过期包：应被拒且守护日志写 `ping-back errorcat=<阶段码>`，`active` 版本不变；`filesDir/hotupdate/media/failed-*/` 下留有失败现场（reason.txt 等）。
+5. 地址未配置时「热更新检查」与「规则包版本」明确显示未配置，点检查不联网、不卡顿、本地版本不变；00:05 闹钟触发时守护日志应有「地址未配置，跳过」且不报错。
+6. 用 `apksigner verify --print-certs` 比对 v0.1.15 与 v0.1.16 证书 SHA-256 与 `docs/SIGNING.md` 一致（同签名同包名前提）。
+7. 本 Release 附件与 Actions artifact 中的五张带版本号页面截图供第三方视角验收；CI 日志里有五张图 sha256、两两不同断言与第 25 项接口实测 notice。
 
-> 服务端三个端点（通道地址待总工下发）、可导入的已签发示例 zip（签名私钥不进仓库）、自动定时拉取、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务、听本中继网络闭环、服务端签发口令验签、真实 HTTPS 回传闭环尚未接入；端侧流水线已完整落地，地址缺失不降级为不验签通过。本 APK 的用户界面只做查看与申请。
+> 服务端三个端点（Cloudflare 地址待哥哥注册 / 总工下发）、真实 HTTPS 上报与指令闭环、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务、听本中继网络闭环尚未接入；端侧流水线与骨架已完整落地，地址缺失不降级为不验签通过。本 APK 的用户界面只做查看与申请。
