@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第十轮：设置二级页 + 拦截页重构骨架 + 媒体三层与台词音频 —— 本轮收工**
-本轮交付物：**Release `v0.1.8`（收工提交带 `[release]` 后由 CI 发布；Release 页、APK 直链、成功 run 与资产字节待回填）**
+本轮交付物：**Release `v0.1.8` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.8 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.8/phone-guard-v0.1.8.apk**（`phone-guard-v0.1.8.apk`，2,757,421 字节）
 
 ## 本轮三件事落点
 
@@ -28,6 +28,7 @@
 
 ## 做了什么
 
+- **发版链路本轮实跑**：收工提交带 `[release]` → CI 三 job 全 success（run **https://github.com/zjh1934/phone-guard/actions/runs/52054502139**）→ 从 `v0.1.7` 递增 `v0.1.8`、打 tag、创建 Release 并上传签名 APK（2,757,421 字节）；Release 附件另含五页截图 `anshou-v0.1.8-{status,control,instructions,mine,intercept}.png`（300,570 / 168,215 / 129,936 / 250,279 / 250,279 字节），Actions artifact `phone-guard-v0.1.8-screenshots`（1,040,313 字节）。正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
 - 新增 Kotlin：`SettingsDetailActivity.kt`、`InterceptMedia.kt`（含 `MediaDelivery` 对象）；重写 `InterceptActivity.kt`。
 - 新增布局与资源：`activity_settings_detail.xml`、重写 `activity_intercept.xml`、`ic_linlin_placeholder.xml`、约 28 条新 string；删除迁移后不再使用的 `channel_config_title` 与旧拦截页文案 `intercept_body` / `intercept_passcode`。
 - `MainActivity` 改我的页十行跳二级页、加 CI 预览入口 `EXTRA_CI_PREVIEW_INTERCEPT`（由 exported 主界面在应用内部拉起非导出拦截页，仅供截图），清理迁移后不用的 import 与函数；`AndroidManifest.xml` 声明 `SettingsDetailActivity`（`exported=false`）；`build.gradle.kts` 默认 `versionName=0.1.8`。
@@ -48,17 +49,20 @@
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、无未用文案与尺寸、`scripts/capture_screenshots.sh` 通过 `bash -n`、workflow YAML 可解析。
 - **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中（文档里仅作为禁止项说明出现）；界面文案无「占位 / 结构占位 / 规划态」字样（代码注释与 docs 里的「占位图 / 形象位」是本轮总工写死的开发期措辞）。收工后工作区干净。
 - **上游真机已验证（沿用）**：v0.1.7 已发版验收通过；v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
-- **CI / 发版 / 模拟器**：收工提交带 `[release]` → CI 三 job、从 `v0.1.7` 递增 `v0.1.8`、打 tag、创建 Release 并上传签名 APK；KVM + 官方 `android-35;google_apis;x86_64` 模拟器装本版 APK 启动、四页切页与拦截页共五张截图、artifact 与 Release 附件挂载。run 号、资产字节与直链待回填。
+- **CI / 发版**：run 52054502139 三个 job 全部 success —— debug `assembleDebug` + artifact（3,083,163 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.8`、`assembleRelease`、`apksigner verify`、同签名同包名比对、tag 创建、Release 发布与 APK 资产上传（2,757,421 字节）。CI 签名 Secrets 校验、keystore 还原、`apksigner verify`、同签名同包名比对沿用不变（**覆盖安装保数据前提**，未改动签名与包名）。本轮无失败 run；`SettingsDetailActivity` / `InterceptMedia` / 重写后的 `InterceptActivity` 与 `activity_intercept.xml`、媒体三层与台词音频、CI 预览入口均通过 CI 编译与打包。
+- **CI 模拟器**：带 KVM 的 `emulator-screenshots` job 完成官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、MainActivity 启动、四页 `uiautomator` 切页与 `screencap`、`ci_preview_intercept` 入口截图、artifact 上传（1,040,313 字节）与 `gh release upload` 附件挂载，五张图均带版本号且非空白小文件。这证明官方模拟器内可安装启动本版签名 APK 与四页渲染，**不等于**真机条件分支、设置二级页逐项、媒体下发与台词音频已验证。
 
 ## 未验证（本轮）
 
 - **真机待验**：十项设置二级页逐项进入/返回/输入保存/动作反馈、口令匣从拦截页打开、拦截页三按键、无音频静默与手动放音频后的播放、视频下发覆盖形象区与失败回退、**覆盖安装 v0.1.7 保数据（不卸载、不清数据）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.8 Release 正文。
 - **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名与字节大小；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。
+- **本轮截图疑点**：`anshou-v0.1.8-intercept.png` 与 `anshou-v0.1.8-mine.png` 均为 250,279 字节，疑似 `am start --ez ci_preview_intercept true` 复用了既有的「我的」页 task、未真正拉起非导出拦截页，两张可能是同一画面。只依据 Release API 的字节数无法确认画面内容，需总工在附件里复核；下一轮截图脚本先 `am force-stop` 再启动以保证预览入口生效。
 - **媒体与通道类**：琳琳形象正式素材、个性化音频/视频文件、听本中继网络下发、manifest RSA 验签与回滚、个性化台词覆盖未接入；`MediaDelivery.status()` 只返回人话状态；媒体包 `signature` 字段本轮不校验。云端口令下发、服务端下发口令验签、规则包验签回滚、真实 HTTPS 回传闭环同样未接入。
 - **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`AlarmManager` 非精确重复闹钟到期时间可能漂移；Actions v4 系 Node 20 弃用告警仍在，仅告警。
 
 ## 下一步
 
+0. **第十一轮（总工已下达，接着做）**：测试审查岗 28 项问题先修 5 项高优先级 —— 手动回传导出改异步线程、特权口令本地规则收紧（公开校验规则可被猜中 → 服务端签发预留 + 本地强校验）、状态页管控模式读真实值不写死、自动识别关键词加排除通道、每日导出闹钟不顺延；顺带加固 CI 拦截页截图入口。
 1. 真机按 v0.1.8 Release 正文清单逐项验证，重点设置二级页、拦截页骨架与静默/音频播放、覆盖安装保数据；总工从 Release 附件的五页截图做第三方视角验收。
 2. 下发琳琳形象正式素材与个性化音频/视频媒体包，接听本中继下发、`anshou.media.v1` manifest 验签与失败回滚、个性化台词覆盖。
 3. 接云端口令下发与服务端验签，收紧指令包时间戳窗口，接服务端下发口令验签与规则包验签回滚、HTTPS 真实上报闭环。
