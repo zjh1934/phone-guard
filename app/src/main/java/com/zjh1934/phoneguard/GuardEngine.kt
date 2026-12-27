@@ -4,7 +4,7 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * 相对锁判定：娱乐名单内的应用打开时拦截，白名单永不拦截。
+ * 相对锁判定：娱乐名单命中的应用在规则层放行时才拦截，白名单与范围豁免永不拦截。
  *
  * 借鉴开源锁机应用写法（详见 CODEMAP.md「借鉴来源」）：
  * - Lockout：TYPE_WINDOW_STATE_CHANGED 事件到达时纯函数判定锁目标，零轮询；命中后
@@ -64,7 +64,8 @@ object GuardEngine {
      */
     fun shouldIntercept(context: Context, pkg: String): Boolean {
         if (isNeverIntercept(context, pkg)) return false
-        if (PrivilegePass.isExempt(context)) return false
+        // v0.1.7：口令匣按卡上「范围」豁免，单应用范围只放行该包名
+        if (PrivilegePass.isExemptFor(context, pkg)) return false
         if (pkg !in EntertainmentApps.effective(context)) return false
         return GuardRules.interceptAllowed(context)
     }

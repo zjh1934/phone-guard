@@ -17,6 +17,8 @@ data class SelfCheckState(
     val shizukuPreV11: Boolean,
     val shizukuManagerInstalled: Boolean,
     val accessibilityEnabled: Boolean,
+    val accessibilityServiceAlive: Boolean,
+    val rebindRequired: Boolean,
     val usageStatsGranted: Boolean,
     val deviceAdminActive: Boolean,
 )
@@ -33,12 +35,17 @@ object SelfCheck {
         // Shizuku 官方示例：binder 未就绪时调用 Shizuku 方法会抛 IllegalStateException，故先 pingBinder
         val running = shizukuServiceRunning()
         val preV11 = running && runCatching { Shizuku.isPreV11() }.getOrDefault(true)
+        val enabled = accessibilityEnabled(context)
+        val alive = GuardAccessibilityService.isAlive()
+        ServiceLiveness.noteAlive(context)
         return SelfCheckState(
             shizukuServiceRunning = running,
             shizukuPermissionGranted = running && !preV11 && shizukuPermissionGranted(),
             shizukuPreV11 = preV11,
             shizukuManagerInstalled = shizukuManagerInstalled(context),
-            accessibilityEnabled = accessibilityEnabled(context),
+            accessibilityEnabled = enabled,
+            accessibilityServiceAlive = alive,
+            rebindRequired = ServiceLiveness.needsRebind(context, enabled),
             usageStatsGranted = usageStatsGranted(context),
             deviceAdminActive = deviceAdminActive(context),
         )

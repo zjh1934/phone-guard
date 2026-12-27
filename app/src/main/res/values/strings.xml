@@ -47,6 +47,18 @@
     <string name="guard_ready">守护在岗，四项能力都开了</string>
     <string name="guard_partial">还差 %1$d 项没开，守护暂时帮不上忙</string>
     <string name="guard_none">四项都还没开，先去开启</string>
+    <!-- 守护服务存活自检（v0.1.7）：开关与真在跑分开说，覆盖安装后提示重新绑定 -->
+    <string name="section_service_alive">守护服务存活</string>
+    <string name="service_alive_title">无障碍服务是否真在跑</string>
+    <string name="service_alive_unknown">读取服务连接状态中</string>
+    <string name="service_alive_running">服务已连接，正在监测前台应用并可执行拦截</string>
+    <string name="service_alive_switch_only">开关是开的，但服务没在跑，拦截不会触发</string>
+    <string name="service_alive_off">开关未开启，服务未运行</string>
+    <string name="accessibility_alive">开关已开，服务已连接</string>
+    <string name="accessibility_switch_only">开关已开，但服务未连接</string>
+    <string name="accessibility_off">前台应用监测与抽查截图</string>
+    <string name="guide_rebind">去重新绑定</string>
+    <string name="service_rebind_hint">刚覆盖安装新版，或开关开着但服务没连上：请到系统设置把「安守」的无障碍服务关掉再打开一次，重新绑定守护服务。</string>
     <string name="section_capabilities">四项能力</string>
     <string name="cap_shizuku">Shizuku 服务与授权</string>
     <string name="cap_accessibility">无障碍服务</string>
@@ -118,8 +130,11 @@
 
     <!-- 指令页 -->
     <string name="instructions_recent">最近指令记录</string>
-    <string name="instructions_columns">时间 / 内容 / 结果</string>
-    <string name="instructions_empty">暂无指令记录</string>
+    <string name="instructions_columns">时间 / 做了什么 / 结果 · 同类合并</string>
+    <string name="instructions_action_count">%1$s · 共 %2$d 次</string>
+    <string name="instructions_card_time">时间：%1$s</string>
+    <string name="instructions_card_result">结果：%1$s</string>
+    <string name="instructions_empty">还没有指令记录，用过申请解锁、导入指令包或口令匣后这里会有人话卡片</string>
     <string name="instructions_group_title">指令记录</string>
     <string name="instructions_group_subtitle">来自本地指令日志</string>
 
@@ -144,6 +159,9 @@
     <string name="mine_channel_config">回传地址</string>
     <string name="mine_channel_config_value">未配置，通道地址待总工下发</string>
     <string name="mine_channel_config_set">已配置（地址不回显）</string>
+    <string name="mine_vault">口令匣</string>
+    <string name="mine_vault_value">未使用 %1$d 张 · 一键使用与临期提醒</string>
+    <string name="mine_vault_value_expiring">未使用 %1$d 张 · %2$d 张快到期</string>
     <string name="mine_test_intercept">测试拦截</string>
     <string name="mine_test_intercept_value">验收自检：模拟命中验证拦截页</string>
     <string name="mine_about">关于</string>
@@ -176,6 +194,36 @@
     <!-- 测试拦截自检 -->
     <string name="test_intercept_done">已模拟命中，安守提示页正在弹出</string>
     <string name="test_intercept_failed">提示页拉起失败，请检查「显示在其他应用上层」授权</string>
+
+    <!-- 口令匣页面（v0.1.7） -->
+    <string name="vault_title">口令匣</string>
+    <string name="vault_back_desc">返回</string>
+    <string name="vault_import">导入口令</string>
+    <string name="vault_import_title">导入口令文本</string>
+    <string name="vault_import_hint">一行一张，例如：全局·60分钟·防伪编码|有效期=+3天|获得原因=哥哥下发</string>
+    <string name="vault_import_file">从文件导入</string>
+    <string name="vault_import_read_failed">口令文件读取失败</string>
+    <string name="vault_import_result">新增 %1$d 张，重复跳过 %2$d 张，不符 %3$d 行；%4$s</string>
+    <string name="vault_import_no_error">无异常行</string>
+    <string name="vault_reminder_caption">临过期提醒</string>
+    <string name="vault_reminder_title">有口令快到期了</string>
+    <string name="vault_reminder_default">3 天内到期的未使用口令会在这里提醒</string>
+    <string name="vault_reminder_pill">尽快使用</string>
+    <string name="vault_reminder_text">%1$d 张将在 3 天内到期，例如「%2$s」（获得原因：%3$s），到期自动移入归档。</string>
+    <string name="vault_chip_unused">未使用</string>
+    <string name="vault_chip_archive">已用与过期</string>
+    <string name="vault_section_unused">未使用口令 · %1$d 张</string>
+    <string name="vault_section_archive">已用与过期归档 · %1$d 张</string>
+    <string name="vault_empty_unused">匣子空空的，先点右上「导入口令」放几张进来</string>
+    <string name="vault_empty_archive">还没有已用或过期的口令，用过的会连获得原因一起归档</string>
+    <string name="vault_card_scope">范围：%1$s · 有效期：%2$s</string>
+    <string name="vault_card_reason">获得原因：%1$s</string>
+    <string name="vault_card_code">防伪编码：%1$s</string>
+    <string name="vault_state_unused">可使用</string>
+    <string name="vault_state_used">已使用</string>
+    <string name="vault_state_expired">已过期</string>
+    <string name="vault_use">一键使用</string>
+    <string name="vault_foot_hint">格式：范围·时长·防伪编码（前面明写权限与时长，后面防伪编码）；本地导入已可用，云端下发下轮接通道。详见 docs/PASSCODE_VAULT.md</string>
 
     <!-- 安守提示页（拦截娱乐应用时拉起） -->
     <string name="intercept_title">安守先带你回到这里</string>

@@ -212,6 +212,55 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/mineRowVault"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/card_gap"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="匣"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_vault"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:id="@+id/mineVaultValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/mineRowScreenshot"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

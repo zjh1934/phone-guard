@@ -45,6 +45,13 @@
             </intent-filter>
         </activity>
 
+        <!-- 口令匣：未使用卡片 / 归档 / 临期提醒，本地导入口令文本入匣 -->
+        <activity
+            android:name=".PasscodeVaultActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.PhoneGuard" />
+
         <!-- 安守提示页：娱乐应用被拦截时由无障碍服务拉起 -->
         <activity
             android:name=".InterceptActivity"

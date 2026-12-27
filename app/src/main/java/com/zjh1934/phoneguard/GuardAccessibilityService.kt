@@ -32,6 +32,9 @@ class GuardAccessibilityService : AccessibilityService() {
         @Volatile
         private var instance: GuardAccessibilityService? = null
 
+        /** 服务是否真在跑：看进程内已连接的实例，而非 Settings.Secure 的开关字符串 */
+        fun isAlive(): Boolean = instance != null
+
         /** 「显示在其他应用上层」是否授予：Android 10+ 从后台拉起拦截页的硬前提，不计入四项能力自检 */
         fun canDrawOverlays(context: Context): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
@@ -125,6 +128,7 @@ class GuardAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        ServiceLiveness.markConnected(this)
         // 借鉴 AppLock / Lockout 的 onServiceConnected 配置写法：在 XML 能力（canTakeScreenshot /
         // canRetrieveWindowContent）基础上显式收窄事件类型，避免 typeAllMask 的事件风暴与 ROM 合并差异
         serviceInfo?.let { info ->
@@ -172,6 +176,7 @@ class GuardAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         if (instance == this) instance = null
+        ServiceLiveness.markDisconnected(this)
         LocalLog.write(this, LocalLog.Layer.GUARD, "无障碍服务断开")
         super.onDestroy()
     }

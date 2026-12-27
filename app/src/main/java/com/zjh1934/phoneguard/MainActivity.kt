@@ -49,7 +49,7 @@ class MainActivity : AppCompatActivity() {
         private const val LEVEL_PENDING = 1
         private const val LEVEL_ERROR = 2
         private const val LEVEL_HINT = 3
-        private const val MAX_INSTRUCTION_ROWS = 50
+        private const val MAX_INSTRUCTION_CARDS = 30
     }
 
     // Shizuku-API 官方 demo 写法：binder 生命周期与授权结果监听器，onCreate 注册 / onDestroy 移除
@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
         renderRules()
         renderInstructionList()
         refreshTodayUsage()
+        updateVaultRow()
 
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
@@ -98,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         renderRules()
         renderInstructionList()
         refreshTodayUsage()
+        updateVaultRow()
     }
 
     override fun onDestroy() {
@@ -317,6 +319,9 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.mineRowLog).setOnClickListener { exportLogs() }
         findViewById<View>(R.id.mineRowPasscode).setOnClickListener { showPasscodeDialog() }
+        findViewById<View>(R.id.mineRowVault).setOnClickListener {
+            startActivity(Intent(this, PasscodeVaultActivity::class.java))
+        }
         findViewById<View>(R.id.mineRowScreenshot).setOnClickListener {
             val started = GuardAccessibilityService.captureScreenshot(this)
             Toast.makeText(
@@ -341,6 +346,18 @@ class MainActivity : AppCompatActivity() {
             ).show()
         }
         updateChannelConfigRow()
+        updateVaultRow()
+    }
+
+    /** 我的页「口令匣」副标题：未使用张数 + 临过期提醒，不显示任何口令明文 */
+    private fun updateVaultRow() {
+        val unused = PasscodeVault.unused(this).size
+        val soon = PasscodeVault.expiringSoon(this).size
+        findViewById<TextView>(R.id.mineVaultValue).text = if (soon > 0) {
+            getString(R.string.mine_vault_value_expiring, unused, soon)
+        } else {
+            getString(R.string.mine_vault_value, unused)
+        }
     }
 
     /** 地址只显示「已配置 / 未配置」，绝不回显地址或签名密钥 */
@@ -746,21 +763,88 @@ class MainActivity : AppCompatActivity() {
         return row
     }
 
-    /** 指令页：读取本地指令日志，逐行显示，无记录时人话空状态 */
+    /** 指令页：本地指令日志 → 人话卡片（时间 / 做了什么 / 结果 + 同类合并计数），不出现英文标记裸日志 */
     private fun renderInstructionList() {
         val list = findViewById<LinearLayout>(R.id.instructionsLogList)
         list.removeAllViews()
-        val lines = LocalLog.instructionLines(this)
+        val items = InstructionFeed.build(this, MAX_INSTRUCTION_CARDS)
         findViewById<View>(R.id.instructionsEmpty).visibility =
-            if (lines.isEmpty()) View.VISIBLE else View.GONE
-        lines.take(MAX_INSTRUCTION_ROWS).forEach { line ->
-            list.addView(TextView(this).apply {
-                text = line
-                setTextColor(getColor(R.color.text_secondary))
-                textSize = 13f
-                setPadding(0, 8, 0, 8)
-            })
+            if (items.isEmpty()) View.VISIBLE else View.GONE
+        items.forEach { item -> list.addView(instructionCard(item)) }
+    }
+
+    private fun instructionCard(item: InstructionFeed.Item): View {
+        val dp = resources.displayMetrics.density
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_row_card)
+            setPadding((18 * dp).toInt(), (14 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt())
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(0, (10 * dp).toInt(), 0, 0) }
         }
+        val icon = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                resources.getDimensionPixelSize(R.dimen.icon_block_size),
+                resources.getDimensionPixelSize(R.dimen.icon_block_size),
+            )
+            setBackgroundResource(R.drawable.bg_icon_block)
+            gravity = Gravity.CENTER
+            text = item.icon
+            setTextColor(getColor(R.color.tab_text_selected))
+            textSize = 13f
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = (10 * dp).toInt() }
+        }
+        texts.addView(TextView(this).apply {
+            text = if (item.count > 1) {
+                getString(R.string.instructions_action_count, item.action, item.count)
+            } else {
+                item.action
+            }
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 15f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        texts.addView(TextView(this).apply {
+            text = getString(R.string.instructions_card_time, item.time)
+            setTextColor(getColor(R.color.text_caption))
+            textSize = 13f
+        })
+        texts.addView(TextView(this).apply {
+            text = getString(R.string.instructions_card_result, item.result)
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 13f
+        })
+        val pill = TextView(this).apply {
+            text = item.shortResult
+            textSize = 13f
+            setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+            when (item.tone) {
+                InstructionFeed.Tone.READY -> {
+                    setBackgroundResource(R.drawable.bg_status_pill_ready)
+                    setTextColor(getColor(R.color.status_ready))
+                }
+                InstructionFeed.Tone.PENDING -> {
+                    setBackgroundResource(R.drawable.bg_status_pill_pending)
+                    setTextColor(getColor(R.color.status_pending))
+                }
+                else -> {
+                    setBackgroundResource(R.drawable.bg_status_pill_hint)
+                    setTextColor(getColor(R.color.status_hint))
+                }
+            }
+        }
+        row.addView(icon)
+        row.addView(texts)
+        row.addView(pill)
+        return row
     }
 
     /** 今日娱乐时长：UsageStats 统计，权限未授予时给人话提示 */
@@ -779,9 +863,11 @@ class MainActivity : AppCompatActivity() {
         val shizukuReady = s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11
         val deniedForever = s.shizukuServiceRunning && !s.shizukuPermissionGranted &&
             runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
+        // v0.1.7：无障碍这一项要求「开关已开 + 服务真在跑」，开关字符串不再单独算绿
+        val accessibilityReady = s.accessibilityEnabled && s.accessibilityServiceAlive
         val capabilityFlags = listOf(
             shizukuReady,
-            s.accessibilityEnabled,
+            accessibilityReady,
             s.usageStatsGranted,
             s.deviceAdminActive,
         )
@@ -809,8 +895,15 @@ class MainActivity : AppCompatActivity() {
             },
         )
         applyPill(findViewById(R.id.pillShizuku), levelOf(shizukuReady, s.shizukuServiceRunning))
-        applyDot(findViewById(R.id.dotAccessibility), levelOf(s.accessibilityEnabled))
-        applyPill(findViewById(R.id.pillAccessibility), levelOf(s.accessibilityEnabled))
+        applyDot(findViewById(R.id.dotAccessibility), levelOf(accessibilityReady))
+        applyPill(findViewById(R.id.pillAccessibility), levelOf(accessibilityReady))
+        findViewById<TextView>(R.id.detailAccessibility).text = getString(
+            when {
+                accessibilityReady -> R.string.accessibility_alive
+                s.accessibilityEnabled -> R.string.accessibility_switch_only
+                else -> R.string.accessibility_off
+            },
+        )
         applyDot(findViewById(R.id.dotUsageStats), levelOf(s.usageStatsGranted))
         applyPill(findViewById(R.id.pillUsageStats), levelOf(s.usageStatsGranted))
         applyDot(findViewById(R.id.dotDeviceAdmin), levelOf(s.deviceAdminActive))
@@ -845,6 +938,43 @@ class MainActivity : AppCompatActivity() {
             if (decision.intercepting) R.string.guard_intercept_hint_on else R.string.guard_intercept_hint_off,
             decision.reason,
         )
+        renderServiceAlive(s, accessibilityReady)
+    }
+
+    /** 守护服务存活卡：开关与真在跑分开说，覆盖安装后提示重新绑定 */
+    private fun renderServiceAlive(s: SelfCheckState, ready: Boolean) {
+        val pill = findViewById<TextView>(R.id.serviceAlivePill)
+        val detail = findViewById<TextView>(R.id.serviceAliveDetail)
+        val guide = findViewById<Button>(R.id.guideRebind)
+        val hint = findViewById<View>(R.id.serviceRebindHint)
+        when {
+            ready -> {
+                detail.setText(R.string.service_alive_running)
+                pill.setText(R.string.pill_ready)
+                pill.setBackgroundResource(R.drawable.bg_status_pill_ready)
+                pill.setTextColor(getColor(R.color.status_ready))
+            }
+            s.accessibilityEnabled -> {
+                detail.setText(R.string.service_alive_switch_only)
+                pill.setText(R.string.pill_pending)
+                pill.setBackgroundResource(R.drawable.bg_status_pill_pending)
+                pill.setTextColor(getColor(R.color.status_pending))
+            }
+            else -> {
+                detail.setText(R.string.service_alive_off)
+                pill.setText(R.string.pill_hint)
+                pill.setBackgroundResource(R.drawable.bg_status_pill_hint)
+                pill.setTextColor(getColor(R.color.status_hint))
+            }
+        }
+        guide.visibility = if (ready) View.GONE else View.VISIBLE
+        guide.text = getString(
+            if (s.accessibilityEnabled) R.string.guide_rebind else R.string.guide_open,
+        )
+        guide.setOnClickListener {
+            open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+        hint.visibility = if (s.rebindRequired) View.VISIBLE else View.GONE
     }
 
     /** 守护日志：权限状态变化与应用启动（启动由 GuardApp 记录） */
@@ -866,6 +996,7 @@ class MainActivity : AppCompatActivity() {
         append("Shizuku=")
         append(if (s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11) "就绪" else "未就绪")
         append(" 无障碍=").append(if (s.accessibilityEnabled) "已开启" else "未开启")
+        append(" 服务=").append(if (s.accessibilityServiceAlive) "在跑" else "未连接")
         append(" 使用情况=").append(if (s.usageStatsGranted) "已授权" else "未授权")
         append(" 设备管理员=").append(if (s.deviceAdminActive) "已激活" else "未激活")
     }

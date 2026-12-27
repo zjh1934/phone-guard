@@ -145,7 +145,7 @@ object GuardRules {
         return Decision(
             intercepting = s.interceptEnabled && !exempt &&
                 (s.mode == MODE_FOCUS || focus || limitReached),
-            reason = explain(s, minutes, focus, exempt, limitReached),
+            reason = explain(context, s, minutes, focus, exempt, limitReached),
             mode = s.mode,
             todayMinutes = minutes,
             limitMinutes = s.dailyLimitMinutes,
@@ -156,25 +156,29 @@ object GuardRules {
     }
 
     private fun explain(
-        s: State, minutes: Long?, focus: Boolean, exempt: Boolean, limitReached: Boolean,
-    ): String = when {
-        !s.interceptEnabled -> "拦截开关已关，安守只统计不拦"
-        exempt -> "特权口令豁免中，暂时不拦"
-        s.mode == MODE_FOCUS -> "专注模式下，娱乐应用一打开就拦"
-        focus -> "现在是专注时段（${s.focusStartHour}:00–${s.focusEndHour}:00），娱乐应用一打开就拦"
-        minutes == null -> "还没拿到使用情况访问，读不到今日时长，暂不按阈值拦"
-        limitReached -> "今日娱乐已累计 ${UsageStatsReader.format(minutes ?: 0L)}，达到 ${s.dailyLimitMinutes} 分钟阈值，开始拦"
-        else -> {
-            val used = minutes ?: 0L
-            "日常模式只统计不拦：今日 ${UsageStatsReader.format(used)}，离 ${s.dailyLimitMinutes} 分钟阈值还差 ${s.dailyLimitMinutes - used} 分钟；到阈值或进专注时段才拦"
+        context: Context, s: State, minutes: Long?, focus: Boolean, exempt: Boolean, limitReached: Boolean,
+    ): String {
+        val scope = PrivilegePass.scopeLabel(
+            PrivilegePass.exemptScope(context), PrivilegePass.exemptPackage(context),
+        )
+        return when {
+            !s.interceptEnabled -> "拦截开关已关，安守只统计不拦"
+            exempt -> "口令匣豁免中（$scope），暂时不拦"
+            s.mode == MODE_FOCUS -> "专注模式下，娱乐应用一打开就拦"
+            focus -> "现在是专注时段（${s.focusStartHour}:00–${s.focusEndHour}:00），娱乐应用一打开就拦"
+            minutes == null -> "还没拿到使用情况访问，读不到今日时长，暂不按阈值拦"
+            limitReached -> "今日娱乐已累计 ${UsageStatsReader.format(minutes ?: 0L)}，达到 ${s.dailyLimitMinutes} 分钟阈值，开始拦"
+            else -> {
+                val used = minutes ?: 0L
+                "日常模式只统计不拦：今日 ${UsageStatsReader.format(used)}，离 ${s.dailyLimitMinutes} 分钟阈值还差 ${s.dailyLimitMinutes - used} 分钟；到阈值或进专注时段才拦"
+            }
         }
     }
 
-    /** 事件到达时的轻量判定：规则层是否放行拦截（名单与白名单由 GuardEngine 负责） */
+    /** 事件到达时的轻量判定：规则层是否放行拦截（名单、白名单与范围豁免由 GuardEngine 负责） */
     fun interceptAllowed(context: Context): Boolean {
         val s = read(context)
         if (!s.interceptEnabled) return false
-        if (PrivilegePass.isExempt(context)) return false
         if (s.mode == MODE_FOCUS || inFocusWindow(s)) return true
         val minutes = todayMinutes(context) ?: return false
         return minutes >= s.dailyLimitMinutes

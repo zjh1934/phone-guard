@@ -13,7 +13,9 @@ phone-guard/
 ├── docs/RELEASE_NOTES.md          CI 发版时使用的 Release 正文（本版变化 + 真机验证清单）
 ├── docs/UI_SPEC.md                界面规格：24dp 卡片 / 图标块 / 状态胶囊 / 间距字号 / 禁止项
 ├── docs/COMMAND_PACKET.md         签名指令包格式、规范化签名串、端侧处理顺序
+├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长/防伪编码、页面行为与验收
 ├── docs/examples/command-packet-v0.1.6.json  可导入验收的示例指令包（真实 RSA 签名）
+├── docs/examples/passcodes-v0.1.7.txt        可导入验收的示例口令文本（演示编码）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
 ├── .gitignore                     Android/Gradle 忽略项 + 签名材料防护
 ├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release + KVM 模拟器四页截图（三个 job）
@@ -32,20 +34,26 @@ phone-guard/
 app/
 ├── build.gradle.kts               applicationId / SDK 版本 / buildConfig / 条件式发布签名 / 依赖
 └── src/main/
-    ├── AndroidManifest.xml         GuardApp + MainActivity(android:label) + InterceptActivity + 自适应图标
+    ├── AndroidManifest.xml         GuardApp + MainActivity(android:label) + InterceptActivity + PasscodeVaultActivity + 自适应图标
     │                              + ShizukuProvider + FileProvider + 无障碍服务 + ReportReceiver + 设备管理员接收器
     │                              + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW / QUERY_ALL_PACKAGES / INTERNET + <queries>
     ├── assets/anshou_public_key.pem  指令包 RSA 验签公钥（PEM / X.509 SubjectPublicKeyInfo；私钥不入库）
     ├── java/com/zjh1934/phoneguard/
-    │   ├── GuardApp.kt            应用入口：崩溃日志接管、启动日志与显示名核对、自动清单刷新、定时回传注册、14 天窗口清理
+    │   ├── GuardApp.kt            应用入口：崩溃日志接管、启动日志与显示名核对、自动清单刷新、定时回传注册、
+    │   │                          ServiceLiveness.onAppStart 版本标记、14 天窗口清理
     │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、蓝球点按/长按上行菜单、规则页渲染、
-    │   │                          名单图标行与搜索、指令记录列表、日志/回传导出、口令、抽查、指令包导入、我的页各行点击
+    │   │                          名单图标行与搜索、指令页人话卡片、服务存活卡、日志/回传导出、口令、抽查、
+    │   │                          指令包导入、口令匣行、我的页各行点击
+    │   ├── PasscodeVaultActivity.kt 口令匣页：未使用卡列 / 归档 / 临期提醒 / 导入文本 / 一键使用
+    │   ├── PasscodeVault.kt       口令匣数据层：导入解析与防伪校验、到期归档、临期、范围化使用
+    │   ├── InstructionFeed.kt     指令层裸日志 → 中文「时间/做了什么/结果」卡片 + 同类合并计数
+    │   ├── ServiceLiveness.kt     服务存活自检：版本标记、连接/断开时间戳、重新绑定判定
     │   ├── GuardAccessibilityService.kt  无障碍前台监测（显式 serviceInfo 收窄事件 → 规则判定 → 回桌面
-    │   │                          → 拉起提示页）+ takeScreenshot 手动抽查 + simulateIntercept 测试拦截
-    │   ├── GuardEngine.kt         相对锁判定：白名单 → 豁免 → 娱乐名单命中 → GuardRules 规则层
-    │   ├── GuardRules.kt          规则层：模式/阈值/专注时段/开关、evaluate 人话决策、指令包更新
+    │   │                          → 拉起提示页）+ isAlive() + ServiceLiveness 登记 + takeScreenshot + simulateIntercept
+    │   ├── GuardEngine.kt         相对锁判定：白名单 → 范围感知豁免 → 娱乐名单命中 → GuardRules 规则层
+    │   ├── GuardRules.kt          规则层：模式/阈值/专注时段/开关、evaluate 人话决策（带豁免范围）、指令包更新
     │   ├── InterceptActivity.kt   安守提示页：人话说明 + 拦截原因 + 申请解锁 + 剩余时长 + 特权口令 + 自检标记
-    │   ├── PrivilegePass.kt       特权口令本地规则（格式/有效期字段预留）+ 30 分钟豁免
+    │   ├── PrivilegePass.kt       口令本地规则 + 校验位 + grantFor 范围/时长豁免 + isExemptFor 逐包豁免
     │   ├── LocalLog.kt            本地日志：三层按天分文件、14 天环形保留、导出文本、summary() 摘要
     │   ├── EntertainmentApps.kt   内置娱乐包名表 + 补充调整名单持久化 + 已安装应用查询 + effective() 并集
     │   ├── InstalledAppCatalog.kt 自动应用清单：扫描已装应用、分类识别、本地落盘、守护日志、回传预留
@@ -55,18 +63,20 @@ app/
     │   ├── ChannelUpload.kt       HttpsUploader（可配置地址 + HMAC 签名头）/ ReportScheduler / ReportReceiver
     │   ├── CommandPacket.kt       指令包：RSA-SHA256 验签、nonce/seq/时间戳重放防护、更新规则与名单
     │   ├── SelfCheck.kt           四项真实状态读取（Shizuku/无障碍/UsageStats/设备管理员）
+    │   │                          + accessibilityServiceAlive / rebindRequired 存活快照
     │   └── GuardDeviceAdminReceiver.kt   设备管理员接收器（空实现，仅供状态检测）
     └── res/
         ├── layout/
         │   ├── activity_main.xml  顶部标题 + 右上圆形按钮、SwipeRefreshLayout、底栏同排：
         │   │                      白胶囊（正式图标 + 文字，浅蓝选中）+ 右侧蓝色圆球
         │   ├── activity_intercept.xml 安守提示页：说明 + 被拦应用 + 拦截原因 + 剩余时长 + 申请解锁/口令
-        │   ├── page_status.xml     首页高频：守护状态一句人话 + 拦截状态副标题 + 四项能力行 +
+        │   ├── activity_passcode_vault.xml 口令匣页：返回/导入、临期提醒卡、chip 组、口令卡片列、底部格式提示
+        │   ├── page_status.xml     首页高频：守护状态一句人话 + 拦截状态副标题 + 守护服务存活卡 + 四项能力行 +
         │   │                      今日娱乐时长/当前模式/申请解锁入口（无 chip 组）
         │   ├── page_control.xml   chip 组 + 应用白卡（自动识别摘要 + 搜索框 + 卡片化名单增删）
         │   │                      + 规则白卡（当前是否拦截/为什么 + 模式/阈值/时段/开关 + 触发条件/悬浮窗提示）
-        │   ├── page_instructions.xml 分组白卡 + 本地指令日志记录列表 + 空状态
-        │   ├── page_mine.xml      分组白卡列表十行（通道/规则包/日志导出/特权口令/守护抽查/回传导出/
+        │   ├── page_instructions.xml 分组白卡 + 人话指令卡片列（时间/做了什么/结果/同类计数）+ 空状态
+        │   ├── page_mine.xml      分组白卡列表十一行（通道/规则包/日志导出/特权口令/口令匣/守护抽查/回传导出/
         │   │                      导入指令包/回传地址/测试拦截/关于）
         │   └── view_action_menu.xml 长按蓝球在上方「上行弹出」的三项选择菜单
         ├── drawable/
@@ -137,7 +147,7 @@ app/
 
 `GuardEngine.kt`：
 
-- `shouldIntercept(context, pkg)` = `!isNeverIntercept` ∧ `!PrivilegePass.isExempt` ∧ `pkg in EntertainmentApps.effective(context)` ∧ `GuardRules.interceptAllowed(context)`；**日常模式默认只统计不拦**，达阈值 / 进专注时段 / 专注模式才进入拦截态，完整触发条件见下节与 `STATUS.md`。
+- `shouldIntercept(context, pkg)` = `!isNeverIntercept` ∧ `!PrivilegePass.isExemptFor(context, pkg)` ∧ `pkg in EntertainmentApps.effective(context)` ∧ `GuardRules.interceptAllowed(context)`；**日常模式默认只统计不拦**，达阈值 / 进专注时段 / 专注模式才进入拦截态；v0.1.7 起豁免按口令范围逐包判定（单应用范围只放行该包名，`GuardRules` 不再重复判断豁免）。完整触发条件见下节与 `STATUS.md`。
 - `isNeverIntercept` 依次判定：安守自身（`context.packageName`）→ Muse 包名前缀（`com.facebook.stella`、`com.facebook.muse` 及 `.子包`，查不到完整名单即由前缀 + 白名单机制兜底；`com.facebook.stella` 为 Meta AI/Muse 的 Android 包名）→ `SYSTEM_WHITELIST`（电话 `com.android.dialer`/`com.google.android.dialer`/`com.android.phone` 等、短信 `com.google.android.apps.messaging`/`com.android.mms` 等、常见桌面、`com.android.systemui`/权限控制器/`com.android.settings`）→ 动态解析的当前默认桌面（`ACTION_MAIN` + `CATEGORY_HOME`）。
 - `GuardAccessibilityService` 只处理 `TYPE_WINDOW_STATE_CHANGED` 取包名，命中后 `performGlobalAction(GLOBAL_ACTION_HOME)` 再以 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP` 拉起 `InterceptActivity`（传 `EXTRA_PACKAGE`）；同包名 1500ms 节流；拦截事件写守护层日志。
 - `SYSTEM_ALERT_WINDOW` 权限用于 Android 10+ 从无障碍服务后台拉起提示页（AppLock / Lockout 同样要求），需用户在系统设置授予。
@@ -216,13 +226,15 @@ app/
 - 设备管理员：Android 官方「通过设备管理政策增强安全性」`isAdminActive` + `ACTION_ADD_DEVICE_ADMIN`/`EXTRA_ADD_EXPLANATION`，以及 AOSP `samples/DataWiper/MyAdmin.java`。
 - 文件分享：Android 官方 `FileProvider` + `Intent.createChooser(ACTION_SEND)`；`cache-path` 限定在 `cacheDir/export/`。
 - 崩溃捕获：`Thread.setDefaultUncaughtExceptionHandler` 通行写法，记录后交回系统默认处理器。
+- 口令匣（v0.1.7）：Android 官方 `ACTION_OPEN_DOCUMENT` + `ContentResolver.openInputStream`（SAF 文本导入）、`SharedPreferences` + 平台自带 `org.json` 的 JSONArray/JSONObject 持久化、`SimpleDateFormat`/`Calendar` 日期与有效期计算；均为平台现有 API，未引入新依赖或素材。
+- 服务存活自检（v0.1.7）：Android 官方 `AccessibilityService` 连接生命周期（`onServiceConnected` / `onDestroy`）与 `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` 只反映开关不反映进程内实例的区分；用进程内 `@Volatile instance` 与连接/断开时间戳判断，覆盖安装后的重新绑定提示指向 `ACTION_ACCESSIBILITY_SETTINGS`。
 - 界面结构（状态点、胶囊底栏、卡片、下拉刷新）用 Android 原生 View + AndroidX SwipeRefreshLayout 实现，未引入 UI 框架或图标库。
 - **界面语言参照：FluxDown**（用户提供的视觉参照物，仅用于同构落地：悬浮胶囊四页签、浅蓝选中、胶囊右侧同排蓝色圆球、点按/长按上行菜单、24dp 白卡片、图标块 + 状态胶囊、顶部标题 + 右上圆形按钮、chip 组、底部抽屉）。仅作视觉参照，**未引入其代码、依赖或素材**；Logo、页签图标与行内图标均为本工程自绘矢量 / 文字块，无外部图标库。
 
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.5`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.7`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；弹窗底部抽屉式；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除。**
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。

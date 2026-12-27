@@ -66,7 +66,7 @@
             android:textColor="@color/text_caption"
             android:textSize="@dimen/text_caption" />
 
-        <!-- 来自本地指令日志的记录列表，代码动态填充 -->
+        <!-- 人话卡片列表：时间 / 做了什么 / 结果 + 同类合并计数，代码动态填充 -->
         <LinearLayout
             android:id="@+id/instructionsLogList"
             android:layout_width="match_parent"
