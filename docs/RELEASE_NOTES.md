@@ -2,35 +2,34 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（v0.1.18）—— 客户端通道对齐已上线服务端（M17）
+## 本版变化（v0.1.19）—— 信息架构 v2.2 样式与页面落地（M18 部分完成）
 
-v0.1.17 及之前各版成果全部沿用；总工审查修复 `5220397` 仍在版本链内。
+v0.1.18 及之前各版成果全部沿用；固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据不变。
 
-### 1. 通道地址对齐线上服务端
+### 已落地
 
-- `ChannelConfig.DEFAULT_BASE_URL` 直接对齐总工已部署的 `https://anshou-relay.1934074843.workers.dev`；`url()` 仍是「设备侧配置优先，未配置回落默认基址」，端点拼接常量（`/hotupdate/manifest/`、`/hotupdate/package/`、`/instructions/latest`）与 Worker 路由一一对应不变。
-- 地址不是密钥，可写进仓库；**签名密钥不写进仓库**（见第 2 条）。
+- **A 样式同步（设计师定稿 v2.2）**：`#F5F7FA` 底 / `#2563EB` 主蓝 / `#EFF6FF` 浅蓝；卡片 24dp、胶囊与页签 999dp；字号 17/15/13sp 不变；`circle_button_size` 36dp、`fab` 60dp、`card_padding` 20dp、`row_padding` 12dp；新增 `bg_dialog_card` 居中弹窗卡底。
+- **F 居中弹窗**：`makeBottomSheet` 四处（MainActivity 3、PasscodeVaultActivity 1）改 `makeCenteredDialog`（Gravity.CENTER + bg_dialog_card），删除 `bg_sheet.xml`、`sheet_radius`、`sheet_scrim`，grep 零引用。
+- **B 首页瘦身**：删四项能力卡与守护服务自检卡；新增「琳琳的话」卡（本地占位数据 + 下发字段预留）与「当前规则」只读小卡（模式 / 每日限额 / 专注时段读 GuardRules 真值）；守护状态改一句人话，首页不再提权限。
+- **C 管控页宫格**：`InstalledAppCatalog.scan()` 真抓图标 / 应用名 / 今日时长（`queryEvents` 按包配对），4 列宫格；受管格红锁角标 + 图标降饱和 + 时长标红，放行格原色；全部 / 受管 / 放行三 chip；点格子进只读「应用详情」二级页（本周时长、状态、历史被拦次数与最近拦截时间读守护日志真文件）；删页内加应用 / 改规则编辑入口与规则组（规则已挪首页）。
+- **D 我的页瘦身**：两组四行（口令匣 / 特权口令；权限全要 / 关于），9 项运维入口行从界面删除、功能保留在代码与自动流程；测试拦截行由 `SHOW_TEST_INTERCEPT` 代码开关控制、默认隐藏。
+- **I 体验基线**：`Haptic`（点按 10ms 短震、关键动作双段震，VIBRATE 权限）、页面切换与蓝球菜单 250ms 动画。
+- **H 目录回传骨架**：`CatalogReport.submitOnce()` 挂到既有 00:05 闹钟（目录 + 今日时长经 `HttpsUploader` 通道上报）；CI 新增 `catalog_report_check.mjs`，用同一份 Worker 代码核对 /report 契约的回执 sha256、KV 归档原文、目录条数与时长字段（本地契约级，非线上实测）。
 
-### 2. 签名密钥构建注入（不进仓库）
+### 本轮未落地（如实记录，留待总工派单下一轮）
 
-- `app/build.gradle.kts` 从环境变量 `ANSHOU_UPLOAD_SIGN_KEY` 或本地 `local.properties` 读取密钥，生成 `BuildConfig.UPLOAD_SIGN_KEY`；`local.properties` 已被 `.gitignore` 的 `/local.properties` 排除，CI 侧可用同名 Actions Secret / 环境变量注入。
-- `ChannelConfig.signKey()` 优先读设备私有 `SharedPreferences(channel_config).upload_sign_key`（「我的 → 签名密钥」可覆盖），否则回退 `BuildConfig.UPLOAD_SIGN_KEY`。
-- `configured()` 收紧为「https 地址 + 密钥可用」两者齐备；密钥未注入时保持**未就绪降级**：跳过联网、写守护日志，不报错、不崩、不误报、不降级为不验签通过。`status()` 与 `hot_update_no_channel` 文案同步改为人话「通道未就绪（地址或签名密钥未注入）」。
-- 签名头口径不变：`X-Anshou-Signature = Base64(HmacSHA256(签名体, 密钥))`，GET 签名体为完整 URL 字符串、POST 为 JSON body 原文；密钥本值不进日志、不回显、不进回传 JSON 与任何 Release 说明。
+- **E 拦截页全屏视频 + 三角圆钮**（左上知道了 / 左下口令匣 / 右下申请解锁、点按长按语义、`clipToOutline`、字幕轮换骨架）。
+- **G 蓝球定案**（单击状态快照上报 + 回弹与「已告诉琳琳」浮层、长按扇形三键、呼吸待机、未读留言粉点、今日守护小结页）。
+- 指令页内容层按定案不扩，维持现状。
 
-### 3. 线上实测与下发结果（由总工完成，如实记录）
+### 沿用与硬约束
 
-- 总工亲自在公网侧实测：**清单拉取、包体拉取、指令拉取、上报四路全通，均带签名验证通过**；**第一份媒体包已下发到服务器并线上验过一致**。
-- 此前沙盒侧访问失败系本地脚本请求特征被边缘节点拦截，**与服务无关**；外部实测今后由总工负责，沙盒/客户端侧不再自行向线上地址发测试请求。
-- 逐项记录见 `docs/SERVER_DEPLOY.md` §7、`docs/ARCHITECTURE.md` §1.2、`docs/HOT_UPDATE.md` §6 与 `STATUS.md`。
-
-### 4. 沿用与硬约束
-
-固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据；Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；拦截链路（相对锁 + 六条台词轮换 + 形象视频位）、权限全要集中页九项、热更新三类包（TUF Canonical JSON + Chromium 状态机 + Omaha 三段式 + OkHttp/Okio + AtomicFile + Zip Slip 防护）、口令匣、守护日志、抽查截图、指令包验签、UI-SPEC 界面语言、00:05 固定闹钟、Worker 契约自检与五页模拟器截图哈希断言全部保持；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
+Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；拦截链路（相对锁 + 六条台词轮换 + 形象视频位）、权限全要集中页九项、热更新三类包、口令匣、守护日志、抽查截图、指令包验签、00:05 固定闹钟、Worker 契约自检与五页模拟器截图哈希断言全部保持；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
 
 ## 真机验证清单（本版待验，总工配合）
 
-1. 从 Releases 页下载本版 APK，覆盖安装 v0.1.17（不卸载、不清数据），确认日志 / 口令匣 / 豁免 / 媒体缓存 / `filesDir/hotupdate/` / 权限确认态全部保留。
-2. 注入同值密钥后（本地 `local.properties` 或 CI 环境变量 `ANSHOU_UPLOAD_SIGN_KEY` 重新构建），验「热更新检查 / 规则包版本 / 通道状态」显示已配置；未注入密钥的构建应显示「通道未就绪」、不联网、本地版本不变。
-3. 总工侧四路实测结论已给出；真机侧验 00:05 闹钟拉取、HTTPS 回传上报与媒体包生效（六条台词轮换、形象视频位）。
-4. 邮件兜底与 ntfy 预埋端点仍未接真实账号；第 25 项真机回读与私仓归档仍需总工提供口径与权限。
+1. 从 Releases 页下载本版 APK，覆盖安装 v0.1.18（不卸载、不清数据），确认日志 / 口令匣 / 豁免 / 媒体缓存 / `filesDir/hotupdate/` / 权限确认态全部保留。
+2. 首页三卡两卡（时长 / 琳琳的话 / 当前规则 / 守护状态）人话与真值；权限不进首页。
+3. 管控宫格真图标、筛选 chip、受管红锁角标、点格子进应用详情页只读数据。
+4. 我的页两组四行与测试拦截默认隐藏；居中弹窗四处（口令导入 / 通用信息 / 两处确认）。
+5. 震动反馈与 250ms 动画；00:05 目录回传的本地日志与线上侧核对（外部实测由总工负责）。

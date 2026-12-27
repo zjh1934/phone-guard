@@ -371,6 +371,15 @@ app/
 - **密钥构建注入、不进仓库**：`app/build.gradle.kts` 读 `ANSHOU_UPLOAD_SIGN_KEY` 环境变量或 `local.properties` 生成 `BuildConfig.UPLOAD_SIGN_KEY`；`ChannelConfig.signKey()` 优先设备私有 `upload_sign_key`、否则回退构建注入值；`configured()` 收紧为 https + 密钥齐备；`status()` 与 `hot_update_no_channel` 文案改「通道未就绪（地址或签名密钥未注入）」。签名头口径、验签分层、热更新状态机、00:05 闹钟均不改。
 - **文档同步**：`docs/SERVER_DEPLOY.md` §7、`docs/ARCHITECTURE.md` §1.2、`docs/HOT_UPDATE.md` §3/§6、`docs/RELEASE_NOTES.md`（v0.1.18 正文）、`README.md` 轮次表、`STATUS.md` 全部回填总工实测结论；默认 `versionName=0.1.18` 与 Gradle 对齐。
 
+## v0.1.19 结构变化（信息架构 v2.2 样式与页面落地 / M18）
+
+- **A/F**：`colors.xml` 换设计师色板（#F5F7FA / #2563EB / #EFF6FF，新增 `text_group`）、`dimens.xml` 24dp 卡片 / 999dp 胶囊 / fab 60dp / card_padding 20 / row_padding 12 / 新增 `dialog_card_inset` 与 `touch_min_height`；新增 `bg_dialog_card.xml`，删除 `bg_sheet.xml`、`sheet_radius`、`sheet_scrim`；`MainActivity` 与 `PasscodeVaultActivity` 共四处 `makeBottomSheet` → `makeCenteredDialog`。分组标题统一 `text_group` + 15sp 加粗。
+- **B**：`page_status.xml` 重写为顶部守护状态卡 + 今日时长卡 + 琳琳的话卡 + 当前规则只读卡；新增 `LinlinWords.kt`（本地占位 + `applyDownlink()` 下发字段预留）；`MainActivity.refresh()` 删四项能力行与服务自检卡引用，守护状态改 `guard_on_duty` / `guard_resting` 人话。
+- **C**：`page_control.xml` 重写为三 chip + 4 列宫格容器；新增 `AppDetailActivity.kt`（含 `AppUsage` 按包 queryEvents 真抓今日/本周时长、`BlockHistory` 读守护日志真文件）、`activity_app_detail.xml`、`bg_lock_badge.xml`；`MainActivity` 的 `renderAppList` / `managedRow` / `showInstalledAppPicker` / `pickerRow` / `renderRules` 删除，改 `renderAppGrid()` / `gridCell()` 与 `gridFilter` 三态筛选；Manifest 注册非导出 `.AppDetailActivity`。
+- **D**：`page_mine.xml` 重写为两组四行 + 默认隐藏的测试拦截行；`setupMineRows()` 收缩为四行分发，`SHOW_TEST_INTERCEPT` 代码开关默认 false，`updateChannelConfigRow()` 删除；运维功能保留在 `SettingsDetailActivity` 各 KEY 与自动流程里，只删界面入口。
+- **I/H**：新增 `Haptic.kt`（VIBRATE 权限 + 短震/双段震）、`CatalogReport.kt`（00:05 闹钟经 `HttpsUploader` 回传目录与今日时长）、`server/worker/scripts/catalog_report_check.mjs`（CI 契约级核对）；页面切换与菜单 250ms 动画；`ChannelPull.onDailyAlarm()` 先跑 `CatalogReport.submitOnce()`。
+- **本轮未落地**：E 拦截页全屏视频 + 三角圆钮、G 蓝球定案（快照上报 / 扇形三键 / 呼吸态 / 今日守护小结页），下一轮派单处理。默认 `versionName=0.1.19` 与 Gradle、`docs/RELEASE_NOTES.md` 对齐。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。

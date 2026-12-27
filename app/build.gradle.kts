@@ -34,7 +34,7 @@ android {
         targetSdk = 35
         // 覆盖安装保数据验证时由 CI 传入不同 versionCode；发版 versionName 与 Release tag 对齐
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.18"
+        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.19"
         // 只注入值、不注入来源；密钥本体不写进仓库、不进日志、不回显
         val escapedSignKey = uploadSignKey.replace("\\", "\\\\").replace("\"", "\\\"")
         buildConfigField("String", "UPLOAD_SIGN_KEY", "\"$escapedSignKey\"")
