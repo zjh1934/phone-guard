@@ -12,7 +12,7 @@
 - **方向修正如实记**：哥哥指出 R21 没把 RekanBridge 最核心的执行面搬过来，「裸远程控制 / 操作手机」才是核心，适配度高就直接用现成轮子。R21 那个「封闭原语白名单」是我自己加的收紧，已推翻。
 - **代码**：新增 `MuseExecutor.kt`（360 行，命令面 30+ 类型、批次/取消/技能存回放/OCR 行/模板骨架/轨迹落盘）；`GuardAccessibilityService` 补手势同步执行、节点查找/点击/输入、屏幕树、同步截图、全局动作；`MuseChannel.execute` 去掉「其余一律拒绝」，非 status/program 命令过会话/熄屏/硬阻断闸门后交执行面；`tools/muse_ctl.py` 加 `act`；`examples/muse-batch.json`。
 - **文档**：`docs/MUSE_CONTROL.md` §0 补 R22 逐件对照、§5 改为「方向修正」、§6 补完整命令面与验收清单；`docs/RELEASE_NOTES.md` 顶部本版正文；README 里程碑。
-- **验证**：本地静态检查（XML 良构、资源与 R 引用、Python 语法、Kotlin 括号配平）；出包与编译走 CI，结果待回填。
+- **验证**：本地静态检查（XML 良构、资源与 R 引用、Python 语法、Kotlin 括号配平）；首次推仓 `4f6f24f` 的 CI 报 9 处编译错——新加的无障碍能力函数误落在 companion 外、MuseExecutor 用类名当实例、`execute` 缺 return；`9a19679` 三处修完后 run 52175565070 / Build debug APK success（含 Muse 契约自检），发版三 job 待收工提交触发。
 - **如实未接**：`shell*` 六类过 `MuseShellGuard` 后返回 `shell_disabled`，Shizuku 特权通道（`ShizukuBridge.kt`/`PrivilegedService.kt`/AIDL）下一轮；`ocr` 用无障碍节点文本+坐标，ML Kit 版与 NCC 模板样本库后续可替换；`WsClient.kt`/`Cbor.kt` 双通道未替换现有 Worker 队列。这些不是边界收紧。
 
 ## 上轮 R21 交付与验证（元宝主开发，2026-12-27）
