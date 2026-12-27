@@ -1,89 +1,85 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**第十四轮续跑：权限全要集中页 + 测试审查岗剩余 23 项分级修复 —— 本轮收工，停下等总工验收**
-本轮交付物：**`v0.1.15` 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.15 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.15/phone-guard-v0.1.15.apk （3,223,302 字节）
-CI run：**https://github.com/zjh1934/phone-guard/actions/runs/52070819805** （`[release]` 提交 `3719e4e` 触发）
-上一轮收工：**v0.1.14 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.14 ，run 52064219941 三 job 全绿、五页截图两两哈希不同。
+当前阶段：**第十五轮：第 25 项实测收口 + 媒体包下发客户端完整 + 通道客户端预埋 —— 本轮收工，停下等总工验收**
+本轮交付物：**`v0.1.16` 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.16 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.16/phone-guard-v0.1.16.apk （3,237,582 字节）
+CI run：**https://github.com/zjh1934/phone-guard/actions/runs/52076896996** （`[release]` 提交 `a5973a9` 触发，三 job 全 success）
+发版提交链：`f86f055`（M15 主体）→ `a5973a9`（修 CI 编译错）；**含总工审查修复 `5220397`**（已是最新不误报回滚攻击、回滚保留回滚链），该提交此前未进任何 Release，本轮已带上。
+上一轮收工：**v0.1.15 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.15 ，run 52070819805 三 job 全绿。
 
-## 本轮做了什么
+## 本轮三件事逐项结果
 
-### 1. 权限全要集中页：九项一页收口（按顺序先做）
+### 1. 第 25 项收口：自启动 / 后台保活真实读数 —— 读不到，保持降级
 
-- 核对旧权限态：状态页「四项能力」只有 Shizuku / 无障碍 / 使用情况访问 / 设备管理员，规则页只有一句悬浮窗提示，**九项从未集中在一页逐项要齐**。
-- 新增「我的 → 权限全要」独立二级页（`PermissionHub.kt` / `PermissionHubActivity.kt` / `activity_permission_hub.xml`）：九项 = 无障碍服务、使用情况访问、设备管理员、通知、悬浮窗（显示在其他应用上层）、精确闹钟、忽略电池优化、自启动/后台保活引导、查询已装应用；每项 = 真实状态胶囊「已开 / 未开 / 待确认」+ 一句人话用途 + 按 **REDMI K80（HyperOS）实际路径**写的找法 + 「去开启」直达对应系统设置页。
-- **回来自动刷新**：`PermissionHubActivity.onResume` 与 `MainActivity.onResume` 现场重读系统状态；「我的」页权限行副标题同步「N / 9 项已开」；九项全开时总览显示「全部开齐」并切换人话说明，整页绿胶囊完成态。
-- 状态全部由平台 API 实读：`Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` + 进程内服务实例、`AppOpsManager.OPSTR_GET_USAGE_STATS`、`DevicePolicyManager.isAdminActive`、`POST_NOTIFICATIONS` / `NotificationManagerCompat`、`Settings.canDrawOverlays`、`AlarmManager.canScheduleExactAlarms`、`PowerManager.isIgnoringBatteryOptimizations`、`QUERY_ALL_PACKAGES` 授权 + `getInstalledApplications(0)` 实读校验；Manifest 新增 `POST_NOTIFICATIONS` 与 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`。
-- **交互口径借鉴成熟开源 / 官方方案，不手搓**：Android 官方「请求特殊权限」（intent 跳系统设置 + `onResume` 复检，`ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 官方示例）、「请求运行时权限 / 应用权限最佳做法」（Android 13+ 通知先弹系统授权框，拒绝后优雅降级并允许去设置页）、[getActivity/XXPermissions](https://github.com/getActivity/XXPermissions)（Apache-2.0，国产 ROM 入口差异、候选 intent 逐级回落到 `ACTION_APPLICATION_DETAILS_SETTINGS`）、AndroidX `NotificationManagerCompat`、小米官方「后台自动启动」支持页与 HyperOS 后台保活清单。全文见 `docs/PERMISSIONS.md`。
-- **自启动/后台保活**：HyperOS 无三方应用可读的系统开关 API，本页按「HyperOS 路径引导 + 用户确认」计入，卡上明写「系统不提供读取这个开关的接口，开好后请点『我已开好』确认」，确认态存设备私有 `SharedPreferences(permission_hub)`，**不把确认态冒充系统读数**。缺权限时按既有逻辑优雅降级，不阻塞使用。
-- 界面沿用 UI-SPEC：白胶囊底栏、大圆角白卡、36dp 图标块、状态胶囊、`bg_small_button` 小键、顶部圆形返回；文案人话，不做全宽大按钮、不做主动锁机动作。
+- **先调研再定案**：按派单先查 Shizuku / 系统授权口径在 REDMI K80（HyperOS）上能否真实读到自启动与后台保活状态，借鉴 Shizuku 官方 API、小米开发者平台文档与成熟开源方案（XXPermissions、App Manager、AppOps、MIUI-autostart、Thanox、Canta、awesome-shizuku），不手搓私有读数。调研报告落 `/data/workspace/shizuku_autostart_research.md`（沙盒外置，不进仓库），结论写入 `docs/PERMISSIONS.md` §五。
+- **结论**：小米公开面只有 `miui.intent.action.OP_AUTO_START` 跳转入口，没有状态查询 API；Shizuku 以 ADB 启动只把身份提升到 shell（UID 2000），不自动获得 `miui.permission.READ_AND_WIRTE_PERMISSION_MANAGER` 私有权限；HyperOS 3 权限管理服务 1.9.2 已把「保持自启动」迁到 `PermissionConfigSharePref` / 云端白名单，旧 `suggestAccept` 位不再被消费；最近任务锁无公开状态 API。**Shizuku 可用也不能普遍真实读取小米自启动、省电档位与最近任务锁**，只能读到特权身份与 AOSP 相邻状态。
+- **因此保持降级**：不撤「我已开好」确认态、不伪造读数、不把确认态冒充系统读数；权限页第 8 项仍按「HyperOS 路径引导 + 用户确认」计，卡上明写「系统不提供读取这个开关的接口」，`SharedPreferences(permission_hub).autostart_confirmed` 语义不变。
+- **落地**：新增 `AutostartProbe.kt` 与权限页「接口实测」键（逐项结果写守护日志，只作诊断、不改确认态）；`PermissionHub` / `PermissionHubActivity` / `strings.xml` 补实测文案；`scripts/probe_autostart.sh` 在 CI 官方模拟器逐条试接口并输出 `::notice::item25`；`docs/PERMISSIONS.md` §五写清逐项依据与来源清单。
 
-### 2. 测试审查岗剩余 23 项分级修复
+#### 第 25 项实测结论：试了哪些接口、结果是什么
 
-- 分级口径（按派单）：**会崩 / 会漏拦 / 数据错 = 高；体验与边界 = 中；文案与小瑕疵 = 低**。28 项清单中 01–05 已在 v0.1.9 修完（口令强校验、主线程回投、固定 00:05 精确闹钟、真实管控模式、自动识别排除通道），本轮处理其余 **06–28 共 23 项**：高 10 / 中 10 / 低 3；**已修 22 项、未修 1 项**（逐项结果见下表）。
-- 全部借鉴成熟开源 / 平台现有 API 口径（OkHttp/Okio 流式 I/O、Android 官方 Loading Large Bitmaps、官方特殊权限与运行时权限工作流、XXPermissions 回落、平台 `SimpleDateFormat` 局部实例与串行化写入），不手搓奇怪流程，未新增第三方依赖。
+| 接口 / 方案 | 结果 | 能否当小米自启动读数 |
+|---|---|---|
+| Shizuku 官方 `pingBinder()` / `getUid()` / `checkSelfPermission()` / `isPreV11()` | 能读 Binder 存活与身份：ADB 启动 shell UID 2000，root 为 0；`checkSelfPermission` 只表示客户端是否被 Shizuku 授权 | 否。UID 2000 不自动获得小米 signatureOrSystem 私有权限 |
+| `ShizukuBinderWrapper` + `SystemServiceHelper.getSystemService("package")` | 官方能力是以 shell/root 身份做远程 Binder 调用（demo 示例 `grantRuntimePermission`） | 否。Shizuku SDK 无官方封装 `dumpsys`/`cmd` 执行，也不提供厂商开关读数 |
+| UserService / rish 里执行 `dumpsys` / `cmd` / `content` | 可执行（shell/root 身份），但 `dumpsys` 是诊断输出、格式不保证兼容 | 否。只证明 AOSP/包状态，不能证明小米 UI 开关 |
+| `content://com.lbe.security.miui.permmgr` 私有 provider（旧 `suggestAccept` 位 / `1<<14`） | 受 `miui.permission.READ_AND_WIRTE_PERMISSION_MANAGER` 保护；HyperOS 3 新调度器不再消费 `suggestAccept` | 否。shell 通常被拒；root 读到的只是遗留位，跨版本失真 |
+| `AutoStartProvider` / `miui.securitycenter.provider` | 未找到 AOSP、小米公开文档或成熟 Shizuku 项目将其作为受支持 API 的证据 | 否。不据此拼装 `Settings.Secure` 键 |
+| `PowerManager.isIgnoringBatteryOptimizations()` | **能读**：AOSP Doze 电池优化白名单（本页第 7 项在用） | 否。不等价于小米「省电无限制」档位 |
+| `AppOpsManager` 的 `RUN_IN_BACKGROUND` / `RUN_ANY_IN_BACKGROUND` 与 `cmd appops get <pkg>` | **能读**：AOSP 后台运行限制；公开 SDK stubs 不含 `@hide` 的 `OPSTR_*`，客户端用 AOSP 官方 op 字符串调 `checkOpNoThrow(String,uid,pkg)` | 否。不是安全中心自启动开关镜像；`OPSTR_BOOT_COMPLETED` 非可移植授权位 |
+| `getAppStandbyBucket()` / `dumpsys deviceidle whitelist` / `dumpsys package` | **能读**：待机分桶、Doze 白名单、清单接收器与包状态 | 否。瞬时/诊断状态，不证明省电档位或任务锁 |
+| 最近任务锁（防一键清理） | **无公开状态 API**，小米支持页只给用途与设置路径 | 否。screen pinning 回调不是该锁 |
+| 小米官方 `miui.intent.action.OP_AUTO_START` / 自启动管理页 | 只是**跳转入口**，跳成功不代表用户已切换，也不提供 `isEnabled` | 否。仅用于「去开启」 |
 
-### 23 项分级表与逐项修复结果
+**CI 实测依据**（`emulator-screenshots` job 注解可见 5 条 `item25` notice）：`getprop ro.miui.ui.version.name` 为空（非 MIUI/HyperOS）；`pm list packages` 未见 `com.miui.securitycenter` / `com.lbe.security.miui.permmgr`；`content query` 私有 provider 报 `Could not find provider: com.lbe.security.miui.permmgr`；`cmd appops get RUN_IN_BACKGROUND` 为 `No operations. Default mode: allow`；环境标注为 AOSP `android-35;google_apis;x86_64` 模拟器。**该镜像非 HyperOS，只作接口存在性/权限边界依据，不冒充 REDMI K80 真机读数**；真机结论以总工实测与小米/Shizuku 官方资料为准。脚本其余探针项同样以 `::notice::item25` 输出，但 CI 日志正文在本沙盒被出站策略 403 拒绝，未逐行复核。
 
-| 编号 | 级别 | 问题 | 结果 | 落点 / 未修原因与留待 |
-|---|---|---|---|---|
-| 06 | 高 | 每个窗口事件 `queryIntentActivities` 解析默认桌面，IPC 拖慢判定且有漏拦风险 | **已修** | `GuardEngine.homePackages()` 60 秒进程内缓存；新增 `refreshHomePackages()` 由 `onServiceConnected` 预热 |
-| 07 | 高 | 今日时长读取走 `SelfCheck.read()`，触发 Shizuku binder ping 与存活状态写入（事件链路副作用） | **已修** | `UsageStatsReader` 改调无副作用的 `SelfCheck.usageStatsGranted()`；三个 SelfCheck 状态函数改 public 复用 |
-| 08 | 高 | `GuardRules.todayMinutes()` 的 30 秒缓存不缓存 null，权限未开时每事件重扫 `UsageEvents` | **已修** | 缓存含 null 结果，`save()` 仍照常清缓存 |
-| 09 | 高 | `verifyStage()` 对清单文件 `readBytes()` 整文件进内存，媒体包大视频会 OOM | **已修** | 新增 `sha256Hex(File)`（Okio `HashingSource` 流式），清单校验改流式摘要 |
-| 10 | 高 | 包体 `httpGet()` 返回 `ByteArray`，整个 zip 进内存 | **已修** | 新增 `httpGetToFile()` 流式落盘 `download.zip`；`applyZip/applyLocalZip/readZipEntry/unzipStage` 改文件源，共用同一验签解压状态机 |
-| 11 | 高 | 应用清单 digest 用含生成时间戳的 `report.hashCode()`，每次刷新都判定变化、日志刷屏并重复写待回传文件 | **已修** | `stableDigest()` 只由已装清单 / 自动识别结果 / 排除名单决定 |
-| 12 | 高 | `LocalLog` 单例 `SimpleDateFormat` 非线程安全 + 多线程 `appendText` 无锁 | **已修** | 格式局部创建、写操作 `synchronized(writeLock)` 串行化 |
-| 13 | 高 | `PasscodeVault` / `ReportExporter` 单例 `SimpleDateFormat` 并发时间文案错乱 | **已修** | 改为每次局部创建 `dateFmt()` / `timeFmt()` / `stampFmt()` / `isoTmp()` |
-| 14 | 高 | 回滚生效失败仍删除 `staging-rollback`，现场丢失难排查 | **已修** | 仅在生效成功时删除；失败保留现场并写守护日志 |
-| 15 | 高 | 口令导入异常原因把整行原文回显（可能是口令文本，违反凭据不回显） | **已修** | 只写行号与「格式或防伪编码不符（原文不回显）」 |
-| 16 | 中 | `ACTION_USAGE_ACCESS_SETTINGS` 用 `Uri.fromParts` 不定位本应用 | **已修** | 改 `package:<包名>`，跳不通回落全局使用情况访问页；`open()` 返回是否成功 |
-| 17 | 中 | OkHttp `callTimeout` 20 秒对大媒体包不足 | **已修** | 总时长 3 分钟，连接/单次读超时仍 10 秒 |
-| 18 | 中 | 回传导出后台完成后 Activity 已结束仍弹系统分享 chooser | **已修** | 主线程回调先判 `isFinishing/isDestroyed`，文件生成与分享结果口径分开 |
-| 19 | 中 | `buildReport()` 循环内反复读 `exclusions()` SharedPreferences | **已修** | 循环外只读一次 |
-| 20 | 中 | 拦截页媒体包形象图 `decodeFile` 不采样，大图 OOM 风险 | **已修** | `decodeSampled()` 按官方 Loading Large Bitmaps 口径 `inSampleSize` 采样；解码失败保留固定层占位图 |
-| 21 | 中 | 压缩 assets 音频每次拦截重复复制到 cache | **已修** | `resolveAudio()` 已有非空缓存直接复用 |
-| 22 | 中 | 部分定制 ROM 无目标权限页时跳设置页抛异常、成死键 | **已修** | `intentsFor()` 候选列表 + `resolveActivity` 逐个尝试 + 应用详情页兜底 + 人话失败提示 |
-| 23 | 中 | 回传 JSON `usage_permission_granted` 由 `minutes != null` 推断，权限已开但读取失败会误报 | **已修** | 改读 `SelfCheck.usageStatsGranted(context)` 真实状态 |
-| 24 | 中 | `LocalLog.summary()` 的「最近 20 条」是按层拼接后的尾部，不是全局最近 | **已修** | 按行首时间戳跨层排序后 `takeLast(recentLimit)` |
-| 25 | 中 | 自启动/后台保活真实系统开关读数 | **未修（按降级实现）** | **原因**：HyperOS 无三方应用公开读取接口，需系统签名/特权通道；若伪造读数会造成数据错，违反分级口径。**本轮降级**：权限页按 HyperOS 路径人话引导 +「我已开好」用户确认态，卡上明写系统不给读，确认态不冒充系统读数。**留待**：总工下发 Shizuku / 系统授权口径的轮次（M15 起），届时改为真实读数并撤掉确认态 |
-| 26 | 低 | 拦截页 / strings 注释写「固定层预置三条台词 / 1→2→3」 | **已修** | 订正为六条 `1→6→1` |
-| 27 | 低 | 规则页悬浮窗缺失提示仍指「去我的页开启无障碍」旧路径 | **已修** | 改指「我的 → 权限全要」一页开齐 |
-| 28 | 低 | 「我的」页缺权限集中入口与状态副标题 | **已修** | 新增 `mineRowPermissions` 行与 `updatePermissionRow()` 按真实状态渲染 |
+### 2. 媒体下发客户端收口 —— 完整，沿用 M13 状态机，不另起一套
 
-### 3. 文档与结构同步
+- **全链路**：`checkMedia()` / `checkAndApply(MEDIA)` → manifest 验签 → 按 `package_sha256` 取包 → `httpGetToFile()` 流式落盘 `download.zip` → 核包体 sha256 → `applyZip()` 同一 Chromium 状态机（Unzip → Verify → Install → Effect → Finish）→ `applyMedia()` 生效 → 失败 `finishFailure()` 回滚 → `ping-back errorcat=<阶段码>` 守护日志。
+- **生效动作**：`applyMedia()` 逐项核对 active 目录六条台词音频、形象图/视频，写「台词音频 N/6、形象图/视频有无、共 M 个文件」守护日志与结果；目录无有效文件即 `EFFECT` 失败并 `rollback()`。
+- **失败保留现场**：`preserveScene()` 在 `finishFailure()` 与下载摘要不符两处，清暂存前归档 `reason.txt`（type/version/stage/时间戳/文件清单）、包内 `manifest.json`、`package.sha256` 与包体副本到 `filesDir/hotupdate/<type>/failed-<version>-<时间戳>/`，只留一份、>32MB 只记摘要；不再静默删坏包。
+- **地址可配置、默认未配置、不降级为不验签通过**：配置集中在 `ChannelConfig`，`checkAndApply()` / `checkAll()` / `checkMedia()` 先查 `configured()`（只认 https://）；缺地址给人话「通道地址未配置（待总工下发），暂不能热更新（本地版本不变，不降级为不验签通过）」并写守护日志，不联网、本地版本不变；`HotUpdate.status()` 通道行用 `ChannelConfig.status()` 显示未配置态。服务端地址（Cloudflare 待哥哥注册）本轮不假装已打通。
+- **可本地导入的已签发示例媒体包**：`docs/examples/anshou-media-v0.1.16.zip`（六条短静音 mp3 + 形象 png + 形象 mp4，本工程自产素材，4,387 字节）、`.zip.sha256`、`anshou-media-v0.1.16.manifest.json`（端点形态，含真实 `package_sha256` 与独立签名）；「我的 → 导入媒体包」经 SAF 走 `importMediaZip()` → `applyLocalZip(Uri)` 64KB 流式落盘 → 同一状态机。`scripts/build_sample_media_pack.py --key` 私钥只在沙盒外置、不进仓库不回显；`scripts/verify_sample_media_pack.py` 已按 `verifyStage()` 同口径复核：**RSA/SHA256 验签、schema/type/version/有效期、files[] 8 项逐项 sha256+size、Zip Slip、sidecar 摘要、端点形态 manifest 验签全部 OK**，包体 sha256 `2a766b2e…`。包内 manifest 的 `package_sha256` 为空串（本地导入不校验该字段，完整性由签名 + files[] 保证），与网络路径端点形态 manifest 不混用，口径见 `docs/HOT_UPDATE.md` §6。
 
-- 新增 `docs/PERMISSIONS.md`（九项状态来源、官方/XXPermissions 交互口径、HyperOS 人话路径、硬约束）；`docs/UI_SPEC.md` 补权限集中页落点；`docs/RELEASE_NOTES.md` 改为 v0.1.15 正文与真机验证清单；`CODEMAP.md` 同步源码树、依赖与借鉴来源、v0.1.15 结构变化；`README.md` 里程碑、`docs/ARCHITECTURE.md` 审查岗现状同步；`app/build.gradle.kts` 默认 `versionName=0.1.15`。
+### 3. 通道客户端预埋 —— 骨架已挂 00:05，不假装服务端闭环
+
+- **配置集中一处**：`ChannelConfig.kt` 为唯一收口处（可配置地址、设备私有签名密钥、签名头常量、四个端点拼接、`configured()` / `status()`、默认未配置态）；`HttpsUploader` 与 `HotUpdate` 改读它（旧 `KEY_URL` / `KEY_SIGN_KEY` 常量保留别名），地址与密钥不进仓库、不进日志、不回显、不进回传 JSON。
+- **指令通道骨架**：`InstructionChannel` 按可配置地址预埋 OkHttp GET 与 HMAC 签名头（与热更新同一 TLS/超时/禁重定向口径），**只记响应码与守护日志，不解析响应体、不写规则、不改本地状态**。
+- **自动定时拉取接到既有固定 00:05 闹钟**：`ReportReceiver` 在 `exportScheduled()` 后调 `ChannelPull.onDailyAlarm()`（指令拉取 + `HotUpdate.checkAll()` 三类包检查），随后照常 `ReportScheduler.schedule()` 重排下一固定时刻；地址未配置时跳过并写守护日志，不报错、不崩、不降级为不验签通过。真实 HTTPS 闭环等总工下发地址后再验。
+
+### 4. 文档与结构同步
+
+`docs/PERMISSIONS.md` §五（第 25 项实测结论）、`docs/HOT_UPDATE.md` §6（媒体包客户端收口）、`docs/RELEASE_NOTES.md`（v0.1.16 正文与真机清单）、`CODEMAP.md`（源码树、十二项设置 key、十四行我的页、默认 `versionName=0.1.16`、CI job3 探针、v0.1.16 结构变化章节）、`strings.xml` / `page_mine.xml` / `SettingsDetailActivity` / `MainActivity` 同步；`.gitignore` 补 Python 缓存与私钥防护。
 
 ## 硬约束与沿用（未改）
 
-固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据；Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；拦截链路、热更新三类包（规则 / 媒体 / 台词）、口令匣、守护日志、抽查截图、00:05 闹钟、指令包验签、UI-SPEC 界面语言全部保持；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
+固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据；Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；拦截链路、热更新三类包（TUF Canonical JSON + Chromium 状态机 + Omaha 三段式 + OkHttp/Okio + AtomicFile + Zip Slip 防护）、权限全要九项、口令匣、守护日志、抽查截图、指令包验签、UI-SPEC 界面语言、同签名同包名覆盖安装前提全部保持；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
 
 ## keystore 备份方式（不写口令本身）
 
 - keystore 文件仅在沙盒外置路径 `/data/workspace/release.keystore`，口令与别名信息在沙盒外置文件 `/data/workspace/.release_signing`；二者**均未进入仓库、未回显**，且被 `.gitignore` 规则再次挡住。
 - CI 侧备份即四个 Actions Secrets（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）；Secret 为只写不可读，值不在任何日志、artifact 或 Release 说明里。
 - 长期备份要求：由用户/总工把 keystore 文件做**离线冷备**（加密 U 盘或密码管理器附件），并把 store 口令、key 口令、别名**分开保管**、不与 keystore 放同一处；需要重建 CI 时从备份重新写入四个 Secrets 即可。密钥丢失或换 keystore 即无法覆盖安装升级。
-- 公开的证书 SHA-256 指纹见 `docs/SIGNING.md`；指令包/热更新包的签名私钥仅沙盒外置，APK 内置的是**验签公钥**；回传与热更新 HMAC 密钥、口令设备 salt、口令匣数据、媒体缓存与 `filesDir/hotupdate/` 只存设备私有配置 / 应用私有目录，不回显、不进仓库、不进日志导出与回传 JSON。
+- 公开的证书 SHA-256 指纹见 `docs/SIGNING.md`；指令包/热更新包的签名私钥仅沙盒外置（`/data/workspace/.command_private_key.pem`），APK 内置的是**验签公钥**；回传与热更新 HMAC 密钥、口令设备 salt、口令匣数据、媒体缓存与 `filesDir/hotupdate/` 只存设备私有配置 / 应用私有目录，不回显、不进仓库、不进日志导出与回传 JSON。
 
 ## 已验证（本轮）
 
-- **CI 实跑**：`[release]` 提交 `3719e4e` 推送 → run **52070819805 三 job 全 success**：`build-debug-apk`（新增 Kotlin 代码通过 Gradle/Kotlin 编译，debug artifact 3,682,371 字节）、`release`（签名 Secrets 校验、keystore 还原、`assembleRelease`、`apksigner verify`、同签名同包名比对、从 `v0.1.14` 递增 `v0.1.15` 打 tag、创建 Release 并上传签名 APK 3,223,302 字节）、`emulator-screenshots`。
-- **模拟器与截图**：`emulator-screenshots` job 完成 v0.1.9 撞图核实、官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、`wait_home()` 就绪探测、四页切页与 `screencap`、拦截页 force-stop 重截、**五图两两哈希不同断言通过**，artifact `phone-guard-v0.1.15-screenshots`（994,165 字节）与五张 Release 附件挂载：status 305,009 / control 169,402 / instructions 132,126 / mine 254,862 / intercept 190,233 字节。五张 sha256 notice 各不相同（status `72cd661a…`、control `539425a0…`、instructions `22c87219…`、mine `684b74cb…`、intercept `0c08984b…`）。这证明官方模拟器内可安装启动本版签名 APK、四页渲染与拦截页拉起链路，**不等于**真机权限页逐项行为与覆盖安装保数据已验证。
-- **静态**：XML 良构、`@string` / `R.id` / `R.string` 引用一致性检查通过；代码中未出现凭据、密钥、口令明文与签名材料；`.gitignore` 防护沿用。
-- **沿用已验证**：v0.1.14 及之前各版已发布；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通；v0.1.14 run 52064219941 三 job 全绿与五页截图两两不同。
+- **CI 实跑**：run **52076896996 三 job 全 success**（提交 `a5973a9` 带 `[release]`）：`build-debug-apk`（新增 Kotlin 全通过 Gradle/Kotlin 编译，debug artifact 3,695,919 字节）、`release`（签名 Secrets 校验、keystore 还原、`assembleRelease`、`apksigner verify`、同签名同包名比对、从 `v0.1.15` 递增 `v0.1.16` 打 tag、创建 Release 上传签名 APK 3,237,582 字节）、`emulator-screenshots`。首轮 run 52076642179 因 `AutostartProbe` 引用了公开 SDK stubs 不含的 `@hide` `OPSTR_*` 常量而编译失败（`Unresolved reference`），已改用 AOSP 官方 op 字符串修复并重发，失败 run 未发版、未打 tag。
+- **五页截图核验**：官方 `android-35;google_apis;x86_64` 镜像装本版签名 APK、切四页、拦截页 force-stop 重截；**五图两两哈希不同断言通过**，artifact `phone-guard-v0.1.16-screenshots`（1,008,492 字节）与五张 Release 附件挂载：status 305,612 / control 168,703 / instructions 130,756 / mine 265,952 / intercept 194,013 字节；sha256 notice 各不相同（status `c9ea5163…`、control `a22d9aff…`、instructions `93ead9ed…`、mine `0e3df0ad…`、intercept `ee44b691…`）；v0.1.9 撞图核实步骤亦通过。这证明官方模拟器内可安装启动本版签名 APK、四页渲染与拦截页拉起链路，**不等于**真机权限页九项/媒体包导入/覆盖安装保数据已验证。
+- **第 25 项 CI 实测**：截图 job 跑 `scripts/probe_autostart.sh`，注解可见 5 条 `item25` notice（AOSP 镜像无 MIUI 属性、无厂商权限组件、私有 provider 不存在、appops 默认 allow、环境说明），与「读不到、保持降级」结论一致。
+- **示例媒体包离线复核**：`scripts/verify_sample_media_pack.py` 与服务端形态 manifest 验签全部通过（见上文三件事第 2 项）。
+- **静态**：XML 良构、`@string` / `R.string` / `R.id` 引用一致性、脚本 `bash -n` 与 `py_compile`、workflow YAML 可解析；凭据、密钥、口令明文与签名材料零命中；工作区提交后干净。
+- **沿用已验证**：v0.1.15 及之前各版已发布；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通；v0.1.15 run 52070819805 三 job 全绿与五图两两不同。
 
 ## 未验证（本轮）
 
-- **真机待验**：权限集中页九项在 REDMI K80（HyperOS）真机逐项「去开启」路径、返回自动刷新、全绿完成态；通知系统授权框与拒绝后回落；九项状态的真机读数；覆盖安装 v0.1.14 保数据（不卸载、不清数据，含日志 / 口令匣 / 豁免 / `filesDir/hotupdate/`）；热更新真机下载/验签/回滚与大媒体包不 OOM；清单见 v0.1.15 Release 正文。
-- **截图画面内容未由我在沙盒复核**：Release 附件下载端点在本沙盒被出站策略拒绝，只从 API 读到文件名、字节大小与 CI notice 里的 sha256；第三方视角由总工在 Release 附件验收。五图两两哈希不同已由 CI 断言。
-- **未修与通道类**：第 25 项自启动真实系统读数按降级实现（原因与留待轮次见上表）；服务端三个热更新端点、可导入的已签发示例 zip、自动定时拉取、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务、听本中继网络闭环、服务端签发口令验签、真实 HTTPS 回传闭环均未接入；地址缺失不降级为不验签通过。
+- **真机待验**：REDMI K80（HyperOS）上权限页第 8 项「接口实测」逐项结论与九项直达/回页刷新/全绿完成态；「导入媒体包」导入示例包后六条台词轮换、媒体层摘要、失败现场 `failed-*/`；覆盖安装 v0.1.15 保数据（不卸载不清数据，含日志 / 口令匣 / 豁免 / 媒体缓存 / `filesDir/hotupdate/`）；00:05 闹钟触发时守护日志「地址未配置，跳过」且不报错；坏包/改签名/`../` 路径/过期包被拒与 `ping-back errorcat`。清单见 v0.1.16 Release 正文。
+- **截图画面内容未由我在沙盒复核**：Release 附件与 Actions 日志下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名、字节大小与 check-run 注解里的 sha256 / `item25` notice；第三方视角由总工在 Release 附件验收。五图两两哈希不同已由 CI 断言。
+- **未打通项**：服务端三个热更新端点（Cloudflare 地址待哥哥注册 / 总工下发）、真实 HTTPS 上报与指令闭环、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务、听本中继网络闭环、服务端签发口令验签；地址缺失不降级为不验签通过，客户端骨架与状态机已完整落地。
 - **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`SCHEDULE_EXACT_ALARM` 被撤销时退回固定窗口；Actions v4 系 Node 20 弃用告警仍在，仅告警。
 
 ## 下一步（等总工验收，不自行开下一轮）
 
-1. 真机按 v0.1.15 Release 正文清单逐项验证，重点权限集中页九项直达与回页刷新、全绿完成态、覆盖安装保数据；总工从 Release 附件做五页截图第三方视角验收。
-2. 总工下发通道地址与已签发示例包后，验收三类包真实下发闭环；可把自动定时拉取接到既有固定 00:05 闹钟。
-3. 第 25 项（自启动真实读数）留待总工下发 Shizuku / 系统授权口径的轮次（M15 起）处理；其余审查项本轮已结清。
-4. 接听本中继个性化音频下发、服务端签发验签与云端口令下发、HTTPS 真实上报闭环。
-5. 任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
+1. 真机按 v0.1.16 Release 正文清单逐项验证，重点第 25 项接口实测结论、示例媒体包导入全链路、覆盖安装保数据、00:05 缺地址跳过；总工从 Release 附件做五页截图第三方视角验收。
+2. 总工下发通道地址（Cloudflare 注册后）与已签发示例包后，验收 `{base}/hotupdate/manifest/{type}`、`{base}/hotupdate/package/{sha256}`、指令拉取与 HTTPS 上报真实闭环；`InstructionChannel` 的响应体解析 / 验签 / 规则落地届时接入。
+3. 任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
