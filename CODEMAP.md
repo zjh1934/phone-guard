@@ -12,6 +12,9 @@ phone-guard/
 ├── docs/ARCHITECTURE.md           详细架构、签名规范、链路与里程碑
 ├── docs/RELEASE_NOTES.md          CI 发版时使用的 Release 正文（本版变化 + 真机验证清单）
 ├── docs/UI_SPEC.md                界面规格：24dp 卡片 / 图标块 / 状态胶囊 / 间距字号 / 禁止项
+├── docs/IA-DRAFT.md              信息架构定稿 v2（含 v2.1 修订）：根本定位、全局结构、四页定案、蓝球定案、拦截页全屏视频、落地顺序
+├── docs/IA-DETAIL.md             二级 / 三级页逐页设计：口令匣、特权口令、权限全要、关于、应用详情、今日守护小结、首次引导、拦截页三角圆钮
+├── docs/ia-preview.html           IA 各页 HTML 预览（总工随仓库补上）
 ├── docs/COMMAND_PACKET.md         签名指令包格式、规范化签名串、端侧处理顺序
 ├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长、HMAC 强校验段、页面行为与验收
 ├── docs/INTERCEPT_MEDIA.md        拦截页媒体分层、六条台词与视频位、媒体包同名覆盖与下发接口
