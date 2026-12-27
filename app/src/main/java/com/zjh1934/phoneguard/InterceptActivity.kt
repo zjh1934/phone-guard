@@ -1,6 +1,7 @@
 package com.zjh1934.phoneguard
 
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -81,12 +82,19 @@ class InterceptActivity : AppCompatActivity() {
         val portrait = findViewById<ImageView>(R.id.interceptPortrait)
         val video = findViewById<VideoView>(R.id.interceptVideo)
         val hint = findViewById<TextView>(R.id.interceptStageHint)
+        // 媒体包形象图热更新优先，无包时保持 APK 内置固定层图
+        InterceptMedia.hotPortraitImage(this)?.let { img ->
+            runCatching { portrait.setImageBitmap(BitmapFactory.decodeFile(img.absolutePath)) }
+        }
         if (stage != null) {
-            val personalized = stage.layer == InterceptMedia.LAYER_VIDEO_DELIVERY
             portrait.visibility = View.GONE
             video.visibility = View.VISIBLE
             hint.setText(
-                if (personalized) R.string.intercept_stage_video else R.string.intercept_stage_fixed_video,
+                when (stage.layer) {
+                    InterceptMedia.LAYER_MEDIA_PACK -> R.string.intercept_stage_media_pack
+                    InterceptMedia.LAYER_VIDEO_DELIVERY -> R.string.intercept_stage_video
+                    else -> R.string.intercept_stage_fixed_video
+                },
             )
             val fallback = {
                 video.visibility = View.GONE
@@ -105,7 +113,11 @@ class InterceptActivity : AppCompatActivity() {
                 LocalLog.write(
                     this, LocalLog.Layer.GUARD,
                     "拦截页：形象区播放" +
-                        (if (personalized) "个性化视频下发" else "固定层预置视频") +
+                        (when (stage.layer) {
+                            InterceptMedia.LAYER_MEDIA_PACK -> "媒体包热更新视频"
+                            InterceptMedia.LAYER_VIDEO_DELIVERY -> "个性化视频下发"
+                            else -> "固定层预置视频"
+                        }) +
                         " ${stage.file.name}",
                 )
             }.onFailure {

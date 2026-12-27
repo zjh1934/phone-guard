@@ -1,102 +1,78 @@
-# 安守 拦截页媒体包格式与下发接口（v0.1.8 骨架 / v0.1.10 固定层台词轮换与视频位）
+# 安守 拦截页媒体包格式与下发接口（v0.1.8 骨架 / v0.1.10 轮换 / v0.1.11 热更新）
 
-拦截页骨架：**全屏琳琳形象区 + 台词文字区 + 三按键**（申请解锁 / 打开口令匣 / 知道了）。媒体分三层，固定层三条台词音频与形象视频的播放逻辑、轮换与降级已在 v0.1.10 接通；**音频/视频文件由总工稍后经仓库下发**，网络下发接口仍只在 `docs` 与代码中预留。
+拦截页：**全屏琳琳形象区 + 台词文字区 + 三按键**（申请解锁 / 打开口令匣 / 知道了）。媒体分层与六条台词的播放逻辑、轮换、降级已落地；**统一热更新格式、版本号、清单与下发接口以 `docs/HOT_UPDATE.md` 为准**（本文件保留媒体层语义与文件名约定）。音频/视频二进制文件可由媒体包热更新下发，不发版也能换；也可由总工经仓库放到 `app/src/main/assets/media/fixed/` 随 APK 预置。
 
-## 1. 三层媒体
+## 1. 分层与优先级
 
 | 层 | 标识 | 落点 | 当前状态 |
 |---|---|---|---|
-| 固定层预置 | `fixed` / `fixed_video` | APK 内 `res/drawable/ic_linlin_placeholder.xml`（蓝色圆形底 + 简化人像轮廓）、`res/values/strings.xml` 的 `intercept_line_1/2/3`（三条台词）、**`app/src/main/assets/media/fixed/`** 的三条音频与一条视频下发位 | **已落地逻辑**：三条台词与音频槽位按 1→2→3→1 轮换；有固定层视频播视频，无视频显示固定层图；音频文件缺失静默。文件由总工经仓库下发，本轮不放二进制素材 |
-| 个性化音频缓存 | `personalized_audio_cache` | `filesDir/media/audio/`，扩展名 `.mp3/.m4a/.aac/.ogg/.wav` | **已落地**：与固定层**同名文件优先于固定层音频**；音频经**听本中继**下发，网络闭环下轮接 |
-| 个性化视频下发 | `personalized_video_delivery` | `filesDir/media/video/`，扩展名 `.mp4/.webm/.3gp` | **已落地**：有文件则由 `VideoView` 覆盖形象区并循环播放；播放失败自动回固定层图并写守护日志。下发、验签、回滚下轮接 |
+| 固定层预置 | `fixed` / `fixed_video` | APK 内 `res/drawable/ic_linlin_placeholder.xml`、`res/values/strings.xml` 的 `intercept_line_1..6`、**`app/src/main/assets/media/fixed/`** 的六条音频与一条视频下发位 | 已落地逻辑：六条台词与音频槽位按 1→6→1 轮换；有固定层视频播视频，无视频显示固定层图；音频文件缺失静默 |
+| **媒体包热更新（v0.1.11）** | `media_pack` | `filesDir/hotupdate/media/active/`（下载→验签→解压→切换，失败回滚 `previous`） | **已落地**：六条音频 `line_01..06.mp3`、形象图 `linlin_portrait.png`（或 `.jpg`）、形象视频 `linlin_portrait.mp4` 同名覆盖，无需发版 |
+| 个性化音频缓存 | `personalized_audio_cache` | `filesDir/media/audio/`，扩展名 `.mp3/.m4a/.aac/.ogg/.wav` | 已落地：听本中继下发预留，同名文件低于媒体包、高于固定层 |
+| 个性化视频下发 | `personalized_video_delivery` | `filesDir/media/video/`，扩展名 `.mp4/.webm/.3gp` | 已落地：有文件则由 `VideoView` 覆盖形象区并循环播放；失败自动回固定层图 |
+
+**选层顺序**：形象区 `媒体包视频 > 个性化视频下发 > 固定层预置视频 > 固定层预置图`；台词音频 `媒体包同名 > 个性化缓存同名 > 固定层预置 > 静默`；台词文字 `台词包六条 > 固定层 intercept_line_N`。无视频显示图、无音频静默、无台词包用固定层文字；任一层缺失都不影响拦截页的查看与申请。
 
 **固定层预留位**（`app/src/main/assets/media/fixed/`，文件名写死，见同目录 `README.md`）：
 
 | 文件名 | 用途 | 对应代码 |
 |---|---|---|
-| `line_01.mp3` | 第 1 条台词音频（`rest-reminder-01`） | `InterceptMedia.FIXED_LINES[0]` |
-| `line_02.mp3` | 第 2 条台词音频（`rest-reminder-02`） | `InterceptMedia.FIXED_LINES[1]` |
-| `line_03.mp3` | 第 3 条台词音频（`rest-reminder-03`） | `InterceptMedia.FIXED_LINES[2]` |
+| `line_01.mp3` … `line_06.mp3` | 六条台词音频（`rest-reminder-01..06`） | `InterceptMedia.FIXED_LINES[0..5]` |
 | `linlin_portrait.mp4` | 固定层预置形象视频 | `InterceptMedia.FIXED_VIDEO_FILE` |
 
-选层顺序：形象区 `个性化视频下发 > 固定层预置视频 > 固定层预置图`；台词音频 `个性化缓存同名文件 > 固定层预置 > 静默`。每次拦截 `selectLine()` 推进一次轮换（游标存设备私有 `SharedPreferences(intercept_media)`），台词文字与音频共用同一条目；**文件未下发时台词照常显示、音频静默**，不报错、不发声。页面下方一行人话摘要（`intercept_media_state`）说明形象层、台词序号与音频状态；各层事件写守护层日志。
+媒体包同名文件（见 `docs/HOT_UPDATE.md` §2.3）在 `filesDir/hotupdate/media/active/` 里，优先级更高；台词轮换游标存设备私有 `SharedPreferences(intercept_media)`，每次拦截 `selectLine()` 推进一次，台词文字与音频共用同一条目。页面下方 `intercept_media_state` 显示「形象层 · 台词第 N 条 · 音频状态」人话摘要；各层事件写守护层日志。
 
-端侧落点：`InterceptMedia.kt`（三条清单 `FIXED_LINES`、`selectLine()`、`dialogueText()`、`audioState()`、`stageVideo()`、`stageLayer()`、`playLineAudio()`、`releasePlayer()`、`layerSummary()`；`MediaDelivery` 对象留接口）、`InterceptActivity.kt`（台词轮换只推进一次、`bindMediaLayers()` 形象区绑定与失败回退）、`activity_intercept.xml`（`interceptStage` / `interceptPortrait` / `interceptVideo` / `interceptStageHint`）。
+端侧落点：`InterceptMedia.kt`（六条 `FIXED_LINES`、`selectLine()`、`dialogueText()`、`audioState()`、`stageVideo()`、`hotPortraitImage()`、`playLineAudio()`、`releasePlayer()`、`layerSummary()`）、`HotUpdate.kt`（媒体包文件读取与流水线）、`InterceptActivity.kt`（一次轮换 + 形象区绑定与失败回退）、`activity_intercept.xml`。
 
-## 2. 媒体包格式 `anshou.media.v1`
+## 2. 媒体包 `anshou.media.v1`
 
-一个媒体包 = 一份 **manifest JSON** + 若干媒体文件；manifest 与文件都按内容摘要（`sha256`）寻址，便于缓存去重。`fixed` 段声明固定层三条台词与视频位（**经仓库下发**，不走网络 manifest 覆盖）；`audio` / `video` 段为个性化下发预留。示范（示例摘要为占位，不是真实素材）：
+媒体包是 `docs/HOT_UPDATE.md` 三类包之一，manifest 信封（`schema` / `type=media` / `version` / `issuedAt` / `ttlHours` / `package_sha256` / `files[]` / `payload` / `signature` / `key_id`）与规范化签名串、zip 包体、逐文件 sha256 清单、版本单调与失败回滚均按该文档执行。
+
+`payload` 可带媒体语义摘要（示例，签名与摘要均为占位）：
 
 ```json
 {
   "schema": "anshou.media.v1",
-  "version": 1,
-  "issuedAt": 1730000000000,
-  "ttlHours": 168,
-  "fixed": {
-    "channel": "repo-asset",
-    "assetDir": "assets/media/fixed/",
-    "lines": [
-      { "lineId": "rest-reminder-01", "audio": "line_01.mp3", "dialogueText": "先歇一会儿吧，别一直刷了，去干点别的也很好。" },
-      { "lineId": "rest-reminder-02", "audio": "line_02.mp3", "dialogueText": "已经刷挺久啦，站起来动一动，喝口水再回来。" },
-      { "lineId": "rest-reminder-03", "audio": "line_03.mp3", "dialogueText": "今天给自己留点时间，先把该做的事做完吧。" }
-    ],
-    "portraitVideo": "linlin_portrait.mp4",
-    "portraitImage": "ic_linlin_placeholder"
+  "type": "media",
+  "version": 3,
+  "payload": {
+    "lineIds": ["rest-reminder-01", "rest-reminder-02", "rest-reminder-03",
+                "rest-reminder-04", "rest-reminder-05", "rest-reminder-06"],
+    "portraitImage": "linlin_portrait.png",
+    "portraitVideo": "linlin_portrait.mp4"
   },
-  "audio": {
-    "file": "rest-reminder-01.mp3",
-    "sha256": "<64 hex>",
-    "mime": "audio/mpeg",
-    "durationMs": 4200,
-    "channel": "tingben-relay"
-  },
-  "video": {
-    "file": "linlin-rest-01.mp4",
-    "sha256": "<64 hex>",
-    "mime": "video/mp4",
-    "width": 720,
-    "height": 1280
-  },
-  "signature": {
-    "algorithm": "SHA256withRSA",
-    "value": "<base64>",
-    "keyId": "media-signing-01"
-  }
+  "files": [
+    { "name": "line_01.mp3", "sha256": "<64 hex>", "size": 42000 },
+    { "name": "linlin_portrait.png", "sha256": "<64 hex>", "size": 88000 },
+    { "name": "linlin_portrait.mp4", "sha256": "<64 hex>", "size": 1200000 }
+  ]
 }
 ```
 
-字段约定：
-- `schema` 固定 `anshou.media.v1`；`version` 单调递增，端侧只接受比当前缓存版本大的包，拒绝或失败时**回滚到上一版**（与规则包验签回滚同一纪律）。
-- `issuedAt` / `ttlHours` 决定有效期；过期包不落盘、不播放。
-- `fixed.channel` 写 `repo-asset`：三条台词、三条音频与形象视频由**总工经仓库下发**到 `fixed.assetDir`，随 APK 打包、无网可用，不受任何下发覆盖。`fixed.lines[]` 的 `lineId` / `audio` / `dialogueText` 与 `InterceptMedia.FIXED_LINES`、`intercept_line_1/2/3` 一一对应，顺序即轮换顺序。
-- `audio.channel` 写 `tingben-relay`：**个性化音频走听本中继下发**，落到 `filesDir/media/audio/` 缓存；台词音频播放只认本地缓存与固定层预置，不联网取。
-- `video` 为个性化视频下发，验签后落 `filesDir/media/video/`。
-- `signature` 字段本轮**预留**：`SHA256withRSA` 验签公钥/验签与发布私钥的信任根下轮接（与 `docs/COMMAND_PACKET.md` 的指令包签名体系分开，媒体包独立 keyId）。**本轮端侧不校验签名，也不下载任何文件。**
+- 端侧**实际生效以包内文件为准**，`payload` 只作审计摘要；`files[]` 逐项核对 sha256 与 size，缺文件不报错（降级到下一层）。
+- 签名 `SHA256withRSA` 用 APK 内置公钥 `assets/anshou_public_key.pem`（与指令包同一信任根），私钥不进客户端与公开仓。
+- `version` 单调递增、只接受比 `activeVersion` 大的包；切换失败或生效失败自动回滚到 `previous`。
 
-## 3. 下发接口（预留，下轮接）
+## 3. 下发接口
 
-地址来自「我的 → 回传地址」的配置（`HttpsUploader.url()`，https:// 开头，总工后续下发），与回传上报同源：
+基址来自「我的 → 回传地址」配置（只认 https://，总工后续下发），与回传上报同源：
 
 | 端点 | 方法 | 说明 |
 |---|---|---|
-| `{base}/media/manifest` | GET | 取当前媒体包 manifest；请求头带签名头，响应体为 JSON |
-| `{base}/media/file/{sha256}` | GET | 按内容摘要取媒体文件，二进制流；端侧校验 sha256 与 manifest 一致才落盘 |
+| `{base}/hotupdate/manifest/media` | GET | 取媒体包 manifest（版本号 + 文件清单 + `package_sha256`） |
+| `{base}/hotupdate/package/{sha256}` | GET | 按内容摘要取 zip 包体 |
 
-- 签名头：`X-Anshou-Signature`，值与回传上报的 HMAC 签名头同一套约定（`docs/ARCHITECTURE.md` 回传链路）；媒体包自身的 RSA 签名在 manifest 内。
-- 端侧接口落点：`MediaDelivery.manifestUrl(base)` / `fileUrl(base, sha256)` / `status(context)`；本轮 `status()` 只返回人话「通道未连接，媒体包待下发」或「通道地址已配置，媒体包下发接口下轮接」。
-- 校验顺序（下轮实现，写死口径）：`schema`/`version` → `issuedAt`/`ttlHours` → manifest RSA 验签 → 逐文件 sha256 → 落盘到对应层目录 → 更新当前版本；任一步失败即丢弃并保留上一版，失败原因写守护层日志。
-- 固定层预置不受任何下发影响；音频缓存与视频下发互不阻塞，任一层缺失都不影响拦截页的查看与申请。
+请求头 `X-Anshou-Signature` = `HmacSHA256(URL, upload_sign_key)` 的 Base64，另有 `X-Anshou-Schema: anshou.hotupdate.v1`；密钥只存设备私有配置。端侧入口 `HotUpdate.checkAndApply(context, PackType.MEDIA)` / `HotUpdate.applyLocalZip()` / `HotUpdate.rollback()`；「我的 → 热更新检查」统一触发三类包。旧 `MediaDelivery` 对象保留 `{base}/media/manifest` 与 `{base}/media/file/{sha256}` 作为听本中继个性化音频的**接口预留**，不与热更新通道混用。
 
 ## 4. 本轮范围与验收
 
-**v0.1.10 已做**：三条固定台词与音频槽位（`FIXED_LINES`）、`selectLine()` 轮换与持久化、按条目的音频解析（缓存同名 > 固定层 assets > 静默）、`MediaPlayer` 播放/自动释放/`AssetFileDescriptor` 关闭、固定层形象视频位（`assets/media/fixed/linlin_portrait.mp4` 复制到私有目录供 `VideoView` 播放）、三层选层与视频 `setOnErrorListener` 失败回退、媒体层人话摘要与守护日志、拦截页台词随轮换显示；CI 模拟器截图 `force-stop` 后重截并做五图哈希自检。
+**v0.1.11 已做**：媒体包六条台词音频与形象图/视频的同名覆盖、版本号与清单、验签解压切换回滚、媒体层摘要与守护日志、台词包六条文字覆盖、规则包名单/阈值/模式生效、CI 五页截图与撞图自检延续。
 
-**本轮未做**：三条固定音频与形象视频的**二进制文件**（总工稍后经仓库下发）、听本中继网络下发、manifest 验签与回滚、个性化台词覆盖、VIP/回执类业务；界面按键仍只做查看与申请。
+**未做**：媒体包二进制示例 zip（签名私钥不进仓库）、服务端端点（地址待下发）、听本中继网络闭环、个性化台词以外的 VIP/回执类业务；界面按键仍只做查看与申请。
 
 验收建议：
-1. 装本版 APK，连触发三次拦截（或用「我的 → 测试拦截」）：台词文字依次显示三条人话，媒体层摘要依次写「台词：第 1/2/3 条 · 音频：暂无文件，静默」；形象区显示固定层预置图与「视频素材待下发」提示，全程静默、无报错。
-2. 总工把 `line_01~03.mp3` 放进仓库 `app/src/main/assets/media/fixed/` 再发版：对应拦截应播放该条音频，媒体层摘要变「固定层预置」，守护日志有播放记录；把同名文件放进 `filesDir/media/audio/` 则优先播缓存版。
-3. 总工把 `linlin_portrait.mp4` 放进同目录再发版：形象区应循环播放视频、提示变「固定层预置视频」；删除视频或把一份 `.mp4` 放进 `filesDir/media/video/` 可分别验证回退到图 / 个性化视频优先。
-4. 三个小键：申请解锁提交申请并写指令层日志；打开口令匣进入独立页；知道了关闭拦截页。
-5. CI 截图脚本末尾打印五张图的 sha256，并断言 `intercept` 与 `mine` 哈希不同；workflow 另有一步下载 v0.1.9 五页附件做同样的撞图核实。
+1. 装本版 APK，连触发六次拦截（或「我的 → 测试拦截」）：台词文字依次显示六条人话，媒体层摘要依次写「台词：第 1…6 条 · 音频：暂无文件，静默」；形象区显示固定层图与「视频素材待下发」提示，全程静默、无报错。
+2. 「我的 → 规则包版本 / 热更新检查」显示三类包版本与文件清单；地址未下发时检查更新给「通道地址未下发，暂不能热更新（本地版本不变）」。
+3. 通道地址下发后，依次下发台词包（六句）、媒体包（六条 mp3 + png/mp4）、规则包（阈值/模式/名单）：拦截页轮换文字与音频、形象区视频、管控页阈值与名单应同步变化，无需发版。
+4. 故意改坏包内文件 sha256、`version` 回退、替换签名：包应被拒，`active` 版本与界面不变，守护日志写失败原因（**失败回滚**）；`HotUpdate.rollback()` 可手动恢复到上一版。
+5. 三个小键：申请解锁提交申请并写指令层日志；打开口令匣进入独立页；知道了关闭拦截页。

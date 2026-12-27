@@ -9,15 +9,16 @@ import java.io.File
  * 拦截页媒体三层（v0.1.8 骨架，v0.1.10 固定层台词轮换与视频位）：
  *
  * 1. **固定层预置**：APK 内自带形象图 `res/drawable/ic_linlin_placeholder.xml`、
- *    三条台词 `intercept_line_1/2/3`、三条台词音频与一条形象视频的仓库下发位
- *    `app/src/main/assets/media/fixed/`（文件由总工稍后经仓库下发，本轮只接逻辑）。
- *    无网可用，永不被下发覆盖；每次拦截按 1→2→3→1 轮换台词与音频条目。
- * 2. **个性化音频缓存**：`filesDir/media/audio/`，走听本中继下发台词音频；
- *    与固定层同名文件优先于固定层。无可用音频则静默，不报错、不发声。
- * 3. **个性化视频下发**：`filesDir/media/video/`，下发并验签落盘后覆盖形象区；失败回滚固定层。
+ *    六条台词 `intercept_line_1..6`、六条台词音频与一条形象视频的仓库下发位
+ *    `app/src/main/assets/media/fixed/`。无网可用，永不被下发覆盖；每次拦截按 1→6→1 轮换。
+ * 2. **热更新层（v0.1.11）**：媒体包 `HotUpdate.activeMediaFile()` 提供六条音频与形象图/视频的
+ *    **同名覆盖**，台词包 `HotUpdate.activeDialogueTexts()` 覆盖六条文字，不发版也能换；
+ *    规则包管名单 / 阈值 / 模式。三类包共用下载→验签→解压→切换→失败回滚流水线。
+ * 3. **个性化缓存**：`filesDir/media/audio/`（听本中继预留）与 `filesDir/media/video/`；
+ *    优先级低于热更新媒体包。无可用音频静默，不报错、不发声。
  *
- * 媒体包格式与下发接口见 `docs/INTERCEPT_MEDIA.md`；网络下发只留 `MediaDelivery` 接口定义，
- * 不联网闭环。文件缺失时：形象区显示固定层图，台词显示对应人话，音频静默。
+ * 媒体包格式与下发接口见 `docs/HOT_UPDATE.md` 与 `docs/INTERCEPT_MEDIA.md`；
+ * 文件缺失时：形象区显示固定层图，台词显示对应人话，音频静默。
  */
 object InterceptMedia {
 
@@ -25,6 +26,7 @@ object InterceptMedia {
     const val LAYER_FIXED_VIDEO = "fixed_video"
     const val LAYER_AUDIO_CACHE = "personalized_audio_cache"
     const val LAYER_VIDEO_DELIVERY = "personalized_video_delivery"
+    const val LAYER_MEDIA_PACK = "media_pack"
 
     private const val ASSET_FIXED_DIR = "media/fixed"
     private const val FIXED_VIDEO_DIR = "media/fixed"
@@ -39,11 +41,14 @@ object InterceptMedia {
 
     data class StageVideo(val file: File, val layer: String)
 
-    /** 三条固定台词，轮换顺序写死；音频文件经仓库下发到 assets/media/fixed/ */
+    /** 六条固定台词（v0.1.11），轮换顺序写死；音频可由媒体包热更新同名覆盖 */
     val FIXED_LINES = listOf(
         FixedLine("line_01.mp3", R.string.intercept_line_1, "rest-reminder-01"),
         FixedLine("line_02.mp3", R.string.intercept_line_2, "rest-reminder-02"),
         FixedLine("line_03.mp3", R.string.intercept_line_3, "rest-reminder-03"),
+        FixedLine("line_04.mp3", R.string.intercept_line_4, "rest-reminder-04"),
+        FixedLine("line_05.mp3", R.string.intercept_line_5, "rest-reminder-05"),
+        FixedLine("line_06.mp3", R.string.intercept_line_6, "rest-reminder-06"),
     )
 
     private fun prefs(context: Context) =
@@ -72,8 +77,15 @@ object InterceptMedia {
         return line
     }
 
-    /** 台词文本：本轮固定层预置（与选中音频条目对应）；个性化台词字段下发后由 manifest 覆盖 */
-    fun dialogueText(context: Context, line: FixedLine): String = context.getString(line.lineResId)
+    /** 台词文本：台词包热更新优先（六条按序号取），缺条目时回固定层预置 */
+    fun dialogueText(context: Context, line: FixedLine): String =
+        HotUpdate.activeDialogueTexts(context)?.getOrNull(FIXED_LINES.indexOf(line))
+            ?: context.getString(line.lineResId)
+
+    /** 形象图：媒体包热更新优先（png / jpg），无文件则显示 APK 内置固定层图 */
+    fun hotPortraitImage(context: Context): File? =
+        HotUpdate.activeMediaFile(context, "linlin_portrait.png")
+            ?: HotUpdate.activeMediaFile(context, "linlin_portrait.jpg")
 
     private fun fixedAssetExists(context: Context, name: String): Boolean = runCatching {
         context.assets.list(ASSET_FIXED_DIR)?.contains(name) == true
@@ -110,8 +122,11 @@ object InterceptMedia {
         }.getOrNull()?.takeIf { it.isFile && it.length() > 0 }
     }
 
-    /** 形象区选层：个性化视频下发 > 固定层预置视频 > 固定层图（无视频显示图） */
+    /** 形象区选层：媒体包热更新视频 > 个性化视频下发 > 固定层预置视频 > 固定层图（无视频显示图） */
     fun stageVideo(context: Context): StageVideo? {
+        HotUpdate.activeMediaFile(context, "linlin_portrait.mp4")?.let {
+            return StageVideo(it, LAYER_MEDIA_PACK)
+        }
         deliveredVideo(context)?.let { return StageVideo(it, LAYER_VIDEO_DELIVERY) }
         fixedVideo(context)?.let { return StageVideo(it, LAYER_FIXED_VIDEO) }
         return null
@@ -122,6 +137,7 @@ object InterceptMedia {
 
     /** 台词音频状态，供媒体层摘要与验收核对，不暴露内部键名 */
     fun audioState(context: Context, line: FixedLine): String = when {
+        HotUpdate.activeMediaFile(context, line.audioFile) != null -> "媒体包已就绪"
         File(audioCacheDir(context), line.audioFile).let { it.isFile && it.length() > 0 } -> "缓存已就绪"
         fixedAssetExists(context, line.audioFile) -> "固定层预置"
         else -> "暂无文件，静默"
@@ -131,6 +147,7 @@ object InterceptMedia {
     fun layerSummary(context: Context, line: FixedLine, stage: StageVideo?): String = buildString {
         append("形象：").append(
             when (stageLayer(context, stage)) {
+                LAYER_MEDIA_PACK -> "媒体包视频"
                 LAYER_VIDEO_DELIVERY -> "个性化视频"
                 LAYER_FIXED_VIDEO -> "固定层预置视频"
                 else -> "固定层预置图"
@@ -142,8 +159,11 @@ object InterceptMedia {
 
     private data class AudioSource(val name: String, val fd: AssetFileDescriptor?, val path: String?)
 
-    /** 本条台词的可用音频：个性化缓存同名文件 > 固定层预置 assets 文件；无文件返回 null */
+    /** 本条台词的可用音频：媒体包热更新 > 个性化缓存同名文件 > 固定层预置 assets；无文件返回 null */
     private fun resolveAudio(context: Context, line: FixedLine): AudioSource? {
+        HotUpdate.activeMediaFile(context, line.audioFile)?.let {
+            return AudioSource("媒体包/${it.name}", null, it.absolutePath)
+        }
         val cached = File(audioCacheDir(context), line.audioFile)
         if (cached.isFile && cached.length() > 0) {
             return AudioSource(cached.name, null, cached.absolutePath)

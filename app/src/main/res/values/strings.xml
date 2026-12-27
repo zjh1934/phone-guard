@@ -164,10 +164,12 @@
     <string name="mine_vault_value_expiring">未使用 %1$d 张 · %2$d 张快到期</string>
     <string name="mine_test_intercept">测试拦截</string>
     <string name="mine_test_intercept_value">验收自检：模拟命中验证拦截页</string>
+    <string name="mine_hot_update">热更新检查</string>
+    <string name="mine_hot_update_value">规则包 / 媒体包 / 台词包版本与清单</string>
     <string name="mine_about">关于</string>
     <string name="mine_about_value">安守</string>
     <string name="info_channel_body">指令通道未连接，本地功能可正常使用。</string>
-    <string name="info_rule_body">暂无规则包，当前使用本地默认设置。</string>
+    <string name="info_rule_body">三类包的版本号与文件清单如下，切换失败自动回滚；无包时使用本地默认设置。</string>
     <string name="info_about_body">中文名：安守\n包名：com.zjh1934.phoneguard\n版本：%1$s</string>
     <string name="export_subject">安守本地日志</string>
     <string name="export_chooser">分享日志</string>
@@ -233,10 +235,14 @@
     <string name="intercept_line_1">先歇一会儿吧，别一直刷了，去干点别的也很好。</string>
     <string name="intercept_line_2">已经刷挺久啦，站起来动一动，喝口水再回来。</string>
     <string name="intercept_line_3">今天给自己留点时间，先把该做的事做完吧。</string>
+    <string name="intercept_line_4">眼睛也需要休息，看看远处，放松一下。</string>
+    <string name="intercept_line_5">再刷下去时间就溜走啦，去做一件早就想做的事。</string>
+    <string name="intercept_line_6">今天已经很努力了，把手机放下，好好歇一会儿。</string>
     <string name="intercept_portrait_desc">琳琳形象位</string>
     <string name="intercept_stage_hint">琳琳形象位 · 固定层预置图，视频素材待下发</string>
     <string name="intercept_stage_video">琳琳形象 · 个性化视频</string>
     <string name="intercept_stage_fixed_video">琳琳形象 · 固定层预置视频</string>
+    <string name="intercept_stage_media_pack">琳琳形象 · 媒体包热更新视频</string>
     <string name="intercept_media_state">媒体层：%1$s</string>
     <string name="intercept_app">被拦下的应用：%1$s</string>
     <string name="intercept_reason">拦截原因：%1$s</string>
@@ -262,6 +268,10 @@
     <string name="detail_action_import">选择指令包文件</string>
     <string name="detail_action_capture">截一张图</string>
     <string name="detail_action_test">模拟一次拦截</string>
+    <string name="detail_hot_update_body">从通道拉取三类包，走下载→验签→解压→切换，失败自动回滚到上一版。</string>
+    <string name="detail_action_hot_update">检查并更新</string>
+    <string name="hot_update_running">正在后台检查三类包，完成后显示结果</string>
+    <string name="hot_update_no_channel">通道地址未下发，暂不能热更新（本地版本不变）</string>
     <string name="detail_command_recheck">回到主界面后会自动复检规则与名单</string>
 
     <!-- 媒体包下发接口预留 -->

@@ -3,7 +3,7 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-> 当前阶段：**拦截页固定音频三条与轮换、形象视频位、CI 截图撞图核实**。指令通道未连接，本地功能可正常使用。
+> 当前阶段：**三类包统一热更新（下载→验签→解压→切换→失败回滚）、六条台词与媒体包、规则包管名单/阈值/模式**。服务端端点待总工下发通道地址，本地功能可正常使用。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 >
 > **下载 APK：只从 [Releases](https://github.com/zjh1934/phone-guard/releases) 页取最新版本的 `phone-guard-vX.Y.Z.apk`**，不用 Actions artifact。
@@ -31,13 +31,15 @@
 7. **构建走 GitHub Actions CI**；**固定包名 + 固定签名覆盖安装保数据**。
 8. 遇到需要 token 或权限的地方**停下来报告，不猜、不绕**。
 
-## 本轮交付（v0.1.10）
+## 本轮交付（v0.1.11）—— 热更新底层完善
 
-- **拦截页预置固定音频三条 + 播放逻辑与轮换**：`InterceptMedia.FIXED_LINES` 写死三条台词与音频槽位，媒体包格式 `anshou.media.v1` 的 `fixed.lines[]` 按 `docs/INTERCEPT_MEDIA.md` 对齐；每次拦截 **1→2→3→1** 轮换台词与音频条目（游标存设备私有配置）。音频解析：个性化缓存同名 > 固定层预置 > 静默；`MediaPlayer` 播放完成/出错自动释放。**音频文件由总工稍后经仓库下发**到 `app/src/main/assets/media/fixed/`，本轮不放二进制素材，台词照常显示、音频静默，文件一到位即生效。
-- **形象区接视频播放**：新增固定层预置视频位 `linlin_portrait.mp4`（同样稍后经仓库下发），复制到私有目录由 `VideoView` 循环播放；选层 **个性化视频下发 > 固定层预置视频 > 固定层图**，无视频显示图，播放出错自动回退并写守护日志。
-- **CI 截图撞图核实与重截**：workflow 新增一步下载 v0.1.9 五页附件做 sha256 比对，断言 `intercept != mine`；截图脚本 `force-stop` 后**重截一次**拦截页，末尾打印五张图哈希并断言本版两图不撞，撞图即让 job 失败。
-- **沿用**：设置二级页、琳琳形象区 + 台词 + 三按键、三层媒体、口令匣与 HMAC 强校验、指令页人话卡片、守护服务存活自检、拦截规则层、名单图标与搜索、自动识别排除通道、异步回传导出、固定 00:05 闹钟、UI-SPEC、签名指令包导入、抽查截图、三层本地日志、同签名同包名覆盖安装前提；中文名「安守」与包名不变。
-- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
+- **三类包统一热更新**：新增 `HotUpdate.kt`，规则包 `anshou.rules.v1` / 媒体包 `anshou.media.v1` / 台词包 `anshou.dialogue.v1` 共用 **下载 → 验签 → 解压 → 切换 → 失败回滚**；版本号单调、`files[]` 逐文件 sha256 清单、`package_sha256` 包体核对、`SHA256withRSA` 验签（与指令包同一内置公钥信任根）、zip 解压禁路径穿越、`active/previous` 目录切换，任一步或生效动作失败都自动回滚上一版。
+- **六条台词与媒体包**：固定台词扩为六条（轮换 1→6→1）；媒体包同名覆盖 `line_01..06.mp3`、`linlin_portrait.png/.jpg`、`linlin_portrait.mp4`，台词包覆盖六条文字 —— **不发版也能换**；无视频显示固定层图，无音频静默。
+- **规则包管名单/阈值/模式**：`rules.json` 字段白名单写入 `GuardRules`、`EntertainmentApps` 与自动识别排除通道，越界/缺失字段沿用本地值，不因脏数据清空规则。
+- **我的页新增「热更新检查」**：后台线程依次检查三类包，「规则包版本」与「热更新检查」二级页显示版本号、文件清单与上次失败原因；地址未下发时给「通道地址未下发，暂不能热更新（本地版本不变）」。
+- **文档**：新增 `docs/HOT_UPDATE.md` 写清包格式、版本号、清单、规范化签名串、下发端点与回滚；`docs/INTERCEPT_MEDIA.md`、`docs/COMMAND_PACKET.md`、`docs/ARCHITECTURE.md`、`CODEMAP.md`、`STATUS.md` 同步。
+- **沿用**：设置二级页、五页 CI 截图与撞图自检、琳琳形象区 + 台词 + 三按键、口令匣与 HMAC 强校验、指令页人话卡片、守护服务存活自检、拦截规则层、名单图标与搜索、自动识别排除通道、异步回传导出、固定 00:05 闹钟、UI-SPEC、签名指令包导入、抽查截图、三层本地日志、同签名同包名覆盖安装前提；中文名「安守」与包名不变。
+- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/HOT_UPDATE.md`（热更新包格式与下发接口）、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
 
 本地构建（需 Android SDK 35 与 JDK 17）：
 
@@ -60,5 +62,6 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 - 第九轮：口令匣、指令页人话卡片、守护服务存活自检（v0.1.7）。
 - 第十轮：设置二级页、拦截页重构骨架、三层媒体与台词音频、CI 截图含拦截页（v0.1.8）。
 - 第十一轮：测试审查岗高优先级 5 项修复（v0.1.9）。
-- **本轮**：固定音频三条与轮换、形象视频位、CI 截图撞图核实（v0.1.10）。
+- 第十二轮：固定音频三条与轮换、形象视频位、CI 截图撞图核实（v0.1.10）。
+- **本轮**：三类包统一热更新与六条台词、媒体包、规则包（v0.1.11）。
 - 后续：固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与 Workers 中继/邮件兜底 + ntfy 唤醒 → 私有仓归档。

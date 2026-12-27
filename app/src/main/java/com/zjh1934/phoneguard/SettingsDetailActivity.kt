@@ -34,6 +34,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         const val KEY_COMMAND = "command"
         const val KEY_CHANNEL_CONFIG = "channel_config"
         const val KEY_TEST_INTERCEPT = "test_intercept"
+        const val KEY_HOT_UPDATE = "hot_update"
         const val KEY_ABOUT = "about"
 
         private const val REQUEST_CODE_IMPORT_COMMAND = 2401
@@ -42,6 +43,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     private enum class Kind {
         INFO, PASSCODE, CHANNEL_CONFIG,
         ACTION_LOG, ACTION_REPORT, ACTION_COMMAND, ACTION_SCREENSHOT, ACTION_TEST,
+        ACTION_HOT_UPDATE,
     }
 
     private data class Spec(
@@ -82,7 +84,8 @@ class SettingsDetailActivity : AppCompatActivity() {
             Kind.INFO, null,
         )
         KEY_RULE -> Spec(
-            getString(R.string.mine_rule_version), getString(R.string.info_rule_body), "规",
+            getString(R.string.mine_rule_version),
+            getString(R.string.info_rule_body) + "\n\n" + HotUpdate.status(this), "规",
             Kind.INFO, null,
         )
         KEY_ABOUT -> Spec(
@@ -117,6 +120,11 @@ class SettingsDetailActivity : AppCompatActivity() {
         KEY_TEST_INTERCEPT -> Spec(
             getString(R.string.mine_test_intercept), getString(R.string.detail_test_body), "测",
             Kind.ACTION_TEST, getString(R.string.detail_action_test),
+        )
+        KEY_HOT_UPDATE -> Spec(
+            getString(R.string.mine_hot_update),
+            getString(R.string.detail_hot_update_body) + "\n\n" + HotUpdate.status(this), "更",
+            Kind.ACTION_HOT_UPDATE, getString(R.string.detail_action_hot_update),
         )
         else -> Spec(
             getString(R.string.mine_channel), getString(R.string.info_channel_body), "通",
@@ -227,6 +235,15 @@ class SettingsDetailActivity : AppCompatActivity() {
                         if (ok) R.string.test_intercept_done else R.string.test_intercept_failed,
                     ),
                 )
+            }
+            Kind.ACTION_HOT_UPDATE -> {
+                showResult(getString(R.string.hot_update_running))
+                Thread {
+                    val text = HotUpdate.checkAll(this)
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) showResult(text)
+                    }
+                }.start()
             }
             Kind.INFO -> Unit
         }
