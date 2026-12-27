@@ -39,7 +39,7 @@
                 android:textSize="@dimen/text_body"
                 android:textStyle="bold" />
 
-            <!-- 一句人话写明当前是否拦截、为什么；完整口径在管控页「规则」 -->
+            <!-- 一句人话写明当前是否拦截、为什么；完整口径在首页「当前规则」 -->
             <TextView
                 android:id="@+id/guardInterceptHint"
                 android:layout_width="match_parent"
@@ -66,446 +66,6 @@
             android:text="@string/pill_pending"
             android:textColor="@color/status_pending"
             android:textSize="@dimen/text_caption" />
-    </LinearLayout>
-
-    <!-- IA v2：权限/服务自检不进首页，只在首次引导与「我的 → 权限全要」出现。
-         自检与重新绑定逻辑在代码与自动流程里保留，此处仅退出首页。 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
-        android:background="@drawable/bg_card"
-        android:elevation="2dp"
-        android:orientation="vertical"
-        android:padding="@dimen/card_padding"
-        android:visibility="gone">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/section_service_alive"
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="活"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/service_alive_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:id="@+id/serviceAliveDetail"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/service_alive_unknown"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/serviceAlivePill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_status_pill_hint"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
-                android:text="@string/pill_hint"
-                android:textColor="@color/status_hint"
-                android:textSize="@dimen/text_caption" />
-
-            <Button
-                android:id="@+id/guideRebind"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_small_button"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="6dp"
-                android:stateListAnimator="@null"
-                android:text="@string/guide_rebind"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/serviceRebindHint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/service_rebind_hint"
-            android:textColor="@color/status_pending"
-            android:textSize="@dimen/text_caption"
-            android:visibility="gone" />
-    </LinearLayout>
-
-    <!-- IA v2：四项能力状态行退出首页（权限只在首次引导与权限全要页逐项收口），
-         代码层 SelfCheck / setupGuides 保留，供权限全要页与守护链路使用。 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
-        android:background="@drawable/bg_card"
-        android:elevation="2dp"
-        android:orientation="vertical"
-        android:padding="@dimen/card_padding"
-        android:visibility="gone">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/section_capabilities"
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
-
-        <LinearLayout
-            android:id="@+id/rowShizuku"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="S"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_shizuku"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:id="@+id/detailShizuku"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/shizuku_service_off"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <View
-                android:id="@+id/dotShizuku"
-                android:layout_width="@dimen/dot_size"
-                android:layout_height="@dimen/dot_size"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/dot_pending"
-                android:contentDescription="@string/dot_desc" />
-
-            <TextView
-                android:id="@+id/pillShizuku"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_status_pill_pending"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
-                android:text="@string/pill_pending"
-                android:textColor="@color/status_pending"
-                android:textSize="@dimen/text_caption" />
-
-            <Button
-                android:id="@+id/guideShizuku"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_small_button"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="6dp"
-                android:stateListAnimator="@null"
-                android:text="@string/guide_open"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rowAccessibility"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="无"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_accessibility"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:id="@+id/detailAccessibility"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_accessibility_sub"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <View
-                android:id="@+id/dotAccessibility"
-                android:layout_width="@dimen/dot_size"
-                android:layout_height="@dimen/dot_size"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/dot_pending"
-                android:contentDescription="@string/dot_desc" />
-
-            <TextView
-                android:id="@+id/pillAccessibility"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_status_pill_pending"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
-                android:text="@string/pill_pending"
-                android:textColor="@color/status_pending"
-                android:textSize="@dimen/text_caption" />
-
-            <Button
-                android:id="@+id/guideAccessibility"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_small_button"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="6dp"
-                android:stateListAnimator="@null"
-                android:text="@string/guide_open"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rowUsageStats"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="用"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_usage_stats"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_usage_stats_sub"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <View
-                android:id="@+id/dotUsageStats"
-                android:layout_width="@dimen/dot_size"
-                android:layout_height="@dimen/dot_size"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/dot_pending"
-                android:contentDescription="@string/dot_desc" />
-
-            <TextView
-                android:id="@+id/pillUsageStats"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_status_pill_pending"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
-                android:text="@string/pill_pending"
-                android:textColor="@color/status_pending"
-                android:textSize="@dimen/text_caption" />
-
-            <Button
-                android:id="@+id/guideUsageStats"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_small_button"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="6dp"
-                android:stateListAnimator="@null"
-                android:text="@string/guide_open"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/rowDeviceAdmin"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="管"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_device_admin"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/cap_device_admin_sub"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <View
-                android:id="@+id/dotDeviceAdmin"
-                android:layout_width="@dimen/dot_size"
-                android:layout_height="@dimen/dot_size"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/dot_pending"
-                android:contentDescription="@string/dot_desc" />
-
-            <TextView
-                android:id="@+id/pillDeviceAdmin"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_status_pill_pending"
-                android:paddingStart="8dp"
-                android:paddingTop="4dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="4dp"
-                android:text="@string/pill_pending"
-                android:textColor="@color/status_pending"
-                android:textSize="@dimen/text_caption" />
-
-            <Button
-                android:id="@+id/guideDeviceAdmin"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_small_button"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:paddingStart="10dp"
-                android:paddingTop="6dp"
-                android:paddingEnd="10dp"
-                android:paddingBottom="6dp"
-                android:stateListAnimator="@null"
-                android:text="@string/guide_open"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-        </LinearLayout>
     </LinearLayout>
 
     <!-- 今日娱乐时长 + 当前模式 -->
@@ -568,6 +128,158 @@
             android:text="@string/status_unlock_entry"
             android:textColor="@color/tab_text_selected"
             android:textSize="@dimen/text_secondary" />
+    </LinearLayout>
+
+    <!-- B 项：琳琳的话（本地占位 + 下发字段预留，只读） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
+        android:background="@drawable/bg_card"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:padding="@dimen/card_padding">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="琳"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:text="@string/section_linlin_words"
+                android:textColor="@color/text_group"
+                android:textSize="@dimen/text_secondary"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/linlinWordsTag"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_status_pill_hint"
+                android:paddingStart="8dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="4dp"
+                android:text="@string/linlin_words_local_tag"
+                android:textColor="@color/status_hint"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/linlinWordsText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_body" />
+    </LinearLayout>
+
+    <!-- B 项：当前规则只读小卡（模式 / 每日限额 / 专注时段） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
+        android:background="@drawable/bg_card"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:padding="@dimen/card_padding">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/section_current_rules"
+            android:textColor="@color/text_group"
+            android:textSize="@dimen/text_secondary"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/current_rules_mode"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_secondary" />
+
+            <TextView
+                android:id="@+id/currentRulesMode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/mode_daily"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/current_rules_limit"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_secondary" />
+
+            <TextView
+                android:id="@+id/currentRulesLimit"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/current_rules_focus"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_secondary" />
+
+            <TextView
+                android:id="@+id/currentRulesFocus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:text="@string/current_rules_footer"
+            android:textColor="@color/text_caption"
+            android:textSize="@dimen/text_caption" />
     </LinearLayout>
 
 </LinearLayout>

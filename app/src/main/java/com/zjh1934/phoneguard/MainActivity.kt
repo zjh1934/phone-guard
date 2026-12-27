@@ -62,7 +62,6 @@ class MainActivity : AppCompatActivity() {
 
         setupNavigation()
         setupMainAction()
-        setupGuides()
         setupControlChips()
         setupMineRows()
 
@@ -302,29 +301,6 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.menu_today),
             getString(R.string.today_guard_body, usage, exempt, mode),
         )
-    }
-
-    /** 四行能力的引导键：一步直达对应系统设置页 */
-    private fun setupGuides() {
-        findViewById<Button>(R.id.guideShizuku).setOnClickListener { guideShizuku() }
-        findViewById<Button>(R.id.guideAccessibility).setOnClickListener {
-            open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        findViewById<Button>(R.id.guideUsageStats).setOnClickListener {
-            // 官方口径用 package:<包名>；Uri.fromParts 在部分 ROM 上不定位到本应用
-            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-                .setData(Uri.parse("package:$packageName"))
-            if (!open(intent)) open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-        }
-        findViewById<Button>(R.id.guideDeviceAdmin).setOnClickListener {
-            val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-            intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, SelfCheck.deviceAdminComponent(this))
-            intent.putExtra(
-                DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                getString(R.string.device_admin_explanation),
-            )
-            open(intent)
-        }
     }
 
     /** 管控页 chip 组：切换「应用 / 规则」分组白卡，选中蓝边浅蓝底 */
@@ -810,126 +786,46 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.currentMode).text = getString(
             if (mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
         )
+        renderLinlinWords()
+        renderCurrentRules()
+    }
+
+    /** B 项：琳琳的话（本地占位 / 下发留言只读展示，不回显下发字段细节） */
+    private fun renderLinlinWords() {
+        val words = LinlinWords.read(this)
+        findViewById<TextView>(R.id.linlinWordsText).text = words.text
+        findViewById<TextView>(R.id.linlinWordsTag).setText(
+            if (words.kind == "local") R.string.linlin_words_local_tag else R.string.linlin_words_downlink_tag,
+        )
+    }
+
+    /** B 项：当前规则只读小卡，三行都读 GuardRules 真值，页内不可改 */
+    private fun renderCurrentRules() {
+        val s = GuardRules.read(this)
+        findViewById<TextView>(R.id.currentRulesMode).text = getString(
+            if (s.mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
+        )
+        findViewById<TextView>(R.id.currentRulesLimit).text =
+            getString(R.string.current_rules_limit_value, s.dailyLimitMinutes)
+        findViewById<TextView>(R.id.currentRulesFocus).text =
+            getString(R.string.current_rules_focus_value, s.focusStartHour, s.focusEndHour)
     }
 
     private fun refresh() {
         val s = SelfCheck.read(this)
         logPermissionChange(s)
-        val shizukuReady = s.shizukuServiceRunning && s.shizukuPermissionGranted && !s.shizukuPreV11
-        val deniedForever = s.shizukuServiceRunning && !s.shizukuPermissionGranted &&
-            runCatching { Shizuku.shouldShowRequestPermissionRationale() }.getOrDefault(false)
-        // v0.1.7：无障碍这一项要求「开关已开 + 服务真在跑」，开关字符串不再单独算绿
+        // IA v2.2：首页只说守护在岗与否，权限逐项状态只在首次引导与「我的 → 权限全要」出现
         val accessibilityReady = s.accessibilityEnabled && s.accessibilityServiceAlive
-        val capabilityFlags = listOf(
-            shizukuReady,
-            accessibilityReady,
-            s.usageStatsGranted,
-            s.deviceAdminActive,
+        findViewById<TextView>(R.id.guardSummary).text = getString(
+            if (accessibilityReady) R.string.guard_on_duty else R.string.guard_resting,
         )
-        val notReady = capabilityFlags.count { !it }
-        findViewById<TextView>(R.id.guardSummary).text = when {
-            notReady == 0 -> getString(R.string.guard_ready)
-            notReady == capabilityFlags.size -> getString(R.string.guard_none)
-            else -> getString(R.string.guard_partial, notReady)
-        }
-        applyPill(
-            findViewById(R.id.guardPill),
-            when {
-                notReady == 0 -> LEVEL_READY
-                deniedForever || s.shizukuPreV11 -> LEVEL_ERROR
-                else -> LEVEL_PENDING
-            },
-        )
-
-        applyDot(
-            findViewById(R.id.dotShizuku),
-            when {
-                shizukuReady -> LEVEL_READY
-                s.shizukuPreV11 || deniedForever -> LEVEL_ERROR
-                else -> LEVEL_PENDING
-            },
-        )
-        applyPill(findViewById(R.id.pillShizuku), levelOf(shizukuReady, s.shizukuServiceRunning))
-        applyDot(findViewById(R.id.dotAccessibility), levelOf(accessibilityReady))
-        applyPill(findViewById(R.id.pillAccessibility), levelOf(accessibilityReady))
-        findViewById<TextView>(R.id.detailAccessibility).text = getString(
-            when {
-                accessibilityReady -> R.string.accessibility_alive
-                s.accessibilityEnabled -> R.string.accessibility_switch_only
-                else -> R.string.accessibility_off
-            },
-        )
-        applyDot(findViewById(R.id.dotUsageStats), levelOf(s.usageStatsGranted))
-        applyPill(findViewById(R.id.pillUsageStats), levelOf(s.usageStatsGranted))
-        applyDot(findViewById(R.id.dotDeviceAdmin), levelOf(s.deviceAdminActive))
-        applyPill(findViewById(R.id.pillDeviceAdmin), levelOf(s.deviceAdminActive))
-
-        findViewById<TextView>(R.id.detailShizuku).text = getString(
-            when {
-                !s.shizukuServiceRunning -> R.string.shizuku_service_off
-                s.shizukuPreV11 -> R.string.shizuku_pre_v11
-                !s.shizukuPermissionGranted -> R.string.shizuku_permission_off
-                else -> R.string.shizuku_ready
-            },
-        )
-        val shizukuGuide = findViewById<Button>(R.id.guideShizuku)
-        shizukuGuide.visibility = if (shizukuReady) View.GONE else View.VISIBLE
-        shizukuGuide.text = getString(
-            if (s.shizukuServiceRunning && !s.shizukuPreV11 && !s.shizukuPermissionGranted) {
-                R.string.guide_authorize
-            } else {
-                R.string.guide_open
-            },
-        )
-        findViewById<Button>(R.id.guideAccessibility).visibility =
-            if (s.accessibilityEnabled) View.GONE else View.VISIBLE
-        findViewById<Button>(R.id.guideUsageStats).visibility =
-            if (s.usageStatsGranted) View.GONE else View.VISIBLE
-        findViewById<Button>(R.id.guideDeviceAdmin).visibility =
-            if (s.deviceAdminActive) View.GONE else View.VISIBLE
+        applyPill(findViewById(R.id.guardPill), if (accessibilityReady) LEVEL_READY else LEVEL_PENDING)
         refreshTodayUsage()
         val decision = GuardRules.evaluate(this)
         findViewById<TextView>(R.id.guardInterceptHint).text = getString(
             if (decision.intercepting) R.string.guard_intercept_hint_on else R.string.guard_intercept_hint_off,
             decision.reason,
         )
-        renderServiceAlive(s, accessibilityReady)
-    }
-
-    /** 守护服务存活卡：开关与真在跑分开说，覆盖安装后提示重新绑定 */
-    private fun renderServiceAlive(s: SelfCheckState, ready: Boolean) {
-        val pill = findViewById<TextView>(R.id.serviceAlivePill)
-        val detail = findViewById<TextView>(R.id.serviceAliveDetail)
-        val guide = findViewById<Button>(R.id.guideRebind)
-        val hint = findViewById<View>(R.id.serviceRebindHint)
-        when {
-            ready -> {
-                detail.setText(R.string.service_alive_running)
-                pill.setText(R.string.pill_ready)
-                pill.setBackgroundResource(R.drawable.bg_status_pill_ready)
-                pill.setTextColor(getColor(R.color.status_ready))
-            }
-            s.accessibilityEnabled -> {
-                detail.setText(R.string.service_alive_switch_only)
-                pill.setText(R.string.pill_pending)
-                pill.setBackgroundResource(R.drawable.bg_status_pill_pending)
-                pill.setTextColor(getColor(R.color.status_pending))
-            }
-            else -> {
-                detail.setText(R.string.service_alive_off)
-                pill.setText(R.string.pill_hint)
-                pill.setBackgroundResource(R.drawable.bg_status_pill_hint)
-                pill.setTextColor(getColor(R.color.status_hint))
-            }
-        }
-        guide.visibility = if (ready) View.GONE else View.VISIBLE
-        guide.text = getString(
-            if (s.accessibilityEnabled) R.string.guide_rebind else R.string.guide_open,
-        )
-        guide.setOnClickListener {
-            open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
-        hint.visibility = if (s.rebindRequired) View.VISIBLE else View.GONE
     }
 
     /** 守护日志：权限状态变化与应用启动（启动由 GuardApp 记录） */

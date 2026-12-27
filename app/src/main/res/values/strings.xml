@@ -316,6 +316,20 @@
     <string name="media_import_done">媒体包导入成功：%1$s</string>
     <string name="media_import_failed">媒体包导入失败：%1$s</string>
 
+    <!-- M18 B 项：首页「琳琳的话」+「当前规则」只读小卡 -->
+    <string name="section_linlin_words">琳琳的话</string>
+    <string name="linlin_words_local_tag">昨夜守护日记</string>
+    <string name="linlin_words_downlink_tag">琳琳留言</string>
+    <string name="section_current_rules">当前规则</string>
+    <string name="current_rules_mode">模式</string>
+    <string name="current_rules_limit">每日限额</string>
+    <string name="current_rules_limit_value">%1$d 分钟</string>
+    <string name="current_rules_focus">专注时段</string>
+    <string name="current_rules_focus_value">%1$d:00–%2$d:00</string>
+    <string name="current_rules_footer">规则由琳琳下发，想调整跟琳琳说</string>
+    <string name="guard_on_duty">在守，今天也好好陪着你</string>
+    <string name="guard_resting">休息中，守护服务还没连上</string>
+
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
     <string name="accessibility_service_description">安守守护服务，用于前台应用监测与手动抽查截图</string>
