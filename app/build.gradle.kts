@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,13 +8,13 @@ plugins {
 // 通道签名密钥（v0.1.18 起）：只从 CI 环境变量或本地 local.properties 读取，绝不写进仓库代码。
 // local.properties 已被 .gitignore 的 /local.properties 排除；CI 侧可注入同名 Actions Secret/环境变量。
 // 读取后生成 BuildConfig.UPLOAD_SIGN_KEY 供 ChannelConfig 回退使用；未注入时为空串，客户端按未配置降级。
-val localProperties = java.util.Properties().apply {
+val localProperties = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.isFile) f.inputStream().use { load(it) }
 }
-val uploadSignKey = (System.getenv("ANSHOU_UPLOAD_SIGN_KEY")
-    ?: localProperties.getProperty("ANSHOU_UPLOAD_SIGN_KEY")
-    ?: "")
+val uploadSignKey = System.getenv("ANSHOU_UPLOAD_SIGN_KEY")?.takeIf { it.isNotBlank() }
+    ?: (localProperties.getProperty("ANSHOU_UPLOAD_SIGN_KEY") as String?)?.takeIf { it.isNotBlank() }
+    ?: ""
 
 // 签名材料只由 CI Secrets 注入；本地无环境变量时不挂签名，保证 assembleRelease 仍可构建
 val releaseKeystoreFile = System.getenv("RELEASE_KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
@@ -34,7 +36,8 @@ android {
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.18"
         // 只注入值、不注入来源；密钥本体不写进仓库、不进日志、不回显
-        buildConfigField("String", "UPLOAD_SIGN_KEY", "\"$uploadSignKey\"")
+        val escapedSignKey = uploadSignKey.replace("\\", "\\\\").replace("\"", "\\\"")
+        buildConfigField("String", "UPLOAD_SIGN_KEY", "\"$escapedSignKey\"")
     }
 
     buildFeatures {
