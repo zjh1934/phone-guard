@@ -143,6 +143,12 @@
         android:exported="false"
         android:label="@string/app_detail_group" />
 
+    <!-- G 项：今日守护小结二级页（蓝球长按扇形菜单进），只读，非导出 -->
+    <activity
+        android:name=".TodayGuardActivity"
+        android:exported="false"
+        android:label="@string/today_guard_title" />
+
 </application>
 
 </manifest>

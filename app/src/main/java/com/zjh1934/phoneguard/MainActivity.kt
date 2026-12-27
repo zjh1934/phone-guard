@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
         refreshTodayUsage()
         updateVaultRow()
         updatePermissionRow() // 从权限页 / 系统设置页回来自动复检九项
+        refreshUnreadDot() // G 项：回到界面复检琳琳未读留言粉点
     }
 
     override fun onDestroy() {
@@ -188,25 +189,112 @@ class MainActivity : AppCompatActivity() {
         select(0)
     }
 
-    /** 主操作蓝球：与底栏同排；点按=申请解锁入口，长按=上行弹出选择菜单 */
+    private var breathing: List<android.animation.ObjectAnimator> = emptyList()
+
+    /** G 项：蓝球定案——单击状态快照上报，长按上行扇形三键，呼吸待机，未读留言粉点 */
     private fun setupMainAction() {
         val ball = findViewById<View>(R.id.mainAction)
-        ball.setOnClickListener { Haptic.tap(this); showUnlockRequest() }
+        ball.setOnClickListener {
+            Haptic.tap(this)
+            bounceBall(ball)
+            StatusSnapshot.send(this, StatusSnapshot.KIND_CALL) { showToldLinlin() }
+        }
         ball.setOnLongClickListener {
             Haptic.tap(this)
-            showActionMenu(ball)
+            showFanMenu(ball)
             true
         }
-        // 状态页申请解锁入口，与蓝球点按一致
+        startBreathing(ball)
+        refreshUnreadDot()
+        // 状态页申请解锁次级按钮：申请解锁收进长按菜单与这里
         findViewById<View>(R.id.statusUnlockEntry).setOnClickListener {
             Haptic.tap(this)
             showUnlockRequest()
         }
     }
 
-    /** 长按蓝球：在蓝球上方「上行弹出」三项选择菜单 */
-    private fun showActionMenu(anchor: View) {
-        val menu = layoutInflater.inflate(R.layout.view_action_menu, null)
+    /** 待机缓慢呼吸缩放，1.6s 往复 */
+    private fun startBreathing(ball: View) {
+        stopBreathing()
+        breathing = listOf("scaleX", "scaleY").map { prop ->
+            android.animation.ObjectAnimator.ofFloat(ball, prop, 1f, 1.06f).apply {
+                duration = 1600
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                start()
+            }
+        }
+    }
+
+    private fun stopBreathing() {
+        breathing.forEach { it.cancel() }
+        breathing = emptyList()
+    }
+
+    /** 按下回弹：250ms 落在 200–300ms 区间，结束恢复呼吸 */
+    private fun bounceBall(ball: View) {
+        stopBreathing()
+        ball.animate().scaleX(0.86f).scaleY(0.86f).setDuration(110)
+            .withEndAction {
+                ball.animate().scaleX(1f).scaleY(1f).setDuration(140)
+                    .setInterpolator(android.view.animation.OvershootInterpolator())
+                    .withEndAction { startBreathing(ball) }.start()
+            }.start()
+    }
+
+    /** 「已告诉琳琳」浮层确认：淡入后 1.2s 淡出，不挡界面 */
+    private fun showToldLinlin() {
+        val decor = window.decorView as? android.widget.FrameLayout ?: return
+        val text = TextView(this).apply {
+            text = getString(R.string.told_linlin)
+            setTextColor(Color.WHITE)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(getColor(R.color.primary_blue))
+                cornerRadius = 999f
+            }
+            setPadding(36, 16, 36, 16)
+            textSize = 15f
+            alpha = 0f
+        }
+        val lp = android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+            android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+            topMargin = (120 * resources.displayMetrics.density).toInt()
+        }
+        decor.addView(text, lp)
+        text.animate().alpha(1f).setDuration(200).withEndAction {
+            text.postDelayed({
+                text.animate().alpha(0f).setDuration(250)
+                    .withEndAction { runCatching { decor.removeView(text) } }.start()
+            }, 1200)
+        }.start()
+    }
+
+    /** 未读留言粉点：数据源先本地占位（LinlinWords），有未读时轻晃提醒 */
+    private fun refreshUnreadDot() {
+        val dot = findViewById<View>(R.id.unreadDot)
+        val unread = LinlinWords.read(this).unread
+        dot.visibility = if (unread) View.VISIBLE else View.GONE
+        if (unread) {
+            dot.startAnimation(
+                android.view.animation.RotateAnimation(
+                    -12f, 12f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f,
+                ).apply {
+                    duration = 250
+                    repeatCount = 2
+                    repeatMode = android.view.animation.Animation.REVERSE
+                },
+            )
+        }
+    }
+
+    /** 长按蓝球：在蓝球上方「上行弹出」扇形三键，弹性展开 250ms */
+    private fun showFanMenu(anchor: View) {
+        val menu = layoutInflater.inflate(R.layout.view_fan_menu, null)
         val popup = PopupWindow(
             menu,
             LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -219,34 +307,33 @@ class MainActivity : AppCompatActivity() {
         }
         menu.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val gap = (12 * resources.displayMetrics.density).toInt()
-        val xOff = -(menu.measuredWidth - anchor.width) / 2
+        val xOff = -(menu.measuredWidth - anchor.width)
         val yOff = -(anchor.height + menu.measuredHeight + gap)
         popup.showAsDropDown(anchor, xOff, yOff)
-        // I 项：菜单 250ms 淡入 + 自下而上轻微位移，落在 200–300ms 区间
-        menu.startAnimation(android.view.animation.AnimationSet(false).apply {
-            addAnimation(android.view.animation.AlphaAnimation(0f, 1f))
-            addAnimation(
-                android.view.animation.TranslateAnimation(
-                    android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
-                    android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
-                    android.view.animation.Animation.RELATIVE_TO_SELF, 0.15f,
-                    android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
-                ),
-            )
-            duration = 250
-            interpolator = android.view.animation.DecelerateInterpolator()
-        })
-        menu.findViewById<View>(R.id.menuRowUnlock).setOnClickListener {
+        listOf(R.id.fanKeyUnlock, R.id.fanKeyPasscode, R.id.fanKeyToday).forEachIndexed { i, id ->
+            val key = menu.findViewById<View>(id)
+            key.alpha = 0f
+            key.scaleX = 0.3f
+            key.scaleY = 0.3f
+            key.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(250)
+                .setStartOffset((i * 40).toLong())
+                .setInterpolator(android.view.animation.OvershootInterpolator())
+                .start()
+        }
+        menu.findViewById<View>(R.id.fanKeyUnlock).setOnClickListener {
             popup.dismiss()
             showUnlockRequest()
         }
-        menu.findViewById<View>(R.id.menuRowPasscode).setOnClickListener {
+        menu.findViewById<View>(R.id.fanKeyPasscode).setOnClickListener {
             popup.dismiss()
-            showPasscodeDialog()
+            Haptic.tap(this)
+            startActivity(Intent(this, PasscodeVaultActivity::class.java))
         }
-        menu.findViewById<View>(R.id.menuRowToday).setOnClickListener {
+        menu.findViewById<View>(R.id.fanKeyToday).setOnClickListener {
             popup.dismiss()
-            showTodayGuard()
+            Haptic.tap(this)
+            startActivity(Intent(this, TodayGuardActivity::class.java))
         }
     }
 

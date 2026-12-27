@@ -1,171 +1,168 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 安守拦截页（v0.1.10）：全屏琳琳形象区 + 台词文字区 + 三按键。
-     形象区：固定层预置视频位 / 个性化视频下发 / 无视频显示固定层图；
-     台词三条轮换，对应音频走固定层预置或个性化缓存，无音频静默。 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- 安守拦截页（M18 E 项）：全屏琳琳视频铺满，台词字幕与三圆钮浮在上层。
+     左上知道了（56dp 毛玻璃）/ 左下口令匣（56dp 毛玻璃）/ 右下申请解锁（64dp 实心蓝主钮）。
+     字幕在底部中央按钮之间；底部渐变罩保证文字可读；无视频显示固定层图。
+     interceptStage 由代码设 clipToOutline 保 24dp 圆角。 -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/page_bg"
-    android:orientation="vertical"
-    android:paddingStart="@dimen/page_padding"
-    android:paddingTop="@dimen/page_padding"
-    android:paddingEnd="@dimen/page_padding"
-    android:paddingBottom="@dimen/card_gap">
+    android:background="#0B0F19">
 
-    <!-- 全屏形象区：固定层预置图 / VideoView 视频位（固定层预置视频与个性化下发共用） -->
     <FrameLayout
         android:id="@+id/interceptStage"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         android:background="@drawable/bg_card">
 
+        <!-- 媒体缺失时的静态图兜底 -->
         <ImageView
             android:id="@+id/interceptPortrait"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:adjustViewBounds="true"
             android:contentDescription="@string/intercept_portrait_desc"
-            android:scaleType="fitCenter"
+            android:scaleType="centerCrop"
             android:src="@drawable/ic_linlin_placeholder" />
 
+        <!-- 全屏视频（固定层预置 / 个性化下发 / 媒体包热更新共用），铺满裁剪填充 -->
         <VideoView
             android:id="@+id/interceptVideo"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:layout_gravity="center"
             android:visibility="gone" />
+
+        <!-- 底部渐变罩：字幕与小字标签不挡形象又可读 -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/bg_gradient_bottom" />
 
         <TextView
             android:id="@+id/interceptStageHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="12dp"
             android:gravity="center"
-            android:padding="@dimen/row_padding"
             android:text="@string/intercept_stage_hint"
-            android:textColor="@color/text_caption"
+            android:textColor="#B9D2FF"
             android:textSize="@dimen/text_caption" />
     </FrameLayout>
 
-    <!-- 台词文字区：台词为主，被拦应用 / 原因 / 剩余时长为人话小字 -->
-    <LinearLayout
+    <!-- 台词字幕区：底部中央，按钮之间；久留 60 秒后每 30 秒轮换一句 -->
+    <TextView
+        android:id="@+id/interceptSubtitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
-        android:background="@drawable/bg_card"
-        android:elevation="2dp"
-        android:orientation="vertical"
-        android:padding="@dimen/card_padding">
-
-        <TextView
-            android:id="@+id/interceptTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text=""
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
-
-        <TextView
-            android:id="@+id/interceptLine"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/intercept_line_1"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_body" />
-
-        <TextView
-            android:id="@+id/interceptApp"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:text="@string/intercept_app"
-            android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_secondary" />
-
-        <TextView
-            android:id="@+id/interceptReason"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text=""
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
-
-        <TextView
-            android:id="@+id/interceptRemaining"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/intercept_remaining_none"
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
-
-        <TextView
-            android:id="@+id/interceptMediaState"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text=""
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
-    </LinearLayout>
-
-    <!-- 三枚小键：不做全宽大按钮 -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/card_gap"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="84dp"
+        android:layout_marginEnd="84dp"
+        android:layout_marginBottom="92dp"
         android:gravity="center"
-        android:orientation="horizontal">
+        android:maxLines="3"
+        android:ellipsize="end"
+        android:text="@string/intercept_line_1"
+        android:textColor="#FFFFFF"
+        android:textSize="@dimen/text_body"
+        android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/interceptRequest"
+    <TextView
+        android:id="@+id/interceptWaiting"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginStart="84dp"
+        android:layout_marginEnd="84dp"
+        android:layout_marginBottom="66dp"
+        android:gravity="center"
+        android:text="@string/intercept_waiting"
+        android:textColor="#DBEAFE"
+        android:textSize="@dimen/text_caption"
+        android:visibility="gone" />
+
+    <!-- 左上：知道了（点=退出，长按无动作防误触） -->
+    <LinearLayout
+        android:id="@+id/interceptDismiss"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_glass_circle"
+        android:elevation="4dp"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_small_button"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="16dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="10dp"
-            android:stateListAnimator="@null"
-            android:text="@string/intercept_request"
-            android:textColor="@color/tab_text_selected"
-            android:textSize="@dimen/text_secondary" />
+            android:text="✕"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
 
-        <Button
-            android:id="@+id/interceptOpenVault"
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/row_padding"
-            android:background="@drawable/bg_small_button"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="16dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="10dp"
-            android:stateListAnimator="@null"
-            android:text="@string/intercept_open_vault"
-            android:textColor="@color/tab_text_selected"
-            android:textSize="@dimen/text_secondary" />
-
-        <Button
-            android:id="@+id/interceptDismiss"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/row_padding"
-            android:background="@drawable/bg_small_button"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:paddingStart="16dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="10dp"
-            android:stateListAnimator="@null"
             android:text="@string/intercept_dismiss"
-            android:textColor="@color/tab_text_selected"
-            android:textSize="@dimen/text_secondary" />
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
     </LinearLayout>
 
-</LinearLayout>
+    <!-- 左下：口令匣（点=开匣浮层，长按=最近可用卡一键使用） -->
+    <LinearLayout
+        android:id="@+id/interceptOpenVault"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="12dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_glass_circle"
+        android:elevation="4dp"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="匣"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/intercept_open_vault"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+    <!-- 右下：申请解锁主钮 64dp（点=发申请，长按=紧急呼叫琳琳） -->
+    <LinearLayout
+        android:id="@+id/interceptRequest"
+        android:layout_width="64dp"
+        android:layout_height="64dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="12dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/bg_main_action_circle"
+        android:elevation="8dp"
+        android:gravity="center"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="解"
+            android:textColor="#FFFFFF"
+            android:textSize="17sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/intercept_request"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
+    </LinearLayout>
+
+</FrameLayout>

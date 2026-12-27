@@ -229,21 +229,37 @@
         </LinearLayout>
         </LinearLayout>
 
-        <!-- 底栏胶囊右侧同排的蓝色圆球：点按=申请解锁，长按=上行弹出选择菜单 -->
-        <ImageButton
-            android:id="@+id/mainAction"
+        <!-- 底栏胶囊右侧同排的蓝色圆球：单击=状态快照上报，长按=上行扇形三键 -->
+        <FrameLayout
             android:layout_width="@dimen/fab_size"
             android:layout_height="@dimen/fab_size"
             android:layout_gravity="center_vertical"
-            android:layout_marginStart="@dimen/card_gap"
-            android:background="@drawable/bg_fab"
-            android:contentDescription="@string/main_action_desc"
-            android:elevation="6dp"
-            android:longClickable="true"
-            android:padding="14dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_fab_lock"
-            android:stateListAnimator="@null" />
+            android:layout_marginStart="@dimen/card_gap">
+
+            <ImageButton
+                android:id="@+id/mainAction"
+                android:layout_width="@dimen/fab_size"
+                android:layout_height="@dimen/fab_size"
+                android:background="@drawable/bg_fab"
+                android:contentDescription="@string/main_action_desc"
+                android:elevation="6dp"
+                android:longClickable="true"
+                android:padding="14dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_fab_lock"
+                android:stateListAnimator="@null" />
+
+            <!-- G 项：琳琳未读留言粉点，数据源先本地占位，默认隐藏 -->
+            <View
+                android:id="@+id/unreadDot"
+                android:layout_width="@dimen/dot_size"
+                android:layout_height="@dimen/dot_size"
+                android:layout_gravity="end|top"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_pink_dot"
+                android:elevation="8dp"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
 </FrameLayout>

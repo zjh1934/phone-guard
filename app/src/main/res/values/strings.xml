@@ -358,6 +358,25 @@
     <string name="app_detail_need_permission">需要开启使用情况访问</string>
     <string name="app_detail_minutes">%1$d 分钟</string>
 
+    <!-- M18 E 项：拦截页全屏视频 + 三角圆钮 -->
+    <string name="intercept_waiting">等琳琳回应</string>
+    <string name="intercept_emergency_done">已把当前状态告诉琳琳</string>
+    <string name="intercept_vault_title">口令匣 · 选一张使用</string>
+    <string name="intercept_vault_empty">暂无可用口令</string>
+    <string name="intercept_vault_card">%1$s · 得来缘由：%2$s</string>
+
+    <!-- M18 G 项：蓝球扇形三键、浮层与今日守护小结页 -->
+    <string name="fan_unlock">申请解锁</string>
+    <string name="fan_passcode">用口令</string>
+    <string name="fan_today">今日守护</string>
+    <string name="told_linlin">已告诉琳琳</string>
+    <string name="today_guard_title">今日守护</string>
+    <string name="today_guard_usage">今日娱乐总时长：%1$s</string>
+    <string name="today_guard_blocks">被拦次数：%1$d 次</string>
+    <string name="today_guard_passcodes">用掉的口令：%1$d 张</string>
+    <string name="today_guard_words">琳琳今日留言：%1$s</string>
+    <string name="today_guard_footer">只看，一页到底；名单与规则由琳琳下发</string>
+
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
     <string name="accessibility_service_description">安守守护服务，用于前台应用监测与手动抽查截图</string>
