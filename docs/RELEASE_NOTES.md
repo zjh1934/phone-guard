@@ -2,7 +2,13 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R21 收口 / v0.1.31）—— 启动崩溃单点修复，R21 可用版（元宝主开发）
+## 本版变化（R21 收口 / v0.1.32）—— 定位截图脚本剩余失败点（元宝主开发）
+
+- v0.1.31 证明启动崩溃已修：主界面能就绪、无任何崩溃注解、已截出部分图；但截图 job 仍在逐页截图之后失败，且没有业务 `::error::` 注解，说明是脚本里某条命令在 `set -e` 下非 0 退出。日志正文与 artifact 内容受出站策略限制读不到。
+- 本版给 `scripts/capture_screenshots.sh` 加 `STAGE` 阶段标记与 `EXIT trap`：失败时把「阶段 + 退出码 + 失败命令」发成 `::error::diag(step)` 注解，四个阶段边界各发一条进度 `::notice::`，下一次发版即可一步定位。应用代码相对 v0.1.31 未改动。
+- v0.1.31 的 APK 已能正常启动，但 CI 五页截图尚未齐全；真机验收仍以五页截图与哥哥体感为准。
+
+## 上一版变化（R21 收口 / v0.1.31）—— 启动崩溃单点修复，R21 可用版（元宝主开发）
 
 - **根因**：v0.1.30 的诊断注解取到完整异常头——`InflateException: Binary XML file line #56 in activity_main: Binary XML file line #166: You must supply a layout_height attribute.`。R21 在「我的」页新增「Muse 控制会话」行时，行尾的 `›` 箭头 TextView 漏写 `android:layout_height`，主界面 `setContentView` inflate 时直接抛异常，表现为模拟器「安守 keeps stopping」、主界面始终不就绪。与加密中继、会话闸门、Worker 代码无关。
 - **修复**：只补这一处 `android:layout_height="wrap_content"`；并做全仓布局节点宽高校验，零缺失。应用逻辑相对 v0.1.27 一字未改，前三版纯诊断改动也保留。

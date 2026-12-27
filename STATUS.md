@@ -47,6 +47,11 @@
 - **根因**：R21 在 `page_mine.xml` 新增「Muse 控制会话」行时，行尾的 chevron `›` TextView 漏写 `android:layout_height`（正是被引用的 #166 行）；`activity_main` 的 `<include layout="@layout/page_mine">`（#56 行）在 `setContentView` inflate 期抛 `InflateException`。与 Muse 加密、会话、Worker 代码无关，也印证了前两轮「不猜根因、不做盲改」的判断。
 - **修复**：手写补上 `android:layout_height="wrap_content"` 一处；全仓 `res/layout/*.xml` 节点宽高校验零缺失（含 R21 新增的 `activity_muse_session.xml`）。诊断脚本保留在仓，作为以后同类启动崩溃的取证手段。
 
+### 修复版发版（v0.1.31，如实）
+
+- `952073e` 出 **v0.1.31**（run 52141806385）：`Build debug APK` success、`Signed release APK + GitHub Release` success（APK 3,477,669 字节）；**`Emulator screenshots` failure**，但**启动崩溃已消失**——注解里再无「安守 keeps stopping」、无 `diag(crash)`/`diag(logcat)` 异常、`wait_home` 通过（未生成 diagnostics），screenshots artifact 有 710,695 字节说明截出了部分图。失败点后移到逐页截图/拦截页阶段，且没有触发任何 `::error::` 业务注解，属 `set -e` 下某条命令非 0 退出。
+- 出站策略仍不可读 job 日志正文与 artifact 内容，故在 `scripts/capture_screenshots.sh` 加 `STAGE` 标记 + `EXIT trap`，把失败阶段与失败命令转成 `::error::diag(step)` 注解，并在四个阶段边界发 `::notice::diag(step)` 进度，用于下一版一步定位。应用代码相对 v0.1.27 除前述 `layout_height` 一字未改。
+
 ### 卡在哪 / 下一步
 
 - 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包只走仓库 CI。

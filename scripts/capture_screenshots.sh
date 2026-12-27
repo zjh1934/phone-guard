@@ -3,6 +3,16 @@
 # 由 reactivecircus/android-emulator-runner@v2 的 script 调用，参数为版本 tag（如 v0.1.5）。
 set -euo pipefail
 
+# 出站策略不可读 job 日志正文：用阶段标记 + EXIT trap 把失败点转成 check-run annotation
+STAGE="init"
+on_exit() {
+  local code=$?
+  if [ "$code" -ne 0 ]; then
+    echo "::error::diag(step): 阶段=$STAGE 退出码=$code 失败命令=${BASH_COMMAND:0:200}"
+  fi
+}
+trap on_exit EXIT
+
 VERSION="${1:?usage: capture_screenshots.sh v0.1.5}"
 APK="phone-guard-${VERSION}.apk"
 OUT="screenshots"
@@ -130,7 +140,10 @@ wait_home() {
   return 1
 }
 
+STAGE="install+launch+wait_home"
 wait_home
+echo "::notice::diag(step): 主界面就绪，开始逐页截图"
+STAGE="capture-pages"
 
 # 从 uiautomator 层级中找底栏页签文字（取 y 最大者，避开顶部标题同名文字）
 center_of() {
@@ -182,6 +195,7 @@ LAST_HASH=""
 
 capture() {
   local label="$1" slug="$2" pos out hash
+  STAGE="capture:$slug"
   out="$OUT/anshou-${VERSION}-${slug}.png"
   for attempt in 1 2 3; do
     pos="$(center_of "$label")"
@@ -222,6 +236,8 @@ capture 我的 mine 3
 # 第五张：拦截页。adb 只能启动 exported 的 MainActivity，由应用内部拉起非导出拦截页。
 # 先 force-stop 清掉既有 task，避免 am start 复用「我的」页实例导致截图重复画面；
 # 再 force-stop 后重截一次，确认不是首次启动的残留画面（v0.1.10 落实「force-stop 后重截」）。
+echo "::notice::diag(step): 四页截图完成，进入拦截页预览"
+STAGE="capture-intercept"
 echo "== capture intercept page (CI preview entry, force-stop then re-capture) =="
 for pass in 1 2; do
   adb shell am force-stop com.zjh1934.phoneguard
@@ -244,6 +260,8 @@ done
 
 # 防撞图自检（v0.1.12 加固）：五张都非空、**两两哈希都不同**，sha256 相同即让截图 job 失败，
 # 不把重复画面悄悄挂到 Release 附件上；哈希同时写成 notice 供 API 查询（日志正文不可读时）。
+echo "::notice::diag(step): 拦截页完成，进入撞图自检"
+STAGE="integrity-check"
 echo "== screenshot integrity check =="
 HASHES=""
 for f in "$OUT"/anshou-"${VERSION}"-*.png; do
