@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- E 项：拦截页底部渐变罩，保证字幕与小字标签可读 -->
-<gradient xmlns:android="http://schemas.android.com/apk/res/android"
-    android:angle="270"
-    android:startColor="#00000000"
-    android:centerColor="#66000000"
-    android:endColor="#CC0B0F19"
-    android:type="linear" />
+<!-- E 项：拦截页底部渐变罩，保证字幕与小字标签可读。
+     gradient 必须作为 shape 子元素，不能作 drawable 根元素（否则 inflate 崩溃）。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#00000000"
+        android:centerColor="#66000000"
+        android:endColor="#CC0B0F19"
+        android:type="linear" />
+</shape>
