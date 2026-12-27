@@ -248,7 +248,21 @@
   <span class="tag">L1</span> 规则策略 → <span class="tag">L2</span> 内容（媒体 / 台词 / 留言） →
   <span class="tag">L3</span> 签名动作编排（白名单小步脚本，不下发可执行代码）。<br>
   指令包 v2 一包五段（rules / message / passcodes / unlock_decision / actions），RSA-SHA256 验签、逐段落地互不阻塞、落地回执上报；通道以拉取为主（00:05 闹钟 + 打开 App + 关键动作后），ntfy 空信号只唤醒不传内容，邮件兜底与私有仓归档各守一段。<br>
-  <b>R20 只碰界面还原与切页性能</b>：Worker 部署、指令端到端验收、TUF 完整角色与门限签名、三类包跨包事务均不在本轮，契约字段一个不改。
+  <b>R20 只碰界面还原与切页性能</b>：Worker 部署、指令端到端验收、TUF 完整角色与门限签名、三类包跨包事务均不在本轮，契约字段一个不改。<br>
+  <b>R21 新增（Muse 控制面，不改变上述五页结构）</b>：「我的」页加一行「Muse 控制会话」入口，点进独立二级页做三件事——开/关会话、看配对码与注册、看最近几步审计；会话关闭时界面与五页截图完全一致。控制链路为「配对码 → HKDF 派生 → AES-256-GCM 端到端密文 → 同一 Worker 的 <span class="tag">/muse/*</span> 队列 → 手机按封闭原语程序 + 守卫执行」，中继只见密文。规格与边界见 <b>docs/MUSE_CONTROL.md</b>，会话页与确认页组件口径见 <b>docs/UI_SPEC.md</b>。
+</div>
+
+<div class="arch">
+  <b>R21 · 从 RekanBridge 扒来的轮子与安守的收紧</b>
+  <table>
+    <tr><th>轮子</th><th>安守落点</th><th>收紧点</th></tr>
+    <tr><td>HKDF + AES-256-GCM + verifier</td><td>MuseCrypto.kt</td><td>中继只见 {iv,ct}，verifier 不能推导出 encKey</td></tr>
+    <tr><td>会话闸门 / 硬阻断 / 敏感词</td><td>MuseSession.kt</td><td>熄屏/锁屏/30min 空闲/Stop 立即结束；中英双语敏感词</td></tr>
+    <tr><td>cmd_id at-most-once</td><td>CommandDedup.kt</td><td>in-progress 标记先落盘，重投不重复动手机</td></tr>
+    <tr><td>Guarded programs + LoopDetector</td><td>GuardedProgram.kt</td><td>原语 9 个封闭低风险 op，20 步 / 60s，守卫失败动作不执行</td></tr>
+    <tr><td>Intent 注册表 / ShellGuard / A11yKeeper</td><td>ShortcutRegistry.kt / MuseShellGuard.kt / A11yKeeper.kt</td><td>不吃自由 Intent、不开放 shell 频道、只写回安守自己的无障碍条目</td></tr>
+    <tr><td>手机确认弹窗 / relay 队列 / CLI</td><td>MuseConfirmActivity.kt / Worker /muse/* / tools/muse_ctl.py</td><td>60s 无回答按拒绝；KV+TTL 不用 Durable Object；CLI 只留 4 个子命令</td></tr>
+  </table>
 </div>
 
 <div class="arch">

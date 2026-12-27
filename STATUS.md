@@ -1,11 +1,33 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R20 主开发接手完成（元宝）：四页设计还原按预览稿改齐 + 管控页卡顿根因级修复（4 列 RecyclerView 回收 + 备数据节流 + 切页属性动画），代码与文档已落盘本地仓库工作树并与 HEAD `2d57e81` 对齐；发版 v0.1.26 待推仓 —— 卡在推仓凭据与本地构建条件（见「本轮卡点」），CI 三 job / Release / 五页截图尚未产生，按工程纪律第 8 条停下来报告，不猜不绕**
-上一阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
+当前阶段：**R21 Muse 控制面（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI；代码/文档/契约自检已落盘推仓，编译与契约自检 CI 通过，发版 v0.1.27 与截图待本轮收工提交触发（见「本轮 R21 交付与验证」）**
+上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
+上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
-## 本轮 R20 交付与卡点（元宝主开发，2026-12-27）
+## 本轮 R21 交付与验证（元宝主开发，2026-12-27）
+
+### 做了什么
+
+- **借鉴来源**：`rootremon/RekanBridge`（GitHub，MIT；哥哥实测链路跑通、中继同为 Cloudflare Workers）拉到沙盒通读，逐件对照表见 `docs/MUSE_CONTROL.md` §0 与 `docs/ia-preview.html` 的 R21 分层表。搬过来的轮子：HKDF/AES-256-GCM/verifier、会话闸门与硬阻断、cmd_id 去重、guarded program + LoopDetector、Intent 注册表、ShellGuard、A11yKeeper、手机确认弹窗、relay 队列与 TTL、CLI 配对与密文信封。**没搬**：自由点击滑动输入、OCR/模板、技能编译回放、WebSocket/CBOR 双通道、Shizuku binder recipe、shell 频道。
+- **端侧新增 10 个 Kotlin**：`MuseCrypto` / `MuseSession`+`MuseGuard` / `CommandDedup`+`DedupPolicy` / `MuseShellGuard` / `GuardedProgram`（`L3Program` 9 原语白名单、20 步、60s、5 类守卫、轨迹）/ `ShortcutRegistry` / `A11yKeeper` / `MuseConfirmActivity`+`MuseConfirmGate` / `MuseSessionActivity` / `MuseChannel`+`MusePairing`。既有改动：`GuardAccessibilityService` 加事件驱动前台包缓存、只读屏幕文本、全局返回；`MainActivity` 与 `page_mine.xml` 加「Muse 控制会话」入口；Manifest / strings / styles 补齐。
+- **Worker**：`/muse/register|cmd|poll|result|status`、verifier 自证与 ±120s 时钟、KV + `expirationTtl`（命令 60s / 结果 120s / 队列 20）、命令在结果到达才出队；`channelGuard` 对 `/muse/` 分流，不走 `REPORT_SIGN_KEY` 通道 HMAC。中继全程只见 `{iv, ct}`。
+- **工具与文档**：`tools/muse_ctl.py`（pair / status / program / raw，`.muse_pairing.json` chmod 600）、`examples/muse-program.json`、`server/worker/scripts/muse_contract_test.mjs`（9 项断言，CI debug job 已接入）、`docs/MUSE_CONTROL.md`（来源与 MIT 归属、链路、闸门、L3 程序与错误码、端点、边界、验收清单）、`docs/UI_SPEC.md`、`docs/ia-preview.html`、`CODEMAP.md`、`README.md`、`docs/RELEASE_NOTES.md` 同步。
+- **边界不变**：只拦娱乐应用；安守与 Muse 自身永不操作；界面只做开关/查看/审计；指令包 v2、root-02、热更新契约字段一字未改；R20 RecyclerView 宫格与 v0.2.1 备数据成果原样保留。
+
+### 验证到哪层
+
+- **CI 编译与契约自检**：推仓 `5cc05d7` 的 debug job 报 `ShortcutRegistry.kt` 的 `const val Regex` 编译错（Kotlin const 只能是基本类型/String），`f848806` 改 `val` 后 **run 52134540066 / Build debug APK success**（含 `muse_contract_test.mjs` 9 项断言）。本地静态检查：全仓 XML 良构、`@string/@dimen/@color/@drawable/@style` 与 `R.*` 引用零缺失、Python 与 Node 语法通过。
+- **本地契约自检实测**：`node server/worker/scripts/muse_contract_test.mjs` 9 项全过——注册只存 verifier、鉴权不符 401、时钟偏移 401、KV 只有密文无明文、poll 密文端侧可解、同 cmd_id 重投 dedup、结果到达才出队、结果密文可解、队列清空；令牌未出端。
+- **未验证**：Worker `/muse/*` 服务端部署、端到端真机联调、真机七项验收清单（`docs/MUSE_CONTROL.md` §6），按工程纪律待总工派单，测不到的不写数。
+
+### 卡在哪 / 下一步
+
+- 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包仍只走仓库 CI。
+- 下一步：带 `[release]` 的收工提交触发三 job 出 **v0.1.27**（versionCode 自动推导 127）→ 回填 CI 编号、Release 与 APK 直链、五页截图结论 → 哥哥真机按 R21 验收清单逐项验 → 总工另行派单做 Worker 部署与端到端联调。
+
+## 上轮 R20 交付与卡点（元宝主开发，2026-12-27；已收口）
 
 ### 已完成（代码 + 文档，逐文件手写）
 
@@ -15,7 +37,9 @@
 - **文档完善**：`docs/ia-preview.html` 增设计语言规格表、五页逐项差异清单、架构分层与卡顿测量口径；新增 `docs/R20-DESIGN-DIFF.md`；`docs/RELEASE_NOTES.md` 顶部本版正文与真机验收清单；`CODEMAP.md` 增 v0.1.26 结构变化节；`README.md` 当前阶段、架构分层表、文档清单、里程碑回填。
 - **静态检查实测通过**：全部 XML 良构（含新增 `item_grid_cell.xml`）；625 处 `@string/@dimen/@color/@drawable` 引用零缺失；全仓 `R.id/R.string/R.dimen/R.color/R.drawable` 引用零缺失；`MainActivity.kt` 花括号与圆括号配平；预览稿两张表闭合正常；旧符号 `gridBuilt`/`renderAppGrid`/`gridCell`/`appIconView`/`headerTitle`/`headerMore` 仅剩注释中的一次 `gridBuilt` 说明。
 
-### 本轮卡点（如实）
+### 上轮卡点（R20 当时如实记录，R21 已收口）
+
+> 收口结论：哥哥于 R21 下发推仓凭据并实测可用；`0bd17b1` 推仓后 run 52133068403 三 job 全绿，v0.1.26 Release 与五页截图已产生；本地构建条件不变（仍只走 CI）。
 
 - **推仓凭据**：本地 git 只有 `origin` 的 https 远端，无 GitHub 写权限 token / credential helper；按工程纪律「遇到需要 token 或权限的地方停下来报告，不猜、不绕」，不自行试各种认证路径。
 - **本地无法出包**：沙盒仅 JDK 11，无 Android SDK 35；`services.gradle.org` 与 `dl.google.com` 出站 403，Gradle 8.9 wrapper 与 Maven 依赖拉不下来。出包只能走仓库 CI（推仓后 `[release]` 触发三 job）。

@@ -46,14 +46,21 @@
 - **本轮沙盒无 Android SDK 35 / JDK 17，Gradle 与 Maven 端点出站 403，无法本地构建与跑模拟器；真机帧耗时数值、CI 编号、Release 地址与五页截图结论都由发版后的真实 CI 与哥哥真机给出，测不到的不写数。**
 - 验收口径：数百应用量级真机切到管控页无明显卡顿感；模拟器应用少测不出该卡顿，不作为通过依据。
 
-## 3. 回执模板（发版后逐字填真实页面）
+## 3. 发版回执（v0.1.26，逐字抄真实页面）
 
 - 差异清单：§1 逐项结论（本文件）。
-- 卡顿根因与测量数据：§2 根因四条 + 三条打点日志口径 + 真机实测数值（发版后补）。
-- CI 编号与三 job 结果：`Build debug APK` / `Signed release APK + GitHub Release` / `Emulator screenshots (four pages + intercept)`。
-- Release 地址与 APK 直链：逐字抄真实页面。
-- 五页截图逐张结论：status / control / instructions / mine / intercept 各自画面与哈希。
-- 未验证项：真机覆盖安装保数据、切管控页体感、宫格滚动与点格进详情、hero 大数字与「守」字球观感、琳琳的话时间行、居中申请解锁按钮。
+- 卡顿根因与测量数据：§2 根因四条 + 三条打点日志口径已落码；**真机帧耗时数值仍待哥哥真机读取守护层日志，本轮回执不编造数值**。
+- **CI**：run 52133068403（HEAD `0bd17b1`），三 job 全 success：`Build debug APK` / `Signed release APK + GitHub Release` / `Emulator screenshots (four pages + intercept)`。此前 `5cc05d7` 的 debug 编译失败（`ShortcutRegistry.kt` 的 `const val Regex`），由 `f848806` 修复并复跑通过（run 52134540066，属 R21 提交链，不影响本版 tag）。
+- **Release**：https://github.com/zjh1934/phone-guard/releases/tag/v0.1.26 ；APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.26/phone-guard-v0.1.26.apk （3,430,081 字节）。
+- **五页截图逐张 sha256**（CI annotations 实测、两两不同，挂 Release 附件）：
+  - `anshou-v0.1.26-status.png`：`8bcfb011c5cee563005398bb50eac89d5d06f6a67b81f08c25ee425c76527893`
+  - `anshou-v0.1.26-control.png`：`da537a1cba10525b7190ad272acce8c3268e044c007e7fb2331be82032442f1d`
+  - `anshou-v0.1.26-instructions.png`：`1236ec65b82131948b39ff3c85167f8cf17c9fd4d10b9b1f9c63d0d1fd6032c9`
+  - `anshou-v0.1.26-mine.png`：`433378e67113f2b8e2ebe00a4bc58e2f985775da57161d0cb78380d08e8cdcc5`
+  - `anshou-v0.1.26-intercept.png`：`587c8e3d8bffacad77fba0164bf38259bd1f20dbdcf24143deb9ced1726572b6`
+  - 拦截器截图探测两遍均见「申请」按钮文案（窗口文字含「知道」「口令」「申请」），无崩溃对话框；CI 另输出 v0.1.9 基线哈希供撞图核对。
+- 环境说明：CI 截图跑在 AOSP android-35 google_apis x86_64 模拟器（非 MIUI/HyperOS），第 25 项厂商权限组件读数不作真机结论。
+- 未验证项：真机覆盖安装保数据、切管控页体感、宫格滚动与点格进详情、hero 大数字与「守」字球观感、琳琳的话时间行、居中申请解锁按钮、三条打点日志的真机数值。
 
 ## 4. 边界
 

@@ -3,7 +3,7 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-> 当前阶段：**R20 设计还原 + 管控页卡顿根因修复（元宝主开发）**，对照基准 `docs/ia-preview.html` 与 `docs/UI_SPEC.md`。基线 v0.2.2 热更新壳已发布：指令包 v2 五段、root-02 信任根、通道拉取验签逐段落地与回执上报已接通；Worker 管理写入面代码在仓、服务端尚未部署，邮件兜底与 ntfy 真实接入不在本轮。状态以 `STATUS.md` 为准。
+> 当前阶段：**R21 Muse 控制面（元宝主开发）**——从 `rootremon/RekanBridge`（MIT）扒可用轮子：配对码 + 端到端加密 + 同一 Worker 的 `/muse/*` 密文队列 + 会话闸门 + 封闭原语程序/守卫 + at-most-once 去重 + 手机确认 + 守护方 CLI，规格与边界见 `docs/MUSE_CONTROL.md`。上一轮 R20 设计还原与管控页卡顿根因修复已发布（v0.1.26）；指令包 v2 五段、root-02 信任根、通道拉取验签逐段落地与回执上报沿用；Worker 的 Muse 端点代码在仓、服务端部署与端到端联调待派单，邮件兜底与 ntfy 真实接入不在本轮。状态以 `STATUS.md` 为准。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 >
 > **下载 APK：只从 [Releases](https://github.com/zjh1934/phone-guard/releases) 页取最新版本的 `phone-guard-vX.Y.Z.apk`**，不用 Actions artifact。
@@ -17,6 +17,7 @@
 | 热更新四层与指令包 | L0 冻结壳（APK）/ L1 规则策略 / L2 内容（媒体、台词、留言）/ L3 签名动作编排（白名单小步脚本，不下发可执行代码）；指令包 v2 一包五段（rules / message / passcodes / unlock_decision / actions），RSA-SHA256 验签、逐段落地互不阻塞、落地回执上报 |
 | 邮件兜底 | 中继不可达时以邮件通道承载指令与状态回报 |
 | **ntfy 唤醒** | 端侧休眠/实时通道不可达时经 ntfy 推送拉起 App，唤醒后主动取指令；唤醒报文同样验签，不作为绕过校验的后门 |
+| **Muse 控制面（R21）** | 用户主动开会话才轮询；配对码 HKDF 派生 `encKey` / `verifier`，命令与结果 AES-256-GCM 端到端密文经 Worker `/muse/*` 队列（中继只见 `{iv,ct}`）；端上按封闭原语白名单 + 守卫 + 循环检测执行，cmd_id at-most-once、敏感动作手机确认、硬阻断不可配置绕过；守护方 CLI `tools/muse_ctl.py`。详见 `docs/MUSE_CONTROL.md` |
 | 状态归档 | GitHub 私有仓归档运行状态与规则版本，便于审计与复盘 |
 
 详见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
@@ -41,7 +42,7 @@
 - **我的页新增「热更新检查」**：后台线程依次检查三类包，「规则包版本」与「热更新检查」二级页显示版本号、文件清单与上次失败原因；地址未下发时给「通道地址未下发，暂不能热更新（本地版本不变）」。
 - **文档**：`docs/HOT_UPDATE.md` 新增「借鉴的成熟开源方案」章节、Canonical JSON 签名口径、AtomicFile 状态与 Omaha 三段式，包格式/版本号/清单/下发端点/回滚齐全；`docs/INTERCEPT_MEDIA.md`、`docs/COMMAND_PACKET.md`、`docs/ARCHITECTURE.md`、`CODEMAP.md`、`STATUS.md`、`docs/RELEASE_NOTES.md` 同步。
 - **沿用**：设置二级页、五页 CI 截图与撞图自检、琳琳形象区 + 台词 + 三按键、口令匣与 HMAC 强校验、指令页人话卡片、守护服务存活自检、拦截规则层、名单图标与搜索、自动识别排除通道、异步回传导出、固定 00:05 闹钟、UI-SPEC、签名指令包导入、抽查截图、三层本地日志、同签名同包名覆盖安装前提；中文名「安守」与包名不变。
-- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/ia-preview.html`（R20 对照基准）、`docs/R20-DESIGN-DIFF.md`（差异清单与卡顿测量口径）、`docs/HANDOVER-TO-YUANBAO.md`（R20 交接简报）、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/HOT_UPDATE.md`（热更新包格式与下发接口）、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
+- 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/ia-preview.html`（R20 对照基准）、`docs/R20-DESIGN-DIFF.md`（差异清单与卡顿测量口径）、`docs/MUSE_CONTROL.md`（R21 借鉴清单、加密链路、L3 程序、端点、边界与验收）、`docs/HANDOVER-TO-YUANBAO.md`（R20 交接简报）、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/HOT_UPDATE.md`（热更新包格式与下发接口）、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
 
 本地构建（需 Android SDK 35 与 JDK 17）：
 
@@ -74,4 +75,5 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 - **第十八轮**：信息架构 v2.2 样式定稿、首页瘦身、管控宫格真抓数据、我的页两组、四处居中弹窗、震动与动画、目录回传契约核对（v0.1.19）。
 - **第十九轮**：拦截页全屏视频 + 三角圆钮（E）、蓝球定案（G）——单击快照上报 + 回弹 + 「已告诉琳琳」浮层、长按扇形三键、呼吸待机、未读粉点、今日守护小结页（v0.1.20 首发；v0.1.21 修复拦截页渐变 drawable 崩溃）。
 - **第二十轮（R20）**：设计还原四页对照预览稿（状态页顺序 / 34sp 大数字 / 守护日记时间行 / 居中申请解锁 / 删顶部标题栏 / 蓝球「守」字）+ 管控页卡顿根因修复（4 列 RecyclerView 回收、备数据 10 分钟节流、切页改属性动画）；预览稿补规格表与差异清单（v0.1.26，元宝主开发）。
-- 后续：固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与 Workers 中继/邮件兜底 + ntfy 唤醒 → 私有仓归档。
+- **第二十一轮（R21）**：借鉴 `rootremon/RekanBridge`（MIT）落地 Muse 控制面——会话闸门、端到端加密中继、封闭原语守卫程序、去重与审计、手机确认、无障碍自愈、守护方 CLI，CI 加密中继契约自检 9 项通过（v0.1.27，元宝主开发）。
+- 后续：Muse Worker 端点部署与真机端到端联调 → 固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与邮件兜底 + ntfy 唤醒 → 私有仓归档。

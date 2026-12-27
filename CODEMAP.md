@@ -16,6 +16,7 @@ phone-guard/
 ├── docs/IA-DETAIL.md             二级 / 三级页逐页设计：口令匣、特权口令、权限全要、关于、应用详情、今日守护小结、首次引导、拦截页三角圆钮
 ├── docs/ia-preview.html           IA 各页 HTML 预览 + R20 设计还原对照基准（规格表 / 差异清单 / 卡顿测量口径）
 ├── docs/R20-DESIGN-DIFF.md       R20 差异清单、卡顿根因证据链、测量方法与回执模板
+├── docs/MUSE_CONTROL.md          R21 Muse 控制面：RekanBridge 借鉴清单、加密链路、L3 程序、端点、边界
 ├── docs/HANDOVER-TO-YUANBAO.md    R20 交接简报（分工、铁律、本轮任务与边界）
 ├── docs/COMMAND_PACKET.md         签名指令包格式、规范化签名串、端侧处理顺序
 ├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长、HMAC 强校验段、页面行为与验收
@@ -36,6 +37,8 @@ phone-guard/
 ├── scripts/build_sample_media_pack.py  生成示例媒体包（私钥经 --key 外置传入，不进仓库）
 ├── scripts/verify_sample_media_pack.py 以 verifyStage() 同口径离线复核示例包签名/清单/Zip Slip/摘要
 ├── scripts/probe_autostart.sh        第 25 项 CI 接口实测：在官方模拟器逐条试接口并输出 item25 notice
+├── tools/muse_ctl.py               R21 守护方 CLI：pair / status / program / raw，端到端密文
+├── examples/muse-program.json      R21 封闭原语守卫程序示例
 ├── server/worker/                  v0.1.17 Cloudflare Worker 中继（零运行时依赖的官方模块 Worker 范式）
 │   ├── src/index.js               createApp().fetch 入口：通道 HMAC/schema 校验、manifest / pack / 指令 / report / 兜底预埋路由
 │   ├── wrangler.toml              name/main/compatibility_date、PACKS 绑定占位 id、secret 名称注释（不写真值）
@@ -402,6 +405,16 @@ app/
 - **管控页回收化**：`page_control.xml` 的 `controlAppGrid` 由 `LinearLayout` 改 `androidx.recyclerview.widget.RecyclerView`（固定高度、`nestedScrollingEnabled=false`）；新增 `item_grid_cell.xml` 单格模板；`MainActivity` 删 `renderAppGrid()` / `gridCell()` / `appIconView()` / `gridBuilt`，改 `setupGrid()` + `bindGrid()` + 嵌套 `GridAdapter`/`CellHolder`（`GridLayoutManager(4)`）；`setupControlChips()` 只 `bindGrid()` 换数据。
 - **数据节流与打点**：`loadGridDataAsync(force)` 加 `GRID_REFRESH_INTERVAL_MS`(10min) 节流与包名/时长比对，未变化不 notify；下拉刷新 `force=true`；`onResume` 保留轻量 `bindGrid()`；新增 `androidx.recyclerview:recyclerview:1.3.2` 依赖（Apache-2.0）；守护层日志新增「宫格后台备数据 / 切页首帧」两条耗时打点（`Choreographer.postFrameCallback`）；切页 `AnimationSet` 视图动画改 `ViewPropertyAnimator` alpha 淡入。**v0.2.1 的 GridData / 后台扫描 / 图标预加载 / 时长一次聚合全部保留。**
 - **文档**：`docs/ia-preview.html` 增设计语言规格表、五页差异清单、架构分层与卡顿测量口径；新增 `docs/R20-DESIGN-DIFF.md`（差异清单、根因证据链、测量方法、回执模板）；`docs/RELEASE_NOTES.md` 顶部本版正文；`STATUS.md` 收工回填。对照基准与逐项结论以这两份文档为准。
+
+## v0.1.27 结构变化（R21 Muse 控制面 / 元宝主开发）
+
+- **借鉴来源**：`rootremon/RekanBridge`（MIT）的配对 / 端到端加密 / verifier 鉴权 / 命令与结果 TTL / cmd_id 去重 / guarded program / 会话闸门 / 手机确认 / 无障碍自愈 / CLI 模式，逐件对照与收紧记录见 `docs/MUSE_CONTROL.md` §0。**未搬**：自由点击滑动输入、OCR/模板、技能编译回放、WebSocket/CBOR 双通道、Shizuku binder recipe、shell 频道。
+- **新增 Kotlin（10 个）**：`MuseCrypto.kt`（HKDF-SHA256 + AES-256-GCM + verifier HMAC，纯 JVM）、`MuseSession.kt`（进程内存会话 + 熄屏/锁屏/30min 空闲闸门 + `MuseGuard` 硬阻断与中英敏感词）、`CommandDedup.kt`（at-most-once，`filesDir/muse_dedup.tsv`）、`MuseShellGuard.kt`（凭据/破坏性/私有数据拒绝清单，本轮不接 shell 频道）、`GuardedProgram.kt`（`L3Program` 9 原语白名单、20 步 / 60s、`GuardEval` 5 类守卫、`LoopDetector`、`GuardedRunner` 轨迹）、`ShortcutRegistry.kt`（固定 Intent 注册表 + 参数字符白名单）、`A11yKeeper.kt`（WRITE_SECURE_SETTINGS 退避写回安守自己那条服务）、`MuseConfirmActivity.kt`（`MuseConfirmGate` + 60s 超时按拒绝）、`MuseSessionActivity.kt`（会话开关 / 配对码 / 审计二级页）、`MuseChannel.kt`（`MusePairing` + 加密队列轮询 / 去重 / 程序执行 / 结果加密回传 / 指令层审计）。
+- **既有文件改动**：`GuardAccessibilityService.kt` 加事件驱动 `lastPackage()` / 只读 `screenTexts()` / `globalBack()`；`MainActivity.setupMineRows()` 接 `mineRowMuse`；`page_mine.xml` 加一行；新增 `activity_muse_session.xml`、`item_grid_cell.xml` 同轮沿用；`strings.xml` / `styles.xml` 补 Muse 文案与 `Theme.TransparentConfirm`；`AndroidManifest.xml` 注册两个非导出 Activity。
+- **Worker**：`server/worker/src/index.js` 新增 `SCHEMA_MUSE`、`/muse/register|cmd|poll|result|status`、`museAuthenticate()`（verifier 自证 + ±120s 时钟）、KV + `expirationTtl`（命令 60s / 结果 120s / 队列 20）、命令在结果到达才出队；`channelGuard` 对 `/muse/` 分流，不走 `REPORT_SIGN_KEY` 通道 HMAC。新增 `server/worker/scripts/muse_contract_test.mjs`（9 项断言），CI debug job 接入。
+- **CLI**：新增 `tools/muse_ctl.py`（Python + cryptography；`pair` / `status` / `program` / `raw`，`.muse_pairing.json` chmod 600）、`examples/muse-program.json`。
+- **文档**：`docs/MUSE_CONTROL.md`（来源与 MIT 归属、链路、会话闸门、L3 程序与错误码、端点、边界、验收清单）、`docs/UI_SPEC.md`（会话页与确认页组件）、`docs/ia-preview.html`（R21 分层与轮子对照表）、`docs/RELEASE_NOTES.md` 本版正文、`README.md` 与 `STATUS.md` 回填。
+- **边界不变**：只拦娱乐应用；安守与 Muse 永不操作；界面只做查看与申请；指令包 v2 / root-02 / 热更新契约字段一字未改；R20 的 RecyclerView 宫格与 v0.2.1 后台备数据成果原样保留。**Worker 服务端部署与端到端真机联调不在本轮**（代码在仓，待总工派单）。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
