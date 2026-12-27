@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第十一轮：测试审查岗 28 项问题，先修 5 项高优先级 —— 本轮收工**
-本轮交付物：**Release `v0.1.9`（收工提交带 `[release]` 后由 CI 发布；Release 页、APK 直链、成功 run 与资产字节待回填）**
+本轮交付物：**Release `v0.1.9` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.9 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.9/phone-guard-v0.1.9.apk**（`phone-guard-v0.1.9.apk`，2,763,425 字节）
 上一轮收工：**v0.1.8 已发布验收通过** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.8 ，run 52054502139 三 job 全绿，五页截图（含拦截页）挂载；第十轮 STATUS 回填提交 `c535623`。
 
 ## 本轮五件事落点（测试审查岗高优先级）
@@ -39,6 +39,7 @@
 
 ## 做了什么
 
+- **发版链路本轮实跑**：收工提交带 `[release]` → CI 三 job 全 success（run **https://github.com/zjh1934/phone-guard/actions/runs/52055900782**）→ 从 `v0.1.8` 递增 `v0.1.9`、打 tag、创建 Release 并上传签名 APK（2,763,425 字节）；Release 附件另含五页截图 `anshou-v0.1.9-{status,control,instructions,mine,intercept}.png`（301,854 / 169,117 / 131,511 / 251,513 / 191,503 字节），Actions artifact `phone-guard-v0.1.9-screenshots`（988,530 字节）。正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
 - 改动 Kotlin：`ReportExporter.kt`、`PrivilegePass.kt`、`PasscodeVault.kt`、`MainActivity.kt`、`InstalledAppCatalog.kt`、`ChannelUpload.kt`、`SettingsDetailActivity.kt`；`AndroidManifest.xml` 加精确闹钟权限；`strings.xml` 加 2 条导出结果文案、改 `today_guard_body` 参数；`build.gradle.kts` 默认 `versionName=0.1.9`；截图脚本加固。
 - 文档：`docs/PASSCODE_VAULT.md`、`docs/examples/passcodes-v0.1.7.txt`、`docs/RELEASE_NOTES.md`、`README.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md` 与本文件同步。
 - 借鉴来源补入 `CODEMAP.md`：Android 官方 `Handler`/`Looper` 主线程回投、`AlarmManager.canScheduleExactAlarms()`/`setExactAndAllowWhileIdle`/`setWindow`/`cancel`、`SCHEDULE_EXACT_ALARM`，JDK `Mac(HmacSHA256)` / `SecureRandom` / `MessageDigest.isEqual` 常量时间比较；均为平台/JDK 现有 API，未引入新依赖或素材。
@@ -56,12 +57,14 @@
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、无未用文案与尺寸、`scripts/capture_screenshots.sh` 通过 `bash -n`、workflow YAML 可解析；口令旧调用签名残留、旧闹钟写法、旧同步导出调用全仓零命中（仅文档里作为修复说明出现）。
 - **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中（文档里仅作为禁止项说明出现）；界面文案无「占位 / 结构占位 / 规划态」字样。收工后工作区干净。
 - **上游真机已验证（沿用）**：v0.1.7 已发版验收通过；v0.1.8 已发版验收通过；v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
-- **CI / 发版 / 模拟器**：收工提交带 `[release]` → CI 三 job、从 `v0.1.8` 递增 `v0.1.9`、打 tag、创建 Release 并上传签名 APK；KVM + 官方 `android-35;google_apis;x86_64` 模拟器装本版 APK 启动、四页切页与拦截页共五张截图、artifact 与 Release 附件挂载。run 号、资产字节与直链待回填。
+- **5 项高优先级修复逐项确认落地**：① 异步导出（`ReportExporter` 的 `Thread` + `Handler(Looper.getMainLooper())` + `onResult`，二级页回调式结果）；② 口令强校验（`PrivilegePass` 的 `HmacSHA256` + `SecureRandom` salt + `MessageDigest.isEqual` 常量时间比较 + `signatureKeyId` / `verifyServerIssued()` 服务端签发预留 + `issueLocalCode()`；源码里旧的 `sumOf { it.code }` 公开校验位算法已零命中）；③ 状态页模式真实值（`refreshTodayUsage()` 按 `GuardRules.read().mode` 渲染 `currentMode`，`showTodayGuard()` 传 `modeLabel` 给 `%3$s`）；④ 排除通道（`EXCLUDE_KEYWORDS` + `exclusions` / `add` / `remove` / `applyExclusionList` + 清单「已排除」标注）；⑤ 固定时刻闹钟（`cancel` 旧闹钟 → `nextTriggerAt` 次日 00:05 → `setExactAndAllowWhileIdle`，`setWindow` 回退，`SCHEDULE_EXACT_ALARM` 声明，源码无 `setInexactRepeating` 调用）。外加 CI 截图入口 `am force-stop` 加固。逐项核验脚本无「未落地」项，且全部通过 CI 编译与打包。
+- **CI / 发版**：run 52055900782 三个 job 全部 success —— debug `assembleDebug` + artifact（3,088,889 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.9`、`assembleRelease`、`apksigner verify`、同签名同包名比对、tag 创建、Release 发布与 APK 资产上传（2,763,425 字节）。CI 签名 Secrets 校验、keystore 还原、`apksigner verify`、同签名同包名比对沿用不变（**覆盖安装保数据前提**，未改动签名与包名）。本轮无失败 run。
+- **CI 模拟器**：带 KVM 的 `emulator-screenshots` job 完成官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、MainActivity 启动、四页 `uiautomator` 切页与 `screencap`、`am force-stop` 后 `ci_preview_intercept` 入口截图、artifact 上传（988,530 字节）与 `gh release upload` 附件挂载，五张图均带版本号且非空白小文件。**第十轮截图疑点从 API 数据看已消除**：`anshou-v0.1.9-intercept.png`（191,503 字节）与 `anshou-v0.1.9-mine.png`（251,513 字节）不再同为 250,279 字节。这证明官方模拟器内可安装启动本版签名 APK 与四页渲染，**不等于**真机条件分支、5 项修复的实际行为与覆盖安装保数据已验证。
 
 ## 未验证（本轮）
 
 - **真机待验**：异步导出不卡 UI 与结果反馈、旧公开校验位编码被拒 / 端侧签发编码可导入与使用、状态页与今日守护模式随指令包切换、排除通道命中与清单「已排除」标注、固定时刻闹钟两日不漂移、**覆盖安装 v0.1.8 保数据（不卸载、不清数据）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.9 Release 正文。
-- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名与字节大小；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。本轮需重点复核 `intercept.png` 与 `mine.png` 不再同一画面。
+- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名与字节大小；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。两图字节大小已不同，仅能说明不再是同一文件，**画面内容仍需总工在附件里看一眼确认拦截页真正弹出**。
 - **媒体与通道类**：服务端签发验签、云端口令下发、规则包验签回滚、琳琳形象正式素材与个性化音频/视频下发、听本中继网络闭环、manifest RSA 验签与回滚、个性化台词覆盖、真实 HTTPS 回传闭环均未接入；`verifyServerIssued()` 与 `MediaDelivery.status()` 只返回人话状态；媒体包 `signature` 本轮不校验。
 - **审查岗其余项**：28 项里本轮只修 5 项高优先级，其余 23 项留待后续轮次；未做的不写成已实现。
 - **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`SCHEDULE_EXACT_ALARM` 在用户撤销精确闹钟权限时退回固定窗口；Actions v4 系 Node 20 弃用告警仍在，仅告警。
