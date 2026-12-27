@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第八轮：拦截规则落地、名单图标与搜索、UI-SPEC 打磨、回传导出、指令包下行 —— 本轮收工**
-本轮交付物：**Release `v0.1.6`，签名 APK 从 Releases 页下载（地址与直链待回填）**
+本轮交付物：**Release `v0.1.6` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.6 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.6/phone-guard-v0.1.6.apk**（`phone-guard-v0.1.6.apk`，2,698,521 字节）
 
 ## 拦截未触发：根因与写死的触发条件
 
@@ -32,6 +32,7 @@
 
 ## 做了什么
 
+- **发版链路本轮实跑**：收工提交带 `[release]` → CI 三 job 全 success（run **https://github.com/zjh1934/phone-guard/actions/runs/52049646841**）→ 从 `v0.1.5` 递增 `v0.1.6`、打 tag、创建 Release 并上传签名 APK（2,698,521 字节）；Release 附件另含四页截图 `anshou-v0.1.6-{status,control,instructions,mine}.png`（245,231 / 169,188 / 102,870 / 236,877 字节），Actions artifact `phone-guard-v0.1.6-screenshots`（706,204 字节）。正文取 `docs/RELEASE_NOTES.md`。用户只从 Releases 页下包。
 - **规则层与拦截链路**：新增 `GuardRules.kt`（`State`/`Decision`/`evaluate`/`interceptAllowed`/`applyCommand`/重放无关的规则更新），`GuardEngine.shouldIntercept` 接入规则层；`GuardAccessibilityService` 显式配置 `serviceInfo`、修节流、失败留日志、新增 `simulateIntercept()` 与 `canDrawOverlays()`；`InterceptActivity` 支持 `EXTRA_TEST` / `EXTRA_REASON`，自检页显示「测试拦截 · 提示页自检」与拦截原因。我的页「测试拦截」行仅验收用，点后模拟 `com.ss.android.ugc.aweme` 命中并走同一条「回桌面 → 拉起提示页」链路。
 - **名单图标与搜索**：`MainActivity.pickerRow()` / `managedRow()` / `appIconView()` 用 `PackageManager.getApplicationIcon` 抓图标（统一 36dp，失败退回单字图标块），行内为图标 + 名称 + 包名小字 + CheckBox / 移除小键，包在 `bg_row_card` 卡片里；管控页 `controlSearch` 与弹窗内搜索框均按应用名/包名即时过滤，空结果人话提示。
 - **UI-SPEC 打磨**：新增 `docs/UI_SPEC.md` 写死 24dp 圆角白卡、36dp 图标块、状态胶囊、17/15/13sp 字号、16/12/10dp 间距与禁止项；新增 `bg_search` / `bg_row_card`；管控页规则组重写为「当前是否拦截 + 一句人话原因 + 状态胶囊 + 模式/阈值/专注/开关四行 + 触发条件 + 悬浮窗提示」的卡片化页面，状态卡补一行人话拦截状态，我的页四个新增行沿用同款图标块 + 标题/副标题 + 箭头。首页高频结构未破坏（仍为状态卡、四项能力卡、今日/模式卡）。
@@ -54,12 +55,12 @@
 - **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中（文档里仅作为禁止项说明出现）；工作区干净。
 - **上游真机已验证（总工第七轮验收，沿用未改动部分）**：v0.1.5 四项全绿、蓝球同排、自动识别 20 项生效、申请解锁弹窗正常。
 - **真机已验证（总工第八轮补充）**：哥哥实测抖音已被强制拦截关闭，**拦截链路真机已通**；开发阶段默认只统计不拦的规则保持，哥哥已关无障碍服务先不拦。规则页验收结论行按此写清，并由 `SelfCheck.accessibilityEnabled` 动态切换人话。
-- **CI / 发版**：收工提交带 `[release]` → CI 成功 → 从 `v0.1.5` 递增 `v0.1.6`、打 tag、创建 Release 并上传签名 APK；成功 run 与资产字节待回填。CI 签名 Secrets 校验、keystore 还原、`apksigner verify`、同签名同包名比对沿用不变（**覆盖安装保数据前提**，未改动签名与包名）。
-- **CI 模拟器**：沿用带 KVM 的 `emulator-screenshots` job，官方 `android-35;google_apis;x86_64` 装本版 APK 启动，四页截图带版本号上传 Release 附件与 artifact；结果待回填。
+- **CI / 发版**：run 52049646841 三个 job 全部 success —— debug `assembleDebug` + artifact（3,038,562 字节）；release job 完成签名 Secrets 校验、keystore 还原、版本计算 `v0.1.6`、`assembleRelease`、`apksigner verify`、同签名同包名比对、tag 创建、Release 发布与 APK 资产上传（2,698,521 字节）。CI 签名 Secrets 校验、keystore 还原、`apksigner verify`、同签名同包名比对沿用不变（**覆盖安装保数据前提**，未改动签名与包名）。本轮无失败 run；新增的 `GuardRules` / `ReportExporter` / `ChannelUpload` / `CommandPacket` / 图标行与搜索等代码均通过 CI 编译与打包。
+- **CI 模拟器**：带 KVM 的 `emulator-screenshots` job 完成官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、MainActivity 启动、四页 `uiautomator` 切页与 `screencap`、artifact 上传（706,204 字节）与 `gh release upload` 附件挂载，四张图均带版本号且非空白小文件。这证明官方模拟器内可安装启动本版签名 APK 与四页渲染，**不等于**真机条件分支、拦截行为与数据保全已验证。
 
 ## 未验证（本轮）
 
-- **真机待验**：拦截链路已由哥哥实测通过，但**阈值 / 专注时段 / 专注模式三类条件分支尚未逐一真机复验**，悬浮窗授权对提示页的影响、「测试拦截」自检页弹出、规则页人话说明与验收结论行、名单图标与两处搜索框、回传 JSON 写入「安守回传」文件夹与系统分享、示例指令包导入后规则与名单更新、改包字节后验签拒绝、**覆盖安装 v0.1.5 保数据（不卸载、不清数据）**仍待验；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.6 Release 正文。当前哥哥已关无障碍服务，开发期先不拦，不影响上述待验项。沙盒无 Android SDK 35 / JDK 17 与模拟器环境，CI 只证明编译打包、同签名同包名前提及（若截图 job 成功）模拟器内可安装启动与四页截图。
+- **真机待验**：拦截链路已由哥哥实测通过，但**阈值 / 专注时段 / 专注模式三类条件分支尚未逐一真机复验**，悬浮窗授权对提示页的影响、「测试拦截」自检页弹出、规则页人话说明与验收结论行、名单图标与两处搜索框、回传 JSON 写入「安守回传」文件夹与系统分享、示例指令包导入后规则与名单更新、改包字节后验签拒绝、**覆盖安装 v0.1.5 保数据（不卸载、不清数据）**仍待验；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.6 Release 正文。当前哥哥已关无障碍服务，开发期先不拦，不影响上述待验项。沙盒无 Android SDK 35 / JDK 17 与模拟器环境，CI 只证明编译打包、同签名同包名前提及模拟器内可安装启动与四页截图。
 - **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名与字节大小；第三方视角由总工在 Release 附件验收。
 - **通道类**：网络下发/回传通道、服务端下发口令验签、清单与抽查自动回传、规则包验签回滚尚未接入；`HttpsUploader` 地址未下发时固定跳过，本轮无真实 HTTPS 上报闭环；指令包只支持本地文件导入。
 - **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`AlarmManager` 非精确重复闹钟在系统省电策略下到期时间可能漂移。Release APK 直链在本沙盒访问被出站策略拒绝（403），未从沙盒下载 APK 复核字节，资产大小以 Release API 为准；Actions v4 系 Node 20 弃用告警仍在，仅告警。
