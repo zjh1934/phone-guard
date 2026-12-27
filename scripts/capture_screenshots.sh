@@ -78,6 +78,13 @@ dismiss_system_dialog() {
   return 1
 }
 
+# R21 排查：CI 出站策略不可读 job 日志正文时，把启动期崩溃堆栈转成 check-run annotations 供 API 查询
+logcat_fatal_annotations() {
+  adb logcat -d -t 800 2>/dev/null \
+    | grep -E "FATAL EXCEPTION|AndroidRuntime|UncaughtException|InflateException|Resources.NotFoundException|NullPointerException|IllegalStateException|at com\.zjh1934" \
+    | tail -40 | while IFS= read -r line; do echo "::error::logcat: ${line:0:400}"; done || true
+}
+
 wait_home() {
   local text
   for attempt in $(seq 1 12); do
@@ -103,6 +110,7 @@ wait_home() {
     sleep 2
   done
   echo "::error::主界面多次探测仍未就绪，保留现场截图供排查"
+  logcat_fatal_annotations
   mkdir -p diagnostics
   adb shell screencap -p /sdcard/anshou.png
   adb pull /sdcard/anshou.png "diagnostics/home-not-ready.png" >/dev/null || true

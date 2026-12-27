@@ -22,10 +22,18 @@
 - **本地契约自检实测**：`node server/worker/scripts/muse_contract_test.mjs` 9 项全过——注册只存 verifier、鉴权不符 401、时钟偏移 401、KV 只有密文无明文、poll 密文端侧可解、同 cmd_id 重投 dedup、结果到达才出队、结果密文可解、队列清空；令牌未出端。
 - **未验证**：Worker `/muse/*` 服务端部署、端到端真机联调、真机七项验收清单（`docs/MUSE_CONTROL.md` §6），按工程纪律待总工派单，测不到的不写数。
 
+### 本轮发版真实结果（v0.1.27，如实）
+
+- **run 52135492448**（HEAD `18034c6`，`[release]` 收工提交）：`Build debug APK` success、`Signed release APK + GitHub Release` success；**`Emulator screenshots (four pages + intercept)` failure**。
+- Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.27 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.27/phone-guard-v0.1.27.apk （3,477,669 字节）；tag `v0.1.27`，versionCode 127。
+- 截图 job 注解实测：首次出现「Pixel Launcher isn't responding」与「安守 keeps stopping」系统对话框，之后 8 次探测均为桌面（Sun, Dec 27 / Gmail / Photos / YouTube），`主界面多次探测仍未就绪`；**R20 同脚本同环境全绿，故判定为 R21 引入的稳定启动期崩溃，不是偶发 ANR**。整个 run 重跑一次（job 161216454898）仍 10 次探测未就绪，复现稳定。
+- 出站策略不可读 CI job 日志正文与 diagnostics artifact，因此**尚无堆栈证据，不猜根因**；按 R20 用过的办法在 `scripts/capture_screenshots.sh` 失败分支加 `logcat_fatal_annotations()`，把启动期崩溃堆栈转成 check-run annotations 供 API 查询，随下一个发版提交进 CI。
+
 ### 卡在哪 / 下一步
 
-- 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包仍只走仓库 CI。
-- 下一步：带 `[release]` 的收工提交触发三 job 出 **v0.1.27**（versionCode 自动推导 127）→ 回填 CI 编号、Release 与 APK 直链、五页截图结论 → 哥哥真机按 R21 验收清单逐项验 → 总工另行派单做 Worker 部署与端到端联调。
+- 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包只走仓库 CI。
+- 当前卡点：**v0.1.27 模拟器启动期稳定崩溃，堆栈待 annotations 取证**；该版 APK 已发布但不建议真机安装。
+- 下一步：带诊断脚本的收工提交出 **v0.1.28** → 读 `::error::logcat:` 注解定位根因 → 单点修复并复跑三 job → 回填 CI 编号、Release/APK 直链、五页截图结论 → 哥哥真机按 R21 验收清单逐项验 → 总工另行派单做 Worker 部署与端到端联调。
 
 ## 上轮 R20 交付与卡点（元宝主开发，2026-12-27；已收口）
 
