@@ -322,7 +322,7 @@ object MuseChannel {
                 if (MuseGuard.isBlocked(state.pkg)) {
                     throw MuseCmdException("blocked_app", "当前前台应用在硬阻断名单：${state.pkg}")
                 }
-                MuseExecutor.execute(ctx, type, cmd.optJSONObject("args") ?: JSONObject())
+                return MuseExecutor.execute(ctx, type, cmd.optJSONObject("args") ?: JSONObject())
             }
         }
     }

@@ -158,8 +158,6 @@ class GuardAccessibilityService : AccessibilityService() {
                 true
             }.getOrDefault(false)
         }
-    }
-
     // ===== R22 开放操作面：借鉴 rootremon/RekanBridge 的 BridgeAccessibilityService =====
     // tapAt / longPressAt / swipe / findNode / clickNode / setNodeText / buildTree / screenshotBitmap
     // 全部走 Android 官方 AccessibilityService API，不依赖 shell、不依赖 Shizuku。
@@ -306,6 +304,7 @@ class GuardAccessibilityService : AccessibilityService() {
             else -> return false
         }
         return runCatching { instance?.performGlobalAction(a) == true }.getOrDefault(false)
+    }
     }
 
     private var lastInterceptPackage: String = ""

@@ -126,17 +126,16 @@ object MuseExecutor {
             throw MuseCmdException("shell_disabled", "Shizuku 特权通道尚未接入；该命令已记录待执行")
         }
 
-        val a11y = GuardAccessibilityService
-        if (!a11y.isAlive()) throw MuseCmdException("a11y_off", "无障碍服务未连接")
+        if (!GuardAccessibilityService.isAlive()) throw MuseCmdException("a11y_off", "无障碍服务未连接")
 
         when (type) {
-            "screen_tree" -> return mapOf("tree" to a11y.buildTree(args.optInt("max_nodes", 400)).toMapCompat())
+            "screen_tree" -> return mapOf("tree" to GuardAccessibilityService.buildTree(args.optInt("max_nodes", 400)).toMapCompat())
             "snap" -> {
-                val texts = a11y.screenTexts()
-                return mapOf("pkg" to a11y.lastPackage(), "texts" to texts, "count" to texts.size)
+                val texts = GuardAccessibilityService.screenTexts()
+                return mapOf("pkg" to GuardAccessibilityService.lastPackage(), "texts" to texts, "count" to texts.size)
             }
             "screenshot", "ocr", "template" -> {
-                val bmp = a11y.screenshotBitmap()
+                val bmp = GuardAccessibilityService.screenshotBitmap()
                     ?: throw MuseCmdException("internal", "截图不可用（需 Android 11+ 且无障碍已连接）")
                 return when (type) {
                     "ocr" -> ocrLines(bmp, args)
@@ -152,15 +151,15 @@ object MuseExecutor {
                 }
             }
             "tap" -> {
-                if (!a11y.tapAt(args.getInt("x"), args.getInt("y"))) throw MuseCmdException("internal", "点按手势未执行")
+                if (!GuardAccessibilityService.tapAt(args.getInt("x"), args.getInt("y"))) throw MuseCmdException("internal", "点按手势未执行")
                 return emptyMap()
             }
             "long_press" -> {
-                if (!a11y.longPressAt(args.getInt("x"), args.getInt("y"))) throw MuseCmdException("internal", "长按手势未执行")
+                if (!GuardAccessibilityService.longPressAt(args.getInt("x"), args.getInt("y"))) throw MuseCmdException("internal", "长按手势未执行")
                 return emptyMap()
             }
             "swipe" -> {
-                if (!a11y.swipe(args.getInt("x1"), args.getInt("y1"), args.getInt("x2"), args.getInt("y2"), args.optLong("dur_ms", 300)))
+                if (!GuardAccessibilityService.swipe(args.getInt("x1"), args.getInt("y1"), args.getInt("x2"), args.getInt("y2"), args.optLong("dur_ms", 300)))
                     throw MuseCmdException("internal", "滑动手势未执行")
                 return emptyMap()
             }
@@ -168,39 +167,39 @@ object MuseExecutor {
                 val text = args.optString("text").ifBlank { null }
                 val desc = args.optString("desc").ifBlank { null }
                 val id = args.optString("id").ifBlank { args.optString("ref").ifBlank { null } }
-                val node = a11y.findNode(text, desc, id, args.optInt("nth", 0))
+                val node = GuardAccessibilityService.findNode(text, desc, id, args.optInt("nth", 0))
                     ?: throw MuseCmdException("internal", "找不到节点 text=$text id=$id")
                 val verb = args.optString("verb", if (type == "set_range") "set_range" else "tap")
                 val ok = when (verb) {
-                    "set_range", "range" -> a11y.setNodeText(node, args.optDouble("value", 0.0).toString())
+                    "set_range", "range" -> GuardAccessibilityService.setNodeText(node, args.optDouble("value", 0.0).toString())
                     "focus" -> runCatching { node!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS) }.getOrDefault(false)
                     "long" -> {
                         val r = Rect(); runCatching { node!!.getBoundsInScreen(r) }
-                        a11y.longPressAt(r.centerX(), r.centerY())
+                        GuardAccessibilityService.longPressAt(r.centerX(), r.centerY())
                     }
                     "check" -> runCatching { node!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
-                    else -> a11y.clickNode(node)
+                    else -> GuardAccessibilityService.clickNode(node)
                 }
                 if (!ok) throw MuseCmdException("internal", "节点动作 $verb 未执行")
-                return mapOf("node" to a11y.nodeJson(node).toMapCompat())
+                return mapOf("node" to GuardAccessibilityService.nodeJson(node).toMapCompat())
             }
             "set_text" -> {
                 val text = args.optString("text")
                 val id = args.optString("id").ifBlank { args.optString("ref").ifBlank { null } }
-                val node = a11y.findNode(args.optString("match").ifBlank { null }, null, id, args.optInt("nth", 0))
-                    ?: a11y.findNode(null, null, null, args.optInt("nth", 0))
-                if (!a11y.setNodeText(node, text)) throw MuseCmdException("internal", "输入未成功（节点不可编辑？）")
+                val node = GuardAccessibilityService.findNode(args.optString("match").ifBlank { null }, null, id, args.optInt("nth", 0))
+                    ?: GuardAccessibilityService.findNode(null, null, null, args.optInt("nth", 0))
+                if (!GuardAccessibilityService.setNodeText(node, text)) throw MuseCmdException("internal", "输入未成功（节点不可编辑？）")
                 return emptyMap()
             }
             "key" -> {
-                if (!a11y.globalAction(args.optString("action"))) throw MuseCmdException("internal", "全局键 ${args.optString("action")} 未执行")
+                if (!GuardAccessibilityService.globalAction(args.optString("action"))) throw MuseCmdException("internal", "全局键 ${args.optString("action")} 未执行")
                 return emptyMap()
             }
             "wait_text" -> {
                 val text = args.optString("text")
                 val deadline = SystemClock.elapsedRealtime() + args.optLong("timeout_ms", 8000).coerceIn(100, 30000)
                 while (SystemClock.elapsedRealtime() < deadline) {
-                    if (a11y.screenTexts().any { it.contains(text, true) }) return mapOf("found" to true)
+                    if (GuardAccessibilityService.screenTexts().any { it.contains(text, true) }) return mapOf("found" to true)
                     Thread.sleep(150)
                 }
                 return mapOf("found" to false)
