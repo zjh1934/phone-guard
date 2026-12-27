@@ -386,7 +386,12 @@ app/
 - **E 播放逻辑**：`InterceptActivity.kt` 重写——`InterceptMedia.selectLine()` 六条轮换、`stageVideo()` 媒体三层、`playLineAudio()` 语音；`bindMediaLayers()` 播完不停帧由 `startLoopVideo()` 切 `linlin_loop.mp4` 无声循环垫底（无素材主视频循环）；`Handler` 60 秒后每 30 秒跑 `subtitleRotate`、任何操作 `respondWithVoice()` 切回带语音版本；`showVaultPicker()` 居中弹窗列未用卡、`useCard()` 一键使用后直接放行；`onDestroy` 清 handler/播放器。点按长按语义逐条按 IA-DETAIL。
 - **G 蓝球**：`MainActivity.setupMainAction()` 单击 → `StatusSnapshot.send(KIND_CALL)` + `bounceBall()` 回弹 + `showToldLinlin()` 浮层；长按 → `showFanMenu()`（`view_fan_menu.xml` + `bg_fan_key`，`setStartDelay` 弹性 250ms 展开，三键申请解锁 / 跳口令匣 / 跳今日守护）；`startBreathing()` / `stopBreathing()` 1.6s 呼吸待机；`refreshUnreadDot()` 读 `LinlinWords.unread` 显 `bg_pink_dot` 并轻晃。旧 `showActionMenu` 上行菜单、`showPasscodeDialog` / `showTodayGuard` 死代码删除，旧语义不并存；`statusUnlockEntry` 次级按钮保留申请解锁。
 - **G 新增文件**：`StatusSnapshot.kt`（`build()` 组 `/report` 契约 JSON：schema / event / today_usage_minutes / today_usage_text / foreground_app / mode；`send()` 子线程经 `HttpsUploader` 上报、主线程回调；`emergency()` 落本地事件 + 即时上报）、`TodayGuardActivity.kt`（今日时长 / 被拦次数读守护层日志 / 用掉口令读 `PasscodeVault` / 琳琳留言，只读）、`activity_today_guard.xml`、`view_fan_menu.xml`；Manifest 注册非导出 `.TodayGuardActivity`；`activity_main.xml` 增 `unreadDot`。
-- **版本与文档**：默认 `versionName=0.1.20` 与 `app/build.gradle.kts`、`docs/RELEASE_NOTES.md`、`STATUS.md` 对齐。
+- **版本与文档**：默认 `versionName=0.1.20` 与 `app/build.gradle.kts`、`docs/RELEASE_NOTES.md`、`STATUS.md` 对齐（v0.1.21 修复版再同步，见下节）。
+
+## v0.1.21 结构变化（M19 拦截页崩溃修复版）
+
+- **修复**：`bg_gradient_bottom.xml` 原以 `<gradient>` 作 drawable 根标签（非法根标签，运行时 inflate 抛异常），改为 `<shape android:shape="rectangle"><gradient .../></shape>`，按 Android 官方 `GradientDrawable` XML 口径。CI #75 模拟器注解「安守 keeps stopping」即由此引起；#78 修复后拦截页探测无崩溃对话框、截到独立画面。
+- **文档**：默认 `versionName=0.1.21` 与 `app/build.gradle.kts`、`docs/RELEASE_NOTES.md`（v0.1.21 正文含修复说明）、`STATUS.md` 对齐。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

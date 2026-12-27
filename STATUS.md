@@ -19,7 +19,7 @@
 | anshou-v0.1.21-mine.png | 148,169 | `c17f114e10e27b86a2e388fca6a267681dc3351ff9a4ca12fdc1e13a047dda5d` |
 | anshou-v0.1.21-intercept.png | 178,470 | `c05e4f16a4a1a2b4fa4a275519a8a2f45b9233e57974cb407c1f2a7edae4205d` |
 
-artifact：`phone-guard-v0.1.20-screenshots` 2,300,153 字节（#75）；v0.1.21 五图哈希自检与 v0.1.9 撞图核实通过。
+artifact：`phone-guard-v0.1.20-screenshots` 2,300,153 字节（#75）；#78 的 `phone-guard-v0.1.21-screenshots` 1,105,599 字节、`phone-guard-debug-apk` 3,713,958 字节；v0.1.21 五图哈希自检与 v0.1.9 撞图核实通过。
 
 ## M19 逐项结论（E/G 每条）
 
