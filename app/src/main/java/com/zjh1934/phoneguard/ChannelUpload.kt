@@ -35,7 +35,7 @@ object HttpsUploader {
     /** @return true 表示 2xx 上报成功；地址未配置或非 https 时只记日志返回 false */
     fun submit(context: Context, json: String): Boolean {
         if (!ChannelConfig.configured(context)) {
-            LocalLog.write(context, LocalLog.Layer.GUARD, "HTTPS 回传：通道地址未配置，跳过上报（JSON 已本地落盘）")
+            LocalLog.write(context, LocalLog.Layer.GUARD, "HTTPS 回传：通道未就绪，跳过上报（JSON 已本地落盘）")
             return false
         }
         return runCatching {

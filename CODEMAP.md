@@ -66,7 +66,7 @@ app/
     │   │                          名单图标行与搜索、指令页人话卡片、服务存活卡、我的页各行跳二级页、
     │   │                          EXTRA_CI_PREVIEW_INTERCEPT（CI 截图由应用内拉起非导出拦截页）
     │   ├── SettingsDetailActivity.kt 设置二级页：十二项 key 分发信息/输入/操作形态（含热更新检查与媒体包导入），带返回，不用底部卡片
-    │   ├── ChannelConfig.kt      通道配置唯一收口处（v0.1.16）：可配置地址/设备私有签名密钥/签名头常量/四个端点拼接/默认未配置态
+    │   ├── ChannelConfig.kt      通道配置唯一收口处（v0.1.16 建立，v0.1.18 对齐线上）：DEFAULT_BASE_URL 默认基址/签名头常量/端点拼接/构建注入密钥回退/未就绪降级
     │   ├── ChannelPull.kt        指令通道骨架 InstructionChannel（OkHttp GET 只记响应码）+ ChannelPull.onDailyAlarm()（00:05 接指令拉取与三类包检查）
     │   ├── AutostartProbe.kt     第 25 项接口实测探针：Shizuku 官方 API 身份、AOSP 相邻状态、content 私有 provider 试探，写守护日志仅作诊断
     │   ├── PermissionHub.kt      权限集中页状态层（v0.1.15）：九项 Key/Item、真实状态读取、HyperOS 人话引导、
@@ -312,8 +312,9 @@ app/
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.17`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.18`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
+- 通道密钥注入（v0.1.18）：`app/build.gradle.kts` 从环境变量 `ANSHOU_UPLOAD_SIGN_KEY` 或本地 `local.properties`（`.gitignore` 排除）读密钥，生成 `BuildConfig.UPLOAD_SIGN_KEY`；`ChannelConfig` 默认基址 `DEFAULT_BASE_URL=https://anshou-relay.1934074843.workers.dev`，`configured()` 要求 https + 密钥齐备，未就绪时跳过联网并写守护日志，不误报、不降级为不验签通过。密钥值不进仓库、不进日志、不回显。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除**；**我的页各项改带返回的独立二级页**，底部抽屉只留给长按菜单信息与名单补充调整弹窗。
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
 - **默认管控写死**：`effective()` = 内置表 ∪ 自动识别 ∪ 用户补充，内置表与自动识别（游戏/视频/社交娱乐类）无需勾选即生效；白名单（Muse/安守自身/桌面/电话/短信/系统设置）永不拦截。
@@ -359,6 +360,13 @@ app/
 - **CI**：`build-debug-apk` job 加 `Worker contract self-test` 步骤，三 job 结构不变；自检覆盖正常 / 验签失败 / 版本未变 / 包缺失四场景。
 - **客户端最小对齐**：`ChannelConfig.kt` 抽 `PATH_INSTRUCTIONS` / `PATH_MANIFEST` / `PATH_PACKAGE` 三个常量与 Worker 路由逐一对应并补契约注释，行为不变（默认未配置、只认 https、缺地址跳过且不降级为不验签通过）。
 - **借鉴来源补充**（仅借鉴机制与官方范式，未引入新第三方运行时依赖）：Cloudflare 官方 `workers-examples`（MIT）/ `workers-sdk` wrangler templates、Cloudflare 官方 Web Crypto HMAC/SHA-256 与 KV / `wrangler secret` 文档、Node 官方 `node:crypto` / `node:assert`；Omaha / TUF / Canonical JSON 沿用 M13 既有口径。
+
+## v0.1.18 结构变化（客户端通道对齐已上线服务端 / M17）
+
+- **服务端上线与实测由总工完成**：`https://anshou-relay.1934074843.workers.dev` 已部署、`REPORT_SIGN_KEY` 已注入；清单 / 包体 / 指令 / 上报四路均带签名验证通过，第一份媒体包已下发 KV 并线上核对一致。沙盒侧此前访问失败系本地脚本请求特征被边缘节点拦截，与服务无关；外部实测今后由总工负责，沙盒侧不复测。逐项见 `docs/SERVER_DEPLOY.md` §7、`STATUS.md`。
+- **客户端地址对齐**：`ChannelConfig.DEFAULT_BASE_URL` 写死线上基址（地址非密钥），`url()` 改为「设备侧 `upload_url` 优先、未配置回落默认基址」；三个端点路径常量与 Worker 路由不变。
+- **密钥构建注入、不进仓库**：`app/build.gradle.kts` 读 `ANSHOU_UPLOAD_SIGN_KEY` 环境变量或 `local.properties` 生成 `BuildConfig.UPLOAD_SIGN_KEY`；`ChannelConfig.signKey()` 优先设备私有 `upload_sign_key`、否则回退构建注入值；`configured()` 收紧为 https + 密钥齐备；`status()` 与 `hot_update_no_channel` 文案改「通道未就绪（地址或签名密钥未注入）」。签名头口径、验签分层、热更新状态机、00:05 闹钟均不改。
+- **文档同步**：`docs/SERVER_DEPLOY.md` §7、`docs/ARCHITECTURE.md` §1.2、`docs/HOT_UPDATE.md` §3/§6、`docs/RELEASE_NOTES.md`（v0.1.18 正文）、`README.md` 轮次表、`STATUS.md` 全部回填总工实测结论；默认 `versionName=0.1.18` 与 Gradle 对齐。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

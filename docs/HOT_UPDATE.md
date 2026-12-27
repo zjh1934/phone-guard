@@ -103,7 +103,7 @@
 
 ## 3. 下发接口（Omaha 三段式会话）
 
-基址来自「我的 → 回传地址」配置（v0.1.16 起集中在 `ChannelConfig`，只认 `https://`、默认未配置，总工后续下发），与回传上报同源：
+基址来自「我的 → 回传地址」配置（v0.1.16 起集中在 `ChannelConfig`，只认 `https://`；v0.1.18 起默认对齐总工已上线的 `ChannelConfig.DEFAULT_BASE_URL`，签名密钥走构建注入），与回传上报同源：
 
 | 端点 | 方法 | 请求头 | 响应 |
 |---|---|---|---|
@@ -146,6 +146,8 @@
 - **本地导入验收**：「我的 → 导入媒体包」经 SAF 选 zip → `HotUpdate.importMediaZip()` → `applyLocalZip(Uri)` 流式落盘（64KB 缓冲，媒体包几十 MB 不进内存）→ 同一 `applyZip` 状态机。新增 `docs/examples/anshou-media-v0.1.16.zip`（六条短静音 mp3 + 形象 png + 形象 mp4，本工程自产素材）、`.zip.sha256` 与 `anshou-media-v0.1.16.manifest.json`（端点形态，含真实 `package_sha256` 与独立签名）。签名私钥只在沙盒外置路径，经 `scripts/build_sample_media_pack.py --key` 传入，**不进仓库、不回显**；`scripts/verify_sample_media_pack.py` 用与 `verifyStage()` 同口径的 Canonical JSON 复核 RSA 验签、有效期、版本、逐文件 sha256/size、Zip Slip 与 sidecar 摘要。
 - **包内 manifest 的 `package_sha256` 为空串**：本地导入入口不校验该字段，完整性由签名 + `files[]` 保证；网络路径的 `package_sha256` 来自 `{base}/hotupdate/manifest/{type}` 返回的**端点形态 manifest**，既是 `/hotupdate/package/{sha256}` 的寻址摘要，也是下载后 `sha256Hex(zip)` 的比对值。两者不混用，避免「包内 manifest 含自身容器摘要」的自指矛盾。服务端端点待总工下发地址后接入，本轮不假装已打通。
 
-**v0.1.17 服务端代码落地**：`server/worker/src/index.js` 已按本节端点表实现三个服务端契约（`/config` 的 manifest 与指令、`/pack` 的包体、`/report` 的回传），通道 HMAC、schema 头与签名体口径与客户端逐一对齐，映射表和自检见 `docs/SERVER_DEPLOY.md`；`build-debug-apk` job 新增 Worker 契约自检，四场景（正常 / 验签失败 / 版本未变 / 包缺失）防漂移。**Cloudflare 地址仍待哥哥注册 / 总工下发，真实 HTTPS 上报与指令闭环本轮未验**，端侧保持未配置降级。
+**v0.1.17 服务端代码落地**：`server/worker/src/index.js` 已按本节端点表实现三个服务端契约（`/config` 的 manifest 与指令、`/pack` 的包体、`/report` 的回传），通道 HMAC、schema 头与签名体口径与客户端逐一对齐，映射表和自检见 `docs/SERVER_DEPLOY.md`；`build-debug-apk` job 新增 Worker 契约自检，四场景（正常 / 验签失败 / 版本未变 / 包缺失）防漂移。
 
-**仍未做**：真实部署与 HTTPS 闭环验收、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务（各自独立回滚）、听本中继网络闭环。自动定时拉取的**客户端骨架**已在 v0.1.16 接到 00:05 闹钟（`ChannelPull.onDailyAlarm()`），地址未配置时只写守护日志并跳过。
+**v0.1.18 上线与实测（由总工完成）**：服务端已部署上线、`REPORT_SIGN_KEY` 已注入；总工实测清单 / 包体 / 指令 / 上报四路均带签名验证通过，第一份媒体包已下发 KV 并线上核对一致。客户端默认基址对齐该地址、密钥走构建注入（不进仓库）；密钥未注入时 `configured()` 为 false，端侧保持未就绪降级、跳过并写守护日志，**沙盒侧不自行向线上地址复测**。逐项见 `docs/SERVER_DEPLOY.md` §7。
+
+**仍未做**：TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务（各自独立回滚）、听本中继网络闭环、沙盒侧端到端复测（按总工定案由总工负责外部实测）。自动定时拉取的**客户端骨架**已在 v0.1.16 接到 00:05 闹钟（`ChannelPull.onDailyAlarm()`），通道未就绪时只写守护日志并跳过。

@@ -271,7 +271,7 @@
     <string name="detail_hot_update_body">从通道拉取三类包，走下载→验签→解压→切换，失败自动回滚到上一版。</string>
     <string name="detail_action_hot_update">检查并更新</string>
     <string name="hot_update_running">正在后台检查三类包，完成后显示结果</string>
-    <string name="hot_update_no_channel">通道地址未配置（待总工下发），暂不能热更新（本地版本不变，不降级为不验签通过）</string>
+    <string name="hot_update_no_channel">通道未就绪（地址或签名密钥未注入），暂不能热更新（本地版本不变，不降级为不验签通过）</string>
     <string name="detail_command_recheck">回到主界面后会自动复检规则与名单</string>
 
     <!-- 媒体包下发接口预留 -->

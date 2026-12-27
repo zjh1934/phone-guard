@@ -61,7 +61,8 @@
 - **指令全签名**：指令体连同 `nonce` / 时间戳 / 序列号 / 规则版本一起签名；端侧先验签再执行。
 - 重放防护：nonce 去重 + 时间戳窗口 + 序列号单调。
 - 验签失败：拒绝执行、记录审计事件、回报拒绝原因，不降级为不验签执行。
-- **v0.1.17 代码落地**：`server/worker/` 已实现与客户端 `/config` `/pack` `/report` 契约对齐的 Worker 中继（通道 HMAC、schema 头、Omaha 三段式端点、边缘归档），契约自检接入 CI，部署文档见 `docs/SERVER_DEPLOY.md`；Cloudflare 地址待总工下发，真实闭环与邮件兜底 / ntfy 真实账号本轮未接，接口预埋见 `docs/CHANNEL_PROTOCOL.md`。
+- **v0.1.17 代码落地**：`server/worker/` 已实现与客户端 `/config` `/pack` `/report` 契约对齐的 Worker 中继（通道 HMAC、schema 头、Omaha 三段式端点、边缘归档），契约自检接入 CI，部署文档见 `docs/SERVER_DEPLOY.md`。
+- **v0.1.18 上线与实测（由总工完成）**：服务端已部署于 `https://anshou-relay.1934074843.workers.dev`，`REPORT_SIGN_KEY` 已注入；总工实测清单 / 包体 / 指令 / 上报四路均带签名验证通过，第一份媒体包已下发 KV 并线上核对一致。客户端 `ChannelConfig.DEFAULT_BASE_URL` 对齐该基址，密钥走构建注入不进仓库；外部实测由总工负责，沙盒侧不复测。真实账号类（邮件兜底 / ntfy）仍只留接口预埋，见 `docs/CHANNEL_PROTOCOL.md` 与 `docs/SERVER_DEPLOY.md` §7。
 
 ### 1.3 邮件兜底
 

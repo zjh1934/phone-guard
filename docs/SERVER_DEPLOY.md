@@ -101,3 +101,13 @@ ubuntu runner 自带 Node，且自检只用 Node 内置模块与仓库内真件�
 ## 6. 邮件兜底 / ntfy 唤醒接口预埋
 
 字段、状态与端侧后续接入口径见 `docs/CHANNEL_PROTOCOL.md`。本轮 Worker 只预留两个只读状态端点与三个环境变量名，**不接真实账号、不发真实邮件或推送、不接听本中继音频下发**；架构中的位置见 `docs/ARCHITECTURE.md` §1.3 / §1.5。
+
+## 7. 线上部署与实测结论（v0.1.18，由总工完成）
+
+本节结论由总工琳琳在服务端与公网侧亲自实测后下发，**非沙盒侧复测**；客户端与文档只做如实记录，不编造请求/响应数字。
+
+- **服务端已部署上线**：基址 `https://anshou-relay.1934074843.workers.dev`；`REPORT_SIGN_KEY` 已在服务端注入（值经 `wrangler secret put` 写入，不进仓库、不进日志、不回显），与客户端 `upload_sign_key` 同值口径。
+- **通道四路全通**：清单（manifest）拉取、包体（pack）拉取、指令（instructions）拉取、回传（report）上报，**均带签名验证通过**。
+- **第一份媒体包已下发到服务器并线上验过一致**：总工已在 KV 下发并核对线上包体摘要一致；本轮未在沙盒侧重做 KV 写入与端到端请求。
+- **此前沙盒侧访问失败的原因**：本地脚本请求特征被边缘节点拦截，**与服务无关**；外部实测今后由总工负责，沙盒/客户端侧不再自行向线上地址发测试请求。
+- **客户端对齐（v0.1.18）**：`ChannelConfig.DEFAULT_BASE_URL` 直接对齐上述基址；签名密钥走构建注入——`app/build.gradle.kts` 读环境变量 `ANSHOU_UPLOAD_SIGN_KEY` 或本地 `local.properties`（被 `.gitignore` 排除）生成 `BuildConfig.UPLOAD_SIGN_KEY`，`ChannelConfig.signKey()` 在设备侧无覆盖值时回退读取。密钥未注入时 `configured()` 为 false，跳过联网并写守护日志，不误报、不降级为不验签通过。设备侧「我的 → 回传地址 / 签名密钥」仍可覆盖。

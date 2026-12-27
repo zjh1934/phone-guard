@@ -28,7 +28,7 @@ object InstructionChannel {
 
     fun pull(context: Context): String {
         if (!ChannelConfig.configured(context)) {
-            val text = "指令通道：地址未配置，跳过定时拉取（不报错，本地状态不变）"
+            val text = "指令通道：通道未就绪，跳过定时拉取（不报错，本地状态不变）"
             LocalLog.write(context, LocalLog.Layer.GUARD, text)
             return text
         }
@@ -61,7 +61,7 @@ object ChannelPull {
         if (!ChannelConfig.configured(context)) {
             LocalLog.write(
                 context, LocalLog.Layer.GUARD,
-                "定时通道拉取：地址未配置，跳过指令拉取与热更新（不报错、不崩、不降级为不验签通过）",
+                "定时通道拉取：通道未就绪，跳过指令拉取与热更新（不报错、不崩、不降级为不验签通过）",
             )
             return
         }
