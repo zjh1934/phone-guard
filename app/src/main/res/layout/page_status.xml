@@ -68,7 +68,8 @@
             android:textSize="@dimen/text_caption" />
     </LinearLayout>
 
-    <!-- 守护服务存活自检：区分「开关开了」与「服务真在跑」，覆盖安装后提示重新绑定 -->
+    <!-- IA v2：权限/服务自检不进首页，只在首次引导与「我的 → 权限全要」出现。
+         自检与重新绑定逻辑在代码与自动流程里保留，此处仅退出首页。 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -76,7 +77,8 @@
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
-        android:padding="@dimen/card_padding">
+        android:padding="@dimen/card_padding"
+        android:visibility="gone">
 
         <TextView
             android:layout_width="match_parent"
@@ -168,7 +170,8 @@
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- 四项能力：小圆角图标块 + 名称/副标题 + 状态点 + 状态胶囊 + 未就绪引导键 -->
+    <!-- IA v2：四项能力状态行退出首页（权限只在首次引导与权限全要页逐项收口），
+         代码层 SelfCheck / setupGuides 保留，供权限全要页与守护链路使用。 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -176,7 +179,8 @@
         android:background="@drawable/bg_card"
         android:elevation="2dp"
         android:orientation="vertical"
-        android:padding="@dimen/card_padding">
+        android:padding="@dimen/card_padding"
+        android:visibility="gone">
 
         <TextView
             android:layout_width="match_parent"

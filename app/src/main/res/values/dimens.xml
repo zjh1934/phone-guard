@@ -1,22 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- 设计师定稿 v2.2：胶囊真圆角 999dp、卡片 24dp、字号 17/15/13 不变 -->
     <dimen name="card_radius">24dp</dimen>
-    <dimen name="capsule_radius">28dp</dimen>
-    <dimen name="tab_radius">20dp</dimen>
+    <dimen name="capsule_radius">999dp</dimen>
+    <dimen name="tab_radius">999dp</dimen>
     <dimen name="small_radius">12dp</dimen>
     <dimen name="icon_block_size">36dp</dimen>
     <dimen name="icon_block_radius">12dp</dimen>
-    <dimen name="fab_size">56dp</dimen>
+    <dimen name="fab_size">60dp</dimen>
     <dimen name="circle_button_size">36dp</dimen>
-    <dimen name="card_padding">16dp</dimen>
+    <dimen name="card_padding">20dp</dimen>
     <dimen name="page_padding">16dp</dimen>
     <dimen name="card_gap">12dp</dimen>
     <dimen name="dot_size">8dp</dimen>
-    <dimen name="row_padding">10dp</dimen>
+    <dimen name="row_padding">12dp</dimen>
     <dimen name="text_body">17sp</dimen>
     <dimen name="text_secondary">15sp</dimen>
     <dimen name="text_caption">13sp</dimen>
     <dimen name="bar_margin">16dp</dimen>
     <dimen name="bar_bottom_margin">24dp</dimen>
-    <dimen name="sheet_radius">24dp</dimen>
+    <dimen name="dialog_card_inset">16dp</dimen>
+    <dimen name="touch_min_height">48dp</dimen>
 </resources>

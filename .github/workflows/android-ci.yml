@@ -65,8 +65,11 @@ jobs:
 
       - name: Worker contract self-test
         # M16：服务端 /config /pack /report 契约自检（正常/验签失败/版本未变/包缺失）
+        # M18 H 项：目录 + 今日时长经通道回传一次并核对条数、sha256 与 KV 归档原文
         # 只用 Node 内置模块与仓库真件，不访问 npm registry、不需要 Cloudflare 账号
-        run: node server/worker/scripts/contract_test.mjs
+        run: |
+          node server/worker/scripts/contract_test.mjs
+          node server/worker/scripts/catalog_report_check.mjs
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4

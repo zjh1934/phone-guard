@@ -168,6 +168,7 @@ class PasscodeVaultActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 ).apply { topMargin = (8 * dp).toInt() }
                 setOnClickListener {
+                    Haptic.key(this@PasscodeVaultActivity) // 口令使用：关键动作双段震
                     val r = PasscodeVault.use(this@PasscodeVaultActivity, e.code)
                     Toast.makeText(this@PasscodeVaultActivity, r.message, Toast.LENGTH_LONG).show()
                     render()
@@ -211,7 +212,7 @@ class PasscodeVaultActivity : AppCompatActivity() {
             .setNeutralButton(R.string.vault_import_file) { _, _ -> pickTextFile() }
             .setNegativeButton(R.string.cancel, null)
             .create()
-        makeBottomSheet(dialog)
+        makeCenteredDialog(dialog)
         dialog.show()
     }
 
@@ -248,10 +249,11 @@ class PasscodeVaultActivity : AppCompatActivity() {
         select(false)
     }
 
-    private fun makeBottomSheet(dialog: AlertDialog) {
+    /** F 项：底部抽屉改居中弹窗卡（左右 inset 16dp + 白底 24dp 圆角），无底部滑入动画 */
+    private fun makeCenteredDialog(dialog: AlertDialog) {
         dialog.setOnShowListener {
-            dialog.window?.setGravity(Gravity.BOTTOM)
-            dialog.window?.setBackgroundDrawableResource(R.drawable.bg_sheet)
+            dialog.window?.setGravity(Gravity.CENTER)
+            dialog.window?.setBackgroundDrawableResource(R.drawable.bg_dialog_card)
         }
     }
 }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- F 项：居中弹窗卡底，左右 inset 16dp + 白底 24dp 圆角（替代底部抽屉 bg_sheet） -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="@dimen/dialog_card_inset"
+    android:insetRight="@dimen/dialog_card_inset">
+    <shape android:shape="rectangle">
+        <solid android:color="@color/card_bg" />
+        <corners android:radius="@dimen/card_radius" />
+    </shape>
+</inset>

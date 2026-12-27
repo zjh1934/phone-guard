@@ -150,6 +150,22 @@ class MainActivity : AppCompatActivity() {
         fun select(index: Int) {
             pages.forEachIndexed { i, page ->
                 page.visibility = if (i == index) View.VISIBLE else View.GONE
+                if (i == index) {
+                    // I 项：页面切换 250ms 淡入 + 轻微上移，落在 200–300ms 区间
+                    page.startAnimation(android.view.animation.AnimationSet(false).apply {
+                        addAnimation(android.view.animation.AlphaAnimation(0.6f, 1f))
+                        addAnimation(
+                            android.view.animation.TranslateAnimation(
+                                android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
+                                android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
+                                android.view.animation.Animation.RELATIVE_TO_SELF, 0.02f,
+                                android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
+                            ),
+                        )
+                        duration = 250
+                        interpolator = android.view.animation.DecelerateInterpolator()
+                    })
+                }
             }
             tabs.forEachIndexed { i, tab ->
                 tab.setBackgroundResource(if (i == index) R.drawable.bg_tab_selected else 0)
@@ -166,20 +182,26 @@ class MainActivity : AppCompatActivity() {
             }
             findViewById<TextView>(R.id.headerTitle).setText(titles[index])
         }
-        tabs.forEachIndexed { index, tab -> tab.setOnClickListener { select(index) } }
+        tabs.forEachIndexed { index, tab ->
+            tab.setOnClickListener { Haptic.tap(this); select(index) }
+        }
         select(0)
     }
 
     /** 主操作蓝球：与底栏同排；点按=申请解锁入口，长按=上行弹出选择菜单 */
     private fun setupMainAction() {
         val ball = findViewById<View>(R.id.mainAction)
-        ball.setOnClickListener { showUnlockRequest() }
+        ball.setOnClickListener { Haptic.tap(this); showUnlockRequest() }
         ball.setOnLongClickListener {
+            Haptic.tap(this)
             showActionMenu(ball)
             true
         }
         // 状态页申请解锁入口，与蓝球点按一致
-        findViewById<View>(R.id.statusUnlockEntry).setOnClickListener { showUnlockRequest() }
+        findViewById<View>(R.id.statusUnlockEntry).setOnClickListener {
+            Haptic.tap(this)
+            showUnlockRequest()
+        }
     }
 
     /** 长按蓝球：在蓝球上方「上行弹出」三项选择菜单 */
@@ -200,6 +222,20 @@ class MainActivity : AppCompatActivity() {
         val xOff = -(menu.measuredWidth - anchor.width) / 2
         val yOff = -(anchor.height + menu.measuredHeight + gap)
         popup.showAsDropDown(anchor, xOff, yOff)
+        // I 项：菜单 250ms 淡入 + 自下而上轻微位移，落在 200–300ms 区间
+        menu.startAnimation(android.view.animation.AnimationSet(false).apply {
+            addAnimation(android.view.animation.AlphaAnimation(0f, 1f))
+            addAnimation(
+                android.view.animation.TranslateAnimation(
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0.15f,
+                    android.view.animation.Animation.RELATIVE_TO_SELF, 0f,
+                ),
+            )
+            duration = 250
+            interpolator = android.view.animation.DecelerateInterpolator()
+        })
         menu.findViewById<View>(R.id.menuRowUnlock).setOnClickListener {
             popup.dismiss()
             showUnlockRequest()
@@ -216,6 +252,7 @@ class MainActivity : AppCompatActivity() {
 
     /** 申请解锁入口：提交申请（人话说明 + 指令层日志），用户界面只做查看与申请 */
     private fun showUnlockRequest() {
+        Haptic.key(this) // 申请发出：关键动作双段震
         LocalLog.write(this, LocalLog.Layer.INSTRUCTION, "申请解锁 · 已提交申请")
         renderInstructionList()
         showInfoSheet(getString(R.string.unlock_title), getString(R.string.unlock_body))
@@ -243,7 +280,7 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .create()
-        makeBottomSheet(dialog)
+        makeCenteredDialog(dialog)
         dialog.show()
     }
 
@@ -309,8 +346,8 @@ class MainActivity : AppCompatActivity() {
             groupRules.visibility = if (showApps) View.GONE else View.VISIBLE
             if (!showApps) renderRules()
         }
-        apps.setOnClickListener { select(true) }
-        rules.setOnClickListener { select(false) }
+        apps.setOnClickListener { Haptic.tap(this); select(true) }
+        rules.setOnClickListener { Haptic.tap(this); select(false) }
         select(true)
     }
 
@@ -335,14 +372,16 @@ class MainActivity : AppCompatActivity() {
             R.id.mineRowAbout to SettingsDetailActivity.KEY_ABOUT,
         )
         rows.forEach { (id, key) ->
-            findViewById<View>(id).setOnClickListener { openSetting(key) }
+            findViewById<View>(id).setOnClickListener { Haptic.tap(this); openSetting(key) }
         }
         // 口令匣本身已是带返回的独立二级页，直接进
         findViewById<View>(R.id.mineRowVault).setOnClickListener {
+            Haptic.tap(this)
             startActivity(Intent(this, PasscodeVaultActivity::class.java))
         }
         // 权限全要：九项一页收口的独立二级页（v0.1.15）
         findViewById<View>(R.id.mineRowPermissions).setOnClickListener {
+            Haptic.tap(this)
             startActivity(Intent(this, PermissionHubActivity::class.java))
         }
         updateChannelConfigRow()
@@ -403,7 +442,7 @@ class MainActivity : AppCompatActivity() {
             .setView(ScrollView(this).apply { addView(text) })
             .setPositiveButton(R.string.cancel, null)
             .create()
-        makeBottomSheet(dialog)
+        makeCenteredDialog(dialog)
         dialog.show()
     }
 
@@ -464,7 +503,7 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.cancel, null)
             .create()
-        makeBottomSheet(dialog)
+        makeCenteredDialog(dialog)
         dialog.show()
     }
 
@@ -533,10 +572,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun makeBottomSheet(dialog: AlertDialog) {
+    /** F 项：底部抽屉改居中弹窗卡（左右 inset 16dp + 白底 24dp 圆角），无底部滑入动画 */
+    private fun makeCenteredDialog(dialog: AlertDialog) {
         dialog.setOnShowListener {
-            dialog.window?.setGravity(Gravity.BOTTOM)
-            dialog.window?.setBackgroundDrawableResource(R.drawable.bg_sheet)
+            dialog.window?.setGravity(Gravity.CENTER)
+            dialog.window?.setBackgroundDrawableResource(R.drawable.bg_dialog_card)
         }
     }
 

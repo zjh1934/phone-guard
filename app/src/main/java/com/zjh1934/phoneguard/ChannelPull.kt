@@ -65,6 +65,10 @@ object ChannelPull {
             )
             return
         }
+        runCatching { CatalogReport.submitOnce(context) } // H 项：目录 + 今日时长经通道回传一次
+            .onFailure {
+                LocalLog.write(context, LocalLog.Layer.GUARD, "目录回传异常已拦截：${it.javaClass.simpleName}")
+            }
         runCatching { InstructionChannel.pull(context) }
             .onFailure {
                 LocalLog.write(context, LocalLog.Layer.GUARD, "定时指令拉取异常已拦截：${it.javaClass.simpleName}")

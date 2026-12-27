@@ -22,6 +22,9 @@
     <!-- HTTPS 回传上报接口预留：地址由总工后续下发，本轮只落接口不联网闭环 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- I 项体验基线：主要按钮点按短震、关键动作双段震 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
     <!-- 自动应用清单：枚举已安装应用并分类，无需用户先勾选即默认管控 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>

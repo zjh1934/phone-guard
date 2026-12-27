@@ -83,8 +83,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/control_group_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
+                    android:textColor="@color/text_group"
+                    android:textSize="@dimen/text_secondary"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="match_parent"

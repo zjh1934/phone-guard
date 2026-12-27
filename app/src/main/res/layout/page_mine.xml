@@ -16,8 +16,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/mine_group_title"
-            android:textColor="@color/text_caption"
-            android:textSize="@dimen/text_caption" />
+            android:textColor="@color/text_group"
+            android:textSize="@dimen/text_secondary"
+            android:textStyle="bold" />
 
         <LinearLayout
             android:id="@+id/mineRowPermissions"

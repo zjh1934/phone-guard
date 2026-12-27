@@ -69,13 +69,15 @@ class InterceptActivity : AppCompatActivity() {
         InterceptMedia.playLineAudio(this, line)
 
         findViewById<Button>(R.id.interceptRequest).setOnClickListener {
+            Haptic.key(this) // 申请发出：关键动作双段震
             LocalLog.write(this, LocalLog.Layer.INSTRUCTION, "申请解锁 · 拦截页提交")
             Toast.makeText(this, getString(R.string.intercept_request_done), Toast.LENGTH_SHORT).show()
         }
         findViewById<Button>(R.id.interceptOpenVault).setOnClickListener {
+            Haptic.tap(this)
             startActivity(Intent(this, PasscodeVaultActivity::class.java))
         }
-        findViewById<Button>(R.id.interceptDismiss).setOnClickListener { finish() }
+        findViewById<Button>(R.id.interceptDismiss).setOnClickListener { Haptic.tap(this); finish() }
     }
 
     /** 形象区选层：有视频（个性化下发 / 固定层预置）则播视频，无视频显示固定层图 */
