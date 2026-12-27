@@ -29,6 +29,12 @@
 - 截图 job 注解实测：首次出现「Pixel Launcher isn't responding」与「安守 keeps stopping」系统对话框，之后 8 次探测均为桌面（Sun, Dec 27 / Gmail / Photos / YouTube），`主界面多次探测仍未就绪`；**R20 同脚本同环境全绿，故判定为 R21 引入的稳定启动期崩溃，不是偶发 ANR**。整个 run 重跑一次（job 161216454898）仍 10 次探测未就绪，复现稳定。
 - 出站策略不可读 CI job 日志正文与 diagnostics artifact，因此**尚无堆栈证据，不猜根因**；按 R20 用过的办法在 `scripts/capture_screenshots.sh` 失败分支加 `logcat_fatal_annotations()`，把启动期崩溃堆栈转成 check-run annotations 供 API 查询，随下一个发版提交进 CI。
 
+### 第一轮取证（v0.1.28 诊断版，如实）
+
+- 带 `logcat_fatal_annotations()` 的收工提交 `84acd27` 出 **v0.1.28**（run 52137603209，debug / release success，截图 job failure；APK 3,477,669 字节同源）。整个 run 重跑一次仍复现。
+- `::error::logcat:` 注解拿到 **10 行堆栈帧**：`LayoutInflater.parseInclude(1146)` → `rInflateChildren/rInflate` 多层 → `LinearLayout.generateLayoutParams(89/1979)`，确认崩溃发生在 **setContentView 的布局 include inflate 期**，不是网络/加密/会话代码；但 `-t 800` 尾部窗口把 `FATAL EXCEPTION` 头与 `Caused by` 挤掉了，**异常类型尚未取证，仍不猜根因**。
+- 第二轮诊断加固（随 v0.1.29 发版）：启动前 `adb logcat -c`、失败时 `adb logcat -d` 全量转储（含 FATAL / Caused by / Binary XML / java.lang.），并 `adb root` 读 `GuardApp` 写进应用私有目录的 crash 层完整堆栈，均转成 annotations。
+
 ### 卡在哪 / 下一步
 
 - 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包只走仓库 CI。

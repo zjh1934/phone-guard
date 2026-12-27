@@ -16,6 +16,8 @@ adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 
 echo "== launch MainActivity =="
+# R21 排查：启动前清一次 logcat，保证失败时全量转储里留有完整的 FATAL EXCEPTION 头
+adb logcat -c >/dev/null 2>&1 || true
 # 先清掉安装/升级残留的既有 task，确保从干净启动态开始切页（v0.1.11 同图疑点加固）
 adb shell am force-stop com.zjh1934.phoneguard
 adb shell am start -n com.zjh1934.phoneguard/.MainActivity
@@ -80,9 +82,17 @@ dismiss_system_dialog() {
 
 # R21 排查：CI 出站策略不可读 job 日志正文时，把启动期崩溃堆栈转成 check-run annotations 供 API 查询
 logcat_fatal_annotations() {
-  adb logcat -d -t 800 2>/dev/null \
-    | grep -E "FATAL EXCEPTION|AndroidRuntime|UncaughtException|InflateException|Resources.NotFoundException|NullPointerException|IllegalStateException|at com\.zjh1934" \
-    | tail -40 | while IFS= read -r line; do echo "::error::logcat: ${line:0:400}"; done || true
+  # 不加 -t 尾部窗口：崩溃头（FATAL EXCEPTION / Caused by / Binary XML）会被后续系统日志挤出窗口
+  adb logcat -d 2>/dev/null \
+    | grep -E "FATAL EXCEPTION|AndroidRuntime|Caused by|InflateException|Resources.NotFoundException|Binary XML|java\.lang\.|UncaughtException|at com\.zjh1934" \
+    | tail -100 | while IFS= read -r line; do echo "::error::logcat: ${line:0:400}"; done || true
+}
+
+# GuardApp 的崩溃处理器把完整堆栈写进应用私有 crash 层日志；google_apis 模拟器可 adb root 读取
+crash_log_annotations() {
+  adb root >/dev/null 2>&1 || true
+  adb shell 'cat /data/data/com.zjh1934.phoneguard/files/logs/crash-*.log 2>/dev/null' 2>/dev/null \
+    | tail -60 | while IFS= read -r line; do echo "::error::crashlog: ${line:0:400}"; done || true
 }
 
 wait_home() {
@@ -111,6 +121,7 @@ wait_home() {
   done
   echo "::error::主界面多次探测仍未就绪，保留现场截图供排查"
   logcat_fatal_annotations
+  crash_log_annotations
   mkdir -p diagnostics
   adb shell screencap -p /sdcard/anshou.png
   adb pull /sdcard/anshou.png "diagnostics/home-not-ready.png" >/dev/null || true

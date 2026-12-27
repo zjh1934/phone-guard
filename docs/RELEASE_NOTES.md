@@ -2,7 +2,13 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R21 收口 / v0.1.28）—— 排查模拟器启动期崩溃（元宝主开发）
+## 本版变化（R21 收口 / v0.1.29）—— 取完整崩溃堆栈（元宝主开发）
+
+- v0.1.28 的诊断注解已确认崩溃发生在 `setContentView` 的布局 include inflate 期（`LayoutInflater.parseInclude` → `LinearLayout.generateLayoutParams`），但 logcat 尾部窗口把 `FATAL EXCEPTION` 头与 `Caused by` 挤掉，异常类型未知，**不猜根因、不做盲改**。
+- 本版把取证做实：启动前清 logcat，失败时全量转储并过滤 FATAL / Caused by / Binary XML / java.lang. 成注解；另用 `adb root` 读 `GuardApp` 写进应用私有目录的 crash 层完整堆栈成注解。应用代码相对 v0.1.27 仍未改动。
+- 前两版 APK（v0.1.27 / v0.1.28）均不建议真机安装；待堆栈取证后单点修复，再出可用版。
+
+## 上一版变化（R21 收口 / v0.1.28）—— 排查模拟器启动期崩溃（元宝主开发）
 
 - **如实记录**：v0.1.27 的编译、契约自检与签名发版均通过，但 CI 模拟器截图 job 稳定失败——首次弹出「安守 keeps stopping」，之后多次重启主界面均未就绪，整个 run 重跑仍复现。R20 同脚本同环境全绿，判定为 R21 引入的**启动期稳定崩溃**，该版不建议真机安装。
 - 本版在 `scripts/capture_screenshots.sh` 的失败分支加 `logcat_fatal_annotations()`：把 `adb logcat` 里的 FATAL EXCEPTION / AndroidRuntime / 堆栈行转成 check-run annotations，绕开「CI 出站策略不可读日志正文」的限制，用于拿到真实堆栈后做单点修复，不猜根因。
