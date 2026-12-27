@@ -73,7 +73,8 @@ class MainActivity : AppCompatActivity() {
             swipe.isRefreshing = false
         }
 
-        // 管控页：从已安装应用列表勾选，本地持久化
+        // 管控页：内置表 + 自动识别默认生效，勾选页只作补充调整
+        InstalledAppCatalog.refresh(this)
         findViewById<Button>(R.id.controlAdd).setOnClickListener { showInstalledAppPicker() }
         renderAppList()
         renderInstructionList()
@@ -86,6 +87,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        InstalledAppCatalog.refresh(this) // 新装/卸载应用后更新自动识别清单
         refresh() // 从系统设置页返回后自动复检
         renderAppList()
         renderInstructionList()
@@ -403,6 +405,11 @@ class MainActivity : AppCompatActivity() {
         val list = findViewById<LinearLayout>(R.id.controlAppList)
         list.removeAllViews()
         val packages = EntertainmentApps.selected(this).sorted()
+        findViewById<TextView>(R.id.controlAutoSummary).text = getString(
+            R.string.control_auto_summary,
+            EntertainmentApps.BUILT_IN.size,
+            InstalledAppCatalog.cached(this).size,
+        )
         findViewById<View>(R.id.controlAppsEmpty).visibility =
             if (packages.isEmpty()) View.VISIBLE else View.GONE
         packages.forEach { pkg ->

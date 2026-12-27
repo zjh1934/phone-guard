@@ -18,6 +18,5 @@
     <dimen name="text_caption">13sp</dimen>
     <dimen name="bar_margin">16dp</dimen>
     <dimen name="bar_bottom_margin">24dp</dimen>
-    <dimen name="fab_bottom_margin">100dp</dimen>
     <dimen name="sheet_radius">24dp</dimen>
 </resources>

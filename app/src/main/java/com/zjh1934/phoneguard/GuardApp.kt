@@ -12,6 +12,12 @@ class GuardApp : Application() {
         installCrashHandler()
         LocalLog.trim(this)
         LocalLog.write(this, LocalLog.Layer.GUARD, "应用启动")
+        // 改名查漏：记录 PackageManager 实际解析出的应用显示名，可从日志导出核对
+        val label = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        }.getOrDefault(getString(R.string.app_name))
+        LocalLog.write(this, LocalLog.Layer.GUARD, "应用显示名：$label")
+        InstalledAppCatalog.refresh(this)
     }
 
     /** 未捕获异常写入崩溃层日志，再交回系统默认处理器 */

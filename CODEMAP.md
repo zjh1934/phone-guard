@@ -13,7 +13,8 @@ phone-guard/
 ├── docs/RELEASE_NOTES.md          CI 发版时使用的 Release 正文（本版变化 + 真机验证清单）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
 ├── .gitignore                     Android/Gradle 忽略项 + 签名材料防护
-├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release（两个 job）
+├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release + KVM 模拟器四页截图（三个 job）
+├── scripts/capture_screenshots.sh CI 模拟器内装 APK、切四页、screencap 生成带版本号 PNG
 ├── settings.gradle.kts             插件仓库、依赖仓库、模块包含（:app）
 ├── build.gradle.kts                根构建：AGP 8.6.1 / Kotlin 2.0.20（apply false）
 ├── gradle.properties               Gradle JVM 参数、AndroidX 开关
@@ -28,11 +29,11 @@ phone-guard/
 app/
 ├── build.gradle.kts               applicationId / SDK 版本 / buildConfig / 条件式发布签名 / 依赖
 └── src/main/
-    ├── AndroidManifest.xml         GuardApp + MainActivity + InterceptActivity + 自适应图标
-    │                              + ShizukuProvider + FileProvider + 无障碍服务
-    │                              + 设备管理员接收器 + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW
+    ├── AndroidManifest.xml         GuardApp + MainActivity(android:label) + InterceptActivity + 自适应图标
+    │                              + ShizukuProvider + FileProvider + 无障碍服务 + 设备管理员接收器
+    │                              + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW / QUERY_ALL_PACKAGES + <queries>
     ├── java/com/zjh1934/phoneguard/
-    │   ├── GuardApp.kt            应用入口：崩溃日志接管、应用启动守护日志、14 天窗口清理
+    │   ├── GuardApp.kt            应用入口：崩溃日志接管、应用启动守护日志与显示名核对、自动清单刷新、14 天窗口清理
     │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、蓝球点按/长按上行菜单、
     │   │                          名单勾选、指令记录列表、日志导出、口令、抽查、我的页各行点击
     │   ├── GuardAccessibilityService.kt  无障碍前台监测（TYPE_WINDOW_STATE_CHANGED → 拦截
@@ -41,8 +42,10 @@ app/
     │   ├── InterceptActivity.kt   安守提示页：人话说明 + 申请解锁 + 剩余时长 + 特权口令
     │   ├── PrivilegePass.kt       特权口令本地规则（格式/有效期字段预留）+ 30 分钟豁免
     │   ├── LocalLog.kt            本地日志：指令/守护/崩溃三层、按天分文件、14 天环形保留、导出文本
-    │   ├── EntertainmentApps.kt   内置娱乐包名表 + 勾选名单持久化（SharedPreferences）+ 已安装应用查询
-    │   ├── UsageStatsReader.kt    UsageStats 今日娱乐时长统计与格式化
+    │   ├── EntertainmentApps.kt   内置娱乐包名表 + 补充调整名单持久化 + 已安装应用查询 + effective() 并集
+    │   ├── InstalledAppCatalog.kt 自动应用清单：扫描已装应用、分类识别、本地落盘、守护日志、回传预留
+    │   │                          （同文件内 CatalogChannel.submit() 为通道回传接口预留）
+    │   ├── UsageStatsReader.kt    今日娱乐时长：queryEvents 事件合并、硬窗口 [今日0点, 当前] 与格式化
     │   ├── SelfCheck.kt           四项真实状态读取（Shizuku/无障碍/UsageStats/设备管理员）
     │   └── GuardDeviceAdminReceiver.kt   设备管理员接收器（空实现，仅供状态检测）
     └── res/
@@ -52,7 +55,7 @@ app/
         │   ├── activity_intercept.xml 安守提示页：说明 + 被拦应用 + 剩余时长 + 申请解锁/口令
         │   ├── page_status.xml     首页高频：守护状态一句人话 + 四项能力行 +
         │   │                      今日娱乐时长/当前模式/申请解锁入口（无 chip 组）
-        │   ├── page_control.xml   chip 组 + 分组白卡（娱乐应用名单增删）+ 规则分组
+        │   ├── page_control.xml   chip 组 + 分组白卡（自动识别摘要 + 补充调整名单增删）+ 规则分组
         │   ├── page_instructions.xml 分组白卡 + 本地指令日志记录列表 + 空状态
         │   ├── page_mine.xml      分组白卡列表六行（通道/规则包/日志导出/特权口令/守护抽查/关于）
         │   └── view_action_menu.xml 长按蓝球在上方「上行弹出」的三项选择菜单
@@ -92,7 +95,7 @@ app/
 
 ## 内置娱乐应用包名表
 
-`EntertainmentApps.kt` 的 `BUILT_IN` 是内置的常见娱乐应用包名表，**只有包名、无外部素材**，来源为各应用公开的包名常识，用于 UsageStats 统计口径；用户从已安装应用勾选的名单存于 `SharedPreferences(entertainment_apps)`，两者取并集为 `effective()` 统计口径。相对锁判定同样使用 `effective()`，增删名单即改变拦截目标。
+`EntertainmentApps.kt` 的 `BUILT_IN` 是内置的常见娱乐应用包名表，**只有包名、无外部素材**，来源为各应用公开的包名常识。**哥哥定案（v0.1.5）：内置表默认生效拦截，不许用户手动勾选才生效**；用户勾选页降为「补充调整」，名单存于 `SharedPreferences(entertainment_apps)`；自动识别结果存于 `SharedPreferences(installed_app_catalog)`。三者并集为 `effective()`，相对锁判定与今日娱乐时长统计共用该口径。
 
 | 包名 | 应用 | 包名 | 应用 |
 |---|---|---|---|
@@ -107,7 +110,17 @@ app/
 | `com.tencent.tmgp.pubgmhd` | 和平精英 | `com.tencent.tmgp.sgame` | 王者荣耀 |
 | `com.miHoYo.Yuanshen` | 原神 | `com.supercell.clashofclans` | 部落冲突 |
 
-统计实现：`UsageStatsReader.todayEntertainmentMinutes()` 用 `UsageStatsManager.queryUsageStats(INTERVAL_DAILY, 今日0点, 当前)` 累加命中包名 `totalTimeInForeground`，换算为分钟；使用前先由 `SelfCheck.read()` 确认使用情况访问已授权，未授权时状态页显示「需要开启使用情况访问」。
+统计实现（v0.1.5 修正）：`UsageStatsReader.todayEntertainmentMinutes()` 用官方 `UsageStatsManager.queryEvents(begin, end)`，硬窗口 `begin=今日本地 0 点`、`end=当前`；`ACTIVITY_RESUMED`/`ACTIVITY_PAUSED` 按包名配对合并前台区间，事件时间戳 `coerceIn(begin, end)`，末尾仍在前台的包计到 `end`，只累加 `effective()` 命中的包，总毫秒 `/60000` 向下取分钟。不再使用 `queryUsageStats(INTERVAL_DAILY, ...)` 的桶级 `totalTimeInForeground`（桶边界由系统日历日切分，与窗口相交的昨日/跨日桶会被计入，导致上午 10 点显示 5 小时 36 分）。使用前先由 `SelfCheck.read()` 确认使用情况访问已授权，未授权时状态页显示「需要开启使用情况访问」。完整口径见 `STATUS.md`「今日娱乐时长口径」。
+
+## 自动应用清单与回传预留
+
+`InstalledAppCatalog.kt`：
+
+- `scan()` 用 `PackageManager.getInstalledApplications(0)` 枚举已装应用，输出 `Entry(pkg, label, category)`；`categoryName()` 依官方 `ApplicationInfo.category`（API 26+）映射游戏/视频/社交/音频等中文标签。Manifest 声明 `QUERY_ALL_PACKAGES` 与 `<queries>`（LAUNCHER / HOME），保证 Android 11+ 包可见性下能完整枚举。
+- `autoDetected()` 判定娱乐类：`GuardEngine.isNeverIntercept` 白名单与系统应用排除，命中 `BUILT_IN` 直接纳入，`CATEGORY_GAME`/`CATEGORY_VIDEO`/`CATEGORY_SOCIAL` 三类纳入，另以包名 + 应用名的娱乐关键词兜底（关键词表在文件内 `KEYWORDS`）。
+- `refresh()` 在 `GuardApp.onCreate` 与 `MainActivity.onCreate/onResume` 调用：把自动识别结果写入 `SharedPreferences(installed_app_catalog)`，全量清单（包名/应用名/分类/是否默认管控）写 `filesDir/catalog/installed-apps.txt`，清单变化才写守护层日志（digest 去重）；同时调用 `CatalogChannel.submit(context, report)`。
+- **回传接口预留**：`CatalogChannel.submit()` 当前固定返回 `false`，把清单存为 `filesDir/catalog/pending-upload.txt` 并记「通道未连接，应用清单已存本地待回传」守护日志；下轮接通道时替换此实现，不改 `effective()` 与统计逻辑。
+- 用户勾选页「补充调整」只增减 `selected()`，不影响 `BUILT_IN` 与自动识别的默认管控；管控页 `controlAutoSummary` 显示「内置 20 项 + 自动识别 N 项已默认管控」。
 
 ## 相对锁：永不拦截白名单与豁免机制
 
@@ -138,6 +151,7 @@ app/
 | `dev.rikka.shizuku:provider:13.1.5` | 同上（官方要求支持 Shizuku 时必加） | `rikka.shizuku.ShizukuProvider`，AAR 清单自动合并 `API_V23` 权限与 `V3_SUPPORT` 元数据 |
 | `androidx.appcompat:appcompat:1.7.0` | AndroidX | `AppCompatActivity` 宿主 |
 | `softprops/action-gh-release@v2` | [softprops/action-gh-release](https://github.com/softprops/action-gh-release)，MIT | 创建 GitHub Release 并上传 APK 资源 |
+| `reactivecircus/android-emulator-runner@v2`（本轮新增） | [ReactiveCircus/android-emulator-runner](https://github.com/ReactiveCircus/android-emulator-runner)，MIT | 在 KVM ubuntu runner 上拉起官方 `emulator` + `system-images;android-35;google_apis;x86_64` 并运行截图脚本 |
 | `actions/checkout@v4` / `actions/setup-java@v4` / `gradle/actions/setup-gradle@v4` / `actions/upload-artifact@v4` | GitHub / Gradle 官方 action | 检出、JDK 17、Gradle 缓存、artifact 上传 |
 
 **借鉴的开源/官方写法（仅借鉴机制，未引入其代码、依赖或素材）**
@@ -149,7 +163,8 @@ app/
 - Android 官方「Create an accessibility service」指南：`accessibility_service_config.xml` 配置 `canRetrieveWindowContent` 与事件类型；本工程不读取窗口层级、不执行手势。
 - Shizuku 权限检查与监听器注册/注销：[Shizuku-API README Guide](https://github.com/RikkaApps/Shizuku-API#guide) 与 `demo/.../DemoActivity.java`；`ShizukuProvider` 声明取自官方 demo 的 `AndroidManifest.xml`。
 - 无障碍是否开启：AOSP SettingsLib `AccessibilityUtils#getEnabledServicesFromSettings`（读 `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES`，按 `ComponentName` 匹配）。
-- UsageStats 权限：`AppOpsManager.checkOpNoThrow(OPSTR_GET_USAGE_STATS, ...)` 通行开源写法（对照 AOSP `UsageStatsService#hasPermission` 的 `MODE_DEFAULT` 回落语义）；时长读取用 Android 官方 `UsageStatsManager` API。
+- UsageStats 权限：`AppOpsManager.checkOpNoThrow(OPSTR_GET_USAGE_STATS, ...)` 通行开源写法（对照 AOSP `UsageStatsService#hasPermission` 的 `MODE_DEFAULT` 回落语义）；时长读取用 Android 官方 `UsageStatsManager.queryEvents(long,long)` / `UsageEvents.Event`（`ACTIVITY_RESUMED=1`、`ACTIVITY_PAUSED=2`，与旧 `MOVE_TO_FOREGROUND`/`MOVE_TO_BACKGROUND` 同值）与 `UsageStats`/`queryAppUsageDuration` 官方文档对日历日对齐桶的说明；分类识别用官方 `ApplicationInfo.category` 常量。
+- CI 模拟器截图：GitHub 官方 ubuntu runner 的 `/dev/kvm` udev 放行写法、`reactivecircus/android-emulator-runner` README 的 `api-level: 35 / arch: x86_64 / profile: pixel_5 / disable-animations` 配置，配合 Android 官方 `adb install` / `am start` / `uiautomator dump` / `input tap` / `screencap` / `adb pull` 与 `gh release download|upload` 完成四页截图与附件上传；脚本 `scripts/capture_screenshots.sh` 为本工程手写。
 - 设备管理员：Android 官方「通过设备管理政策增强安全性」`isAdminActive` + `ACTION_ADD_DEVICE_ADMIN`/`EXTRA_ADD_EXPLANATION`，以及 AOSP `samples/DataWiper/MyAdmin.java`。
 - 文件分享：Android 官方 `FileProvider` + `Intent.createChooser(ACTION_SEND)`；`cache-path` 限定在 `cacheDir/export/`。
 - 崩溃捕获：`Thread.setDefaultUncaughtExceptionHandler` 通行写法，记录后交回系统默认处理器。
@@ -158,11 +173,12 @@ app/
 
 ## 关键约定
 
-- 中文名固定「安守」（桌面显示名、关于页、README 标题）；包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.4`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.5`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；弹窗底部抽屉式；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除。**
-- **主操作蓝球语义写死**：点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
+- **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
+- **默认管控写死**：`effective()` = 内置表 ∪ 自动识别 ∪ 用户补充，内置表与自动识别（游戏/视频/社交娱乐类）无需勾选即生效；白名单（Muse/安守自身/桌面/电话/短信/系统设置）永不拦截。
 - 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读 + Shizuku 三个监听器回调；引导一步直达设置，返回自动复检。**状态页 chip 筛选组与刷新提示已移出首页**，四项能力行全量展示。
 - 本地日志：三层写入 `filesDir/logs/`，文件名 `层-yyyy-MM-dd.log`，`LocalLog.trim()` 在应用启动与导出前清理 14 天窗口之外的文件；守护层记录权限状态变化、应用启动、拦截事件、口令校验/豁免、抽查截图结果；指令层记录申请解锁；崩溃层由 `GuardApp` 未捕获异常处理器写入；导出合并三层文本到 `cacheDir/export/` 经 FileProvider 分享。
 - 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。
@@ -173,9 +189,10 @@ app/
 `push/PR → main` 或 `workflow_dispatch`；`permissions: contents: write`（打 tag 与发 Release 需要）；`concurrency: phone-guard-ci-${{ github.ref }}`（`cancel-in-progress: false`，串行化同分支运行，避免两个发版 job 争抢同一版本 tag）。
 
 1. **job `build-debug-apk`**：`actions/checkout@v4` → `setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `setup-gradle@v4` → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`）→ 成功上传 `phone-guard-debug-apk`；失败上传 `ci-build-log` 并把关键错误行转成 check-run annotations。
-2. **job `release`**（`needs` 上一 job，且**仅 push 且 commit message 含 `[release]`**）：全量 checkout → JDK / SDK / Gradle 同上 → 校验四个签名 Secrets 齐备 → 在 `$RUNNER_TEMP` 还原 keystore → 从已有 `v0.*` tag 计算下一版本号（首个 `v0.1.0`，之后补丁位 +1）→ `assembleRelease`（注入 versionCode/versionName）→ `apksigner verify --print-certs` → 用 `-PreleaseVersionCode=2` 再出一版并比对两版证书 SHA-256 与包名（同签名同包名静态验证）→ 复制为 `phone-guard-vX.Y.Z.apk` → `git tag` + push → `softprops/action-gh-release@v2` 以 `docs/RELEASE_NOTES.md` 为正文上传 APK；失败上传 `ci-release-build-log` + 错误注解。
+2. **job `release`**（`needs` 上一 job，且**仅 push 且 commit message 含 `[release]`**，输出 `version`）：全量 checkout → JDK / SDK / Gradle 同上 → 校验四个签名 Secrets 齐备 → 在 `$RUNNER_TEMP` 还原 keystore → 从已有 `v0.*` tag 计算下一版本号（首个 `v0.1.0`，之后补丁位 +1）→ `assembleRelease`（注入 versionCode/versionName）→ `apksigner verify --print-certs` → 用 `-PreleaseVersionCode=2` 再出一版并比对两版证书 SHA-256 与包名（同签名同包名静态验证）→ 复制为 `phone-guard-vX.Y.Z.apk` → `git tag` + push → `softprops/action-gh-release@v2` 以 `docs/RELEASE_NOTES.md` 为正文上传 APK；失败上传 `ci-release-build-log` + 错误注解。
+3. **job `emulator-screenshots`**（本轮新增，`needs: release`、同一 `[release]` 条件、读 `needs.release.outputs.version`）：checkout → JDK 17 → udev 放行 `/dev/kvm` → `gh release download` 取本版 APK → `reactivecircus/android-emulator-runner@v2`（api-level 35 / google_apis / x86_64 / pixel_5 / 关动画）运行 `scripts/capture_screenshots.sh <版本>`：装 APK、启动 MainActivity、`uiautomator dump` 定位四个页签文字（取 y 最大者避开顶部标题）、`input tap` 切页、`screencap` + `adb pull` 输出 `screenshots/anshou-<版本>-{status,control,instructions,mine}.png`（取不到层级时按 `wm size` 与布局 16/24/56/12dp 推算坐标）→ 上传 artifact `phone-guard-<版本>-screenshots` → `gh release upload` 把四张图挂到 Release 附件。该 job 在 release 之后独立运行，失败不影响 APK 与 Release。
 
-产物路径：debug `app/build/outputs/apk/debug/app-debug.apk`；release `app/build/outputs/apk/release/app-release.apk`；用户下载入口为 **Releases 页**的 `phone-guard-vX.Y.Z.apk`。
+产物路径：debug `app/build/outputs/apk/debug/app-debug.apk`；release `app/build/outputs/apk/release/app-release.apk`；用户下载入口为 **Releases 页**的 `phone-guard-vX.Y.Z.apk`；四页截图为同版 Release 附件与 Actions artifact。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

@@ -4,8 +4,9 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * 娱乐应用名单：内置常见娱乐应用包名表 + 用户在已安装应用里勾选的名单（本地持久化）。
- * 统计口径为两者的并集，清单与来源见 CODEMAP.md「内置娱乐应用包名表」。
+ * 娱乐应用名单（哥哥定案，v0.1.5）：内置表 + 自动识别分类默认生效，用户勾选只作补充调整。
+ * effective() = BUILT_IN ∪ InstalledAppCatalog.cached() ∪ selected()，
+ * 拦截判定与今日娱乐时长统计共用此口径；清单与来源见 CODEMAP.md。
  */
 object EntertainmentApps {
 
@@ -46,9 +47,12 @@ object EntertainmentApps {
             .edit().putStringSet(KEY_SELECTED, packages).apply()
     }
 
-    /** 今日时长统计口径：内置表 + 用户名单 */
+    /** 默认管控口径：内置表 + 自动识别清单 + 用户补充调整，三者并集，无需用户先勾选 */
     fun effective(context: Context): Set<String> =
-        BUILT_IN.toMutableSet().apply { addAll(selected(context)) }
+        BUILT_IN.toMutableSet().apply {
+            addAll(InstalledAppCatalog.cached(context))
+            addAll(selected(context))
+        }
 
     data class Installed(val pkg: String, val label: String)
 

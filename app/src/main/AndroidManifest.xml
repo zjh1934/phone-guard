@@ -10,6 +10,19 @@
     <!-- 显示在其他应用上层：Android 10+ 从无障碍服务后台拉起拦截提示页所需（AppLock/Lockout 同样要求） -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- 自动应用清单：枚举已安装应用并分类，无需用户先勾选即默认管控 -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+    </queries>
+
     <application
         android:name=".GuardApp"
         android:allowBackup="true"
@@ -21,6 +34,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:label="@string/app_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

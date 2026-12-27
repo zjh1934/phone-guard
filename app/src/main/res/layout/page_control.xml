@@ -111,6 +111,16 @@
                 android:textSize="@dimen/text_caption" />
         </LinearLayout>
 
+        <!-- 内置表 + 自动识别默认管控，用户勾选降为补充调整 -->
+        <TextView
+            android:id="@+id/controlAutoSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text=""
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_secondary" />
+
         <TextView
             android:id="@+id/controlAppsEmpty"
             android:layout_width="match_parent"

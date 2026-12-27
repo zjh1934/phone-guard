@@ -71,12 +71,13 @@
     <string name="section_mode">当前管控模式</string>
     <string name="mode_daily">日常</string>
 
-    <!-- 管控页 -->
+    <!-- 管控页：内置表 + 自动识别默认生效，勾选页为补充调整 -->
     <string name="control_apps">娱乐应用名单</string>
-    <string name="control_apps_hint">暂无已选应用，点「添加」从已安装应用中勾选</string>
-    <string name="control_add">添加</string>
+    <string name="control_auto_summary">内置 %1$d 项 + 自动识别 %2$d 项已默认管控</string>
+    <string name="control_apps_hint">暂无补充调整，内置表与自动识别已默认生效</string>
+    <string name="control_add">补充调整</string>
     <string name="control_remove">移除</string>
-    <string name="control_picker_title">选择娱乐应用</string>
+    <string name="control_picker_title">补充调整娱乐应用</string>
     <string name="control_save">保存</string>
     <string name="cancel">取消</string>
     <string name="control_rules">时段规则</string>
@@ -86,7 +87,7 @@
     <string name="control_chip_apps">应用</string>
     <string name="control_chip_rules">规则</string>
     <string name="control_group_title">管控设置</string>
-    <string name="control_group_subtitle">从已安装应用中勾选，本地保存</string>
+    <string name="control_group_subtitle">内置表 + 自动识别（游戏/视频/社交娱乐）默认管控，这里只作补充调整</string>
 
     <!-- 指令页 -->
     <string name="instructions_recent">最近指令记录</string>

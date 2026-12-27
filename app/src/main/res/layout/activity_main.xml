@@ -99,11 +99,13 @@
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <!-- 胶囊 weight=1 占满剩余宽度，蓝球与本行同一水平线，无浮起偏移 -->
         <LinearLayout
             android:id="@+id/bottomBar"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_gravity="center_vertical"
             android:background="@drawable/bg_capsule"
             android:elevation="6dp"
             android:orientation="horizontal"
@@ -232,10 +234,11 @@
             android:id="@+id/mainAction"
             android:layout_width="@dimen/fab_size"
             android:layout_height="@dimen/fab_size"
+            android:layout_gravity="center_vertical"
             android:layout_marginStart="@dimen/card_gap"
             android:background="@drawable/bg_fab"
             android:contentDescription="@string/main_action_desc"
-            android:elevation="8dp"
+            android:elevation="6dp"
             android:longClickable="true"
             android:padding="14dp"
             android:scaleType="fitCenter"
