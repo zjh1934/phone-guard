@@ -4,6 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
+    <!-- 我的组：哥哥要用的两行 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -16,6 +17,121 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/mine_group_title"
+            android:textColor="@color/text_group"
+            android:textSize="@dimen/text_secondary"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/mineRowVault"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="匣"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_vault"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:id="@+id/mineVaultValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/mineRowPasscode"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="码"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_passcode"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_passcode_value"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 关于组：低频维护与版本信息 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
+        android:background="@drawable/bg_card"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:padding="@dimen/card_padding">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/mine_group_about"
             android:textColor="@color/text_group"
             android:textSize="@dimen/text_secondary"
             android:textStyle="bold" />
@@ -70,590 +186,10 @@
         </LinearLayout>
 
         <LinearLayout
-            android:id="@+id/mineRowMediaImport"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="媒"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_media_import"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:id="@+id/mineMediaImportValue"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_media_import_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowChannel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/row_padding"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="通"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_channel"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_channel_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowRule"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="规"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_rule_version"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_rule_version_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowLog"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="志"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_log_export"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_log_export_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowPasscode"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="码"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_passcode"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_passcode_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowVault"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="匣"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_vault"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:id="@+id/mineVaultValue"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text=""
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowScreenshot"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="查"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_screenshot"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_screenshot_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowReport"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="传"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_report"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_report_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowCommand"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="令"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_command_import"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_command_import_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowChannelConfig"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="址"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_channel_config"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:id="@+id/mineChannelConfigValue"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_channel_config_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/mineRowHotUpdate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="更"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_hot_update"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_hot_update_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <!-- 仅验收用：藏在「我的」页，点击模拟命中验证拦截页能弹出 -->
-        <LinearLayout
-            android:id="@+id/mineRowTestIntercept"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="@dimen/icon_block_size"
-                android:layout_height="@dimen/icon_block_size"
-                android:background="@drawable/bg_icon_block"
-                android:gravity="center"
-                android:text="测"
-                android:textColor="@color/tab_text_selected"
-                android:textSize="@dimen/text_caption" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/row_padding"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_test_intercept"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/mine_test_intercept_value"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
-        </LinearLayout>
-
-        <LinearLayout
             android:id="@+id/mineRowAbout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
+            android:layout_marginTop="@dimen/row_padding"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -685,6 +221,56 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/mine_about_value"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/chevron_desc"
+                android:text="›"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <!-- D 项：仅验收用，代码开关 SHOW_TEST_INTERCEPT 默认隐藏，显隐由 MainActivity 控制 -->
+        <LinearLayout
+            android:id="@+id/mineRowTestIntercept"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="测"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_test_intercept"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mine_test_intercept_value"
                     android:textColor="@color/text_caption"
                     android:textSize="@dimen/text_caption" />
             </LinearLayout>

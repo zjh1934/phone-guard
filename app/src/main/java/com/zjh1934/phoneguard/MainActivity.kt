@@ -44,6 +44,9 @@ class MainActivity : AppCompatActivity() {
         private const val LEVEL_HINT = 3
         private const val MAX_INSTRUCTION_CARDS = 30
 
+        /** D 项：测试拦截仅验收用，代码开关默认隐藏，不出现在日常界面 */
+        private const val SHOW_TEST_INTERCEPT = false
+
         /** 仅 CI 截图用：由 exported 主界面在应用内部拉起非导出的拦截页 */
         const val EXTRA_CI_PREVIEW_INTERCEPT = "ci_preview_intercept"
     }
@@ -327,28 +330,24 @@ class MainActivity : AppCompatActivity() {
         select(true)
     }
 
-    /** 我的页各行真实可点：通道状态 / 规则包版本 / 日志导出 / 特权口令 / 守护抽查 / 关于 */
-    /** 我的页各行：点击进入独立二级页（带返回），不用底部弹出卡片 */
+    /** 我的页两组四行：点击进入独立二级页（带返回），不用底部弹出卡片；运维功能保留在代码与自动流程里，只删界面入口 */
     private fun setupMineRows() {
         val version = "v${BuildConfig.VERSION_NAME}"
         findViewById<TextView>(R.id.mineAboutValue).text =
             "${getString(R.string.app_name)} $version"
         val rows = mapOf(
-            R.id.mineRowChannel to SettingsDetailActivity.KEY_CHANNEL,
-            R.id.mineRowRule to SettingsDetailActivity.KEY_RULE,
-            R.id.mineRowLog to SettingsDetailActivity.KEY_LOG,
             R.id.mineRowPasscode to SettingsDetailActivity.KEY_PASSCODE,
-            R.id.mineRowScreenshot to SettingsDetailActivity.KEY_SCREENSHOT,
-            R.id.mineRowReport to SettingsDetailActivity.KEY_REPORT,
-            R.id.mineRowCommand to SettingsDetailActivity.KEY_COMMAND,
-            R.id.mineRowChannelConfig to SettingsDetailActivity.KEY_CHANNEL_CONFIG,
-            R.id.mineRowTestIntercept to SettingsDetailActivity.KEY_TEST_INTERCEPT,
-            R.id.mineRowHotUpdate to SettingsDetailActivity.KEY_HOT_UPDATE,
-            R.id.mineRowMediaImport to SettingsDetailActivity.KEY_MEDIA_IMPORT,
             R.id.mineRowAbout to SettingsDetailActivity.KEY_ABOUT,
         )
         rows.forEach { (id, key) ->
             findViewById<View>(id).setOnClickListener { Haptic.tap(this); openSetting(key) }
+        }
+        // D 项：测试拦截仅验收用，代码开关默认隐藏；打开开关后点击模拟命中验证拦截页
+        val testRow = findViewById<View>(R.id.mineRowTestIntercept)
+        testRow.visibility = if (SHOW_TEST_INTERCEPT) View.VISIBLE else View.GONE
+        testRow.setOnClickListener {
+            Haptic.tap(this)
+            openSetting(SettingsDetailActivity.KEY_TEST_INTERCEPT)
         }
         // 口令匣本身已是带返回的独立二级页，直接进
         findViewById<View>(R.id.mineRowVault).setOnClickListener {
@@ -360,7 +359,6 @@ class MainActivity : AppCompatActivity() {
             Haptic.tap(this)
             startActivity(Intent(this, PermissionHubActivity::class.java))
         }
-        updateChannelConfigRow()
         updateVaultRow()
         updatePermissionRow()
     }
@@ -392,17 +390,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             getString(R.string.mine_vault_value, unused)
         }
-    }
-
-    /** 地址只显示「已配置 / 未配置」，绝不回显地址或签名密钥 */
-    private fun updateChannelConfigRow() {
-        findViewById<TextView>(R.id.mineChannelConfigValue).text = getString(
-            if (HttpsUploader.url(this).isBlank()) {
-                R.string.mine_channel_config_value
-            } else {
-                R.string.mine_channel_config_set
-            },
-        )
     }
 
     /** 通用信息底部抽屉 */
