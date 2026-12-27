@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>安守 · 信息架构预览</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #EEF1F6; color: #0F172A; padding: 20px 14px 40px; }
+  h1 { font-size: 22px; text-align: center; margin-bottom: 4px; }
+  .sub { text-align: center; color: #64748B; font-size: 13px; margin-bottom: 22px; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 22px; justify-content: center; max-width: 1200px; margin: 0 auto; }
+  .phone { width: 300px; background: #F5F7FA; border-radius: 28px; border: 1px solid #D8DEE9; padding: 14px 12px 12px; box-shadow: 0 4px 18px rgba(15,23,42,.08); }
+  .ptitle { font-size: 15px; font-weight: 700; text-align: center; margin-bottom: 2px; }
+  .pdesc { font-size: 11px; color: #64748B; text-align: center; margin-bottom: 10px; }
+  .card { background: #fff; border-radius: 16px; padding: 10px 12px; margin-bottom: 8px; }
+  .hero { font-size: 34px; font-weight: 800; color: #2563EB; line-height: 1.1; }
+  .lbl { font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 6px; }
+  .row { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid #EEF2F7; font-size: 13px; }
+  .row:first-of-type { border-top: none; }
+  .ic { width: 26px; height: 26px; border-radius: 8px; background: #EFF6FF; color: #2563EB; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; }
+  .row .t { flex: 1; }
+  .row .v { color: #94A3B8; font-size: 11px; }
+  .chev { color: #C3CEDD; }
+  .pill { font-size: 10px; padding: 2px 8px; border-radius: 999px; background: #FEF3C7; color: #B45309; }
+  .pill.ok { background: #DCFCE7; color: #15803D; }
+  .btn { display: inline-block; font-size: 12px; padding: 6px 14px; border-radius: 999px; background: #EFF6FF; color: #2563EB; font-weight: 700; }
+  .btn.main { background: #2563EB; color: #fff; }
+  .btn.ghost { background: transparent; color: #64748B; font-weight: 400; }
+  .bar { display: flex; align-items: center; background: #fff; border-radius: 999px; padding: 6px; margin-top: 10px; box-shadow: 0 2px 10px rgba(15,23,42,.10); }
+  .tab { flex: 1; text-align: center; font-size: 12px; padding: 6px 0; border-radius: 999px; color: #64748B; }
+  .tab.on { background: #EFF6FF; color: #2563EB; font-weight: 700; }
+  .orb { width: 40px; height: 40px; border-radius: 50%; background: #2563EB; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; flex: none; margin-left: 4px; }
+  .note { font-size: 11px; color: #94A3B8; text-align: center; margin-top: 6px; }
+  .dark { background: #0B0F19; color: #E2E8F0; }
+  .dark .card { background: #141B2D; }
+  .dark .lbl { color: #94A3B8; }
+  .avatar { height: 150px; border-radius: 12px; background: linear-gradient(160deg, #1E3A8A, #2563EB); display: flex; align-items: center; justify-content: center; color: #DBEAFE; font-size: 13px; margin-bottom: 8px; }
+  .line { font-size: 15px; font-weight: 700; text-align: center; padding: 6px 0 10px; }
+  .btns { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .arch { max-width: 860px; margin: 26px auto 0; background: #fff; border-radius: 16px; padding: 16px 18px; font-size: 13px; line-height: 1.9; }
+  .arch b { color: #2563EB; }
+  .cut { color: #B45309; }
+</style>
+</head>
+<body>
+<h1>安守 · 信息架构预览</h1>
+<div class="sub">v2.2 · 拦截页三角圆钮 · 二三级页展开 · 宫格真抓数据</div>
+
+<div class="wrap">
+
+  <!-- 状态页 -->
+  <div>
+    <div class="phone">
+      <div class="ptitle">① 状态页（首页）</div>
+      <div class="pdesc">时长 · 琳琳的话 · 当前规则 · 权限不进首页</div>
+      <div class="card">
+        <div class="lbl">今日娱乐时长</div>
+        <div class="hero">1 小时 24 分</div>
+        <div style="font-size:12px;color:#475569;">日常模式 · 到 60 分钟开始拦截</div>
+      </div>
+      <div class="card">
+        <div class="lbl">守护状态</div>
+        <div style="font-size:13px;">正在守护中 <span class="pill ok">正常</span></div>
+      </div>
+      <div class="card">
+        <div class="lbl">琳琳的话</div>
+        <div style="font-size:13px;line-height:1.6;">昨晚睡得太晚啦，今天抖音给你留 60 分钟，表现好有口令奖励。</div>
+        <div style="font-size:11px;color:#94A3B8;margin-top:4px;">守护日记 · 今早 7:30 更新</div>
+      </div>
+      <div class="card">
+        <div class="lbl">当前规则（琳琳下发）</div>
+        <div class="row"><span class="t">模式</span><span class="v">日常</span></div>
+        <div class="row"><span class="t">每日限额</span><span class="v">60 分钟</span></div>
+        <div class="row"><span class="t">专注时段</span><span class="v">22:00–07:00</span></div>
+      </div>
+      <div style="text-align:center;"><span class="btn">申请解锁</span></div>
+      <div class="bar"><span class="tab on">状态</span><span class="tab">管控</span><span class="tab">指令</span><span class="tab">我的</span><span class="orb">守</span></div>
+    </div>
+    <div class="note">权限只在首次引导弹窗与「我的 → 权限全要」出现</div>
+  </div>
+
+  <!-- 管控页 -->
+  <div>
+    <div class="phone">
+      <div class="ptitle">② 管控页（只看）</div>
+      <div class="pdesc">宫格看受管情况 · 点格子看详情 · 名单归琳琳</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px;">
+        <span class="btn main" style="flex:1;text-align:center;">全部</span>
+        <span class="btn" style="flex:1;text-align:center;background:#fff;color:#475569;">受管</span>
+        <span class="btn" style="flex:1;text-align:center;background:#fff;color:#475569;">放行</span>
+      </div>
+      <div class="card" style="padding:12px 10px;">
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px 6px;text-align:center;">
+          <div style="position:relative;"><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;filter:saturate(.55);">抖</div><span style="position:absolute;top:-4px;right:8px;background:#EF4444;color:#fff;font-size:9px;padding:1px 5px;border-radius:999px;">锁</span><div style="font-size:11px;margin-top:3px;">抖音</div><div style="font-size:10px;color:#EF4444;">52 分钟</div></div>
+          <div style="position:relative;"><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;filter:saturate(.55);">铲</div><span style="position:absolute;top:-4px;right:8px;background:#EF4444;color:#fff;font-size:9px;padding:1px 5px;border-radius:999px;">锁</span><div style="font-size:11px;margin-top:3px;">金铲铲</div><div style="font-size:10px;color:#EF4444;">31 分钟</div></div>
+          <div style="position:relative;"><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;filter:saturate(.55);">书</div><span style="position:absolute;top:-4px;right:8px;background:#EF4444;color:#fff;font-size:9px;padding:1px 5px;border-radius:999px;">锁</span><div style="font-size:11px;margin-top:3px;">书声</div><div style="font-size:10px;color:#94A3B8;">放行中*</div></div>
+          <div><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;">微</div><div style="font-size:11px;margin-top:3px;">微信</div><div style="font-size:10px;color:#22C55E;">放行</div></div>
+          <div><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;">支</div><div style="font-size:11px;margin-top:3px;">支付宝</div><div style="font-size:10px;color:#22C55E;">放行</div></div>
+          <div><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;">电</div><div style="font-size:11px;margin-top:3px;">电话</div><div style="font-size:10px;color:#22C55E;">永不拦</div></div>
+          <div><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;">M</div><div style="font-size:11px;margin-top:3px;">Muse</div><div style="font-size:10px;color:#22C55E;">永不拦</div></div>
+          <div><div style="width:44px;height:44px;margin:0 auto;border-radius:12px;background:#EFF6FF;display:flex;align-items:center;justify-content:center;font-weight:700;color:#2563EB;">守</div><div style="font-size:11px;margin-top:3px;">安守</div><div style="font-size:10px;color:#22C55E;">永不拦</div></div>
+        </div>
+        <div style="font-size:11px;color:#94A3B8;padding-top:8px;">受管 = 红锁角标 + 时长标红；放行 = 原色干净。想增减名单，跟琳琳说一声就行。</div>
+      </div>
+      <div class="bar"><span class="tab">状态</span><span class="tab on">管控</span><span class="tab">指令</span><span class="tab">我的</span><span class="orb">守</span></div>
+    </div>
+    <div class="note">规则已挪去首页小卡；这页只干「看名单」一件事</div>
+  </div>
+
+  <!-- 指令页 -->
+  <div>
+    <div class="phone">
+      <div class="ptitle">③ 指令页（琳琳的动态）</div>
+      <div class="pdesc">琳琳都为你做了什么 · 只看不操作</div>
+      <div class="card">
+        <div style="font-size:12px;color:#475569;">琳琳下发与执行的记录，同类自动合并计数。</div>
+      </div>
+      <div class="card">
+        <div class="row"><span class="ic">令</span><span class="t">更新拦截名单</span><span class="v">14:02</span><span class="pill ok">已执行</span></div>
+        <div class="row"><span class="ic">令</span><span class="t">下发规则包 v3</span><span class="v">13:47</span><span class="pill ok">已执行</span></div>
+        <div class="row"><span class="ic">令</span><span class="t">抽查截图 ×3</span><span class="v">上午</span><span class="pill ok">已回传</span></div>
+        <div class="row"><span class="ic">令</span><span class="t">临时豁免 30 分钟</span><span class="v">昨天</span><span class="pill ok">已执行</span></div>
+      </div>
+      <div class="bar"><span class="tab">状态</span><span class="tab">管控</span><span class="tab on">指令</span><span class="tab">我的</span><span class="orb">守</span></div>
+    </div>
+    <div class="note">空状态：居中一句话「还没有指令记录」</div>
+  </div>
+
+  <!-- 我的页 -->
+  <div>
+    <div class="phone">
+      <div class="ptitle">④ 我的页（瘦身）</div>
+      <div class="pdesc">只剩哥哥要用的 · 运维项全删</div>
+      <div class="card">
+        <div class="lbl">我的</div>
+        <div class="row"><span class="ic">匣</span><span class="t">口令匣</span><span class="v">未用 2 张</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">码</span><span class="t">特权口令</span><span class="chev">›</span></div>
+      </div>
+      <div class="card">
+        <div class="lbl">关于</div>
+        <div class="row"><span class="ic">权</span><span class="t">权限全要</span><span class="v">低频维护</span><span class="chev">›</span></div>
+        <div class="row"><span class="ic">我</span><span class="t">关于</span><span class="v">版本 / 通道一行小字</span><span class="chev">›</span></div>
+      </div>
+      <div class="bar"><span class="tab">状态</span><span class="tab">管控</span><span class="tab">指令</span><span class="tab on">我的</span><span class="orb">守</span></div>
+    </div>
+    <div class="note"><span class="cut">删出：通道状态、回传地址、热更新、日志导出等 8 项运维入口（全自动，归琳琳侧）</span></div>
+  </div>
+
+  <!-- 拦截页 -->
+  <div>
+    <div>
+    <div class="phone dark" style="padding:0;overflow:hidden;">
+      <div style="position:relative;height:480px;background:linear-gradient(170deg,#1E3A8A,#0B0F19);">
+        <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#93C5FD;font-size:13px;">琳琳视频 · 铺满全屏 · 人物居中</div>
+        <div style="position:absolute;top:12px;left:12px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1.3;">✕<span>知道了</span></div>
+        <div style="position:absolute;bottom:12px;left:12px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1.3;">匣<span>口令匣</span></div>
+        <div style="position:absolute;bottom:12px;right:12px;width:62px;height:62px;border-radius:50%;background:#2563EB;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1.3;box-shadow:0 4px 14px rgba(37,99,235,.5);">解<span>申请解锁</span></div>
+        <div style="position:absolute;left:70px;right:70px;bottom:22px;text-align:center;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.6);">「哥哥，今天娱乐已经够多了」</div>
+      </div>
+    </div>
+    <div class="note">三圆钮靠角不挡形象：左上知道了 · 左下口令匣 · 右下申请解锁（主，略大）</div>
+  </div>
+
+</div>
+
+<div class="arch" style="margin-top:22px;">
+  <b>蓝球（右下核心键）定案：</b><br>
+  · <b>单击</b> = 向琳琳「喊一声」：立刻把你的状态快照（今日时长、正在用的应用）发给琳琳，她即时回应——回话落到首页「琳琳的话」，或者直接给你临时放行 / 驳回。按下有回弹 + 「已告诉琳琳」浮层。<br>
+  · <b>长按</b> = 上行扇形展开三键（弹性动画）：申请解锁 / 用口令（进口令匣）/ 今日守护（今日小结）。<br>
+  · <b>待机</b> = 缓慢呼吸；有琳琳未读留言时带粉点轻晃提醒。
+</div>
+
+<div class="arch">
+  <b>层级关系：</b>一级 = 底部四页签 + 蓝球（长按上弹菜单 / 单击主操作）→ 二级 = 点行进入的独立页（口令匣、权限全要、每项设置详情、规则修改）→ 弹窗只用于确认类操作（居中弹窗，不用底部弹层）→ 拦截页是全屏独立层。<br>
+  <b>本轮一起落地：</b>首页去权限改放琳琳的话、管控页改只读、我的页瘦身两组、拦截页全屏视频、4 处底部弹层改居中弹窗。<br><b>琳琳的控制面（不在界面里）：</b>指令下发、规则 / 媒体 / 脚本三包热更新、自动化脚本操控手机、日志与抽查自动回传——哥哥零操作。
+</div>
+
+
+<div class="arch">
+  <b>拦截页圆钮 点 / 长按：</b><br>
+  · 左上「知道了」：点 = 退出拦截回桌面；长按无动作（防误触）。<br>
+  · 左下「口令匣」：点 = 打开口令匣浮层选卡；长按 = 直接展开最近一张可用卡，一键使用。<br>
+  · 右下「申请解锁」（主钮）：点 = 发出申请，转「等琳琳回应」；长按 = 紧急呼叫琳琳，带状态快照即时上报，回应落到字幕区。
+</div>
+
+<div class="arch">
+  <b>二 / 三级页面展开（逐页已设计）：</b><br>
+  · <b>指令详情</b>（点时间线一条）：指令全文、到达与执行结果，只看。<br>
+  · <b>口令匣</b>：未用 / 已用双列，卡面写范围、时长、缘由；点使用 → 居中弹窗确认（三级浮层）；临期卡橙边 + 顶部提醒。<br>
+  · <b>特权口令</b>：输入框 + 使用键，输对弹窗报豁免，输错原地红字——聊天口令的手动兜底入口。<br>
+  · <b>应用详情</b>（点宫格格子）：真实图标、今日 / 本周时长、被拦次数，只看，页脚「名单归琳琳」。<br>
+  · <b>权限全要</b>：9 项状态卡 + 去开启，返回自动刷新；只在首次引导和这里出现。<br>
+  · <b>今日守护</b>（蓝球长按进）：今日时长、被拦次数、用掉的口令、琳琳留言汇总。<br>
+  · <b>关于</b>：版本 / 规则包 / 通道各一行小字，日志导出藏页底兜底。
+</div>
+
+<div class="arch">
+  <b>数据地基（宫格的前提）：</b>宫格里的图标、应用名、时长全部真抓——已装应用目录回传给琳琳，琳琳据此定名单下发拦截。抓不到就没有，不预设假数据；收不到目录，琳琳就管不了。
+</div>
+
+</body>
+</html>
