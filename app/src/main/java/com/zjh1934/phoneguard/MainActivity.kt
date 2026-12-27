@@ -317,7 +317,7 @@ class MainActivity : AppCompatActivity() {
             key.scaleY = 0.3f
             key.animate().alpha(1f).scaleX(1f).scaleY(1f)
                 .setDuration(250)
-                .setStartOffset((i * 40).toLong())
+                .setStartDelay((i * 40).toLong())
                 .setInterpolator(android.view.animation.OvershootInterpolator())
                 .start()
         }
