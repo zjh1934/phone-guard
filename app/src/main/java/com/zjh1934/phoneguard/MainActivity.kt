@@ -1,6 +1,5 @@
 package com.zjh1934.phoneguard
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
@@ -23,33 +22,30 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.core.widget.doOnTextChanged
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import rikka.shizuku.Shizuku
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 四页签界面（FluxDown 界面语言 / 总工规格）：
  * 白色悬浮胶囊底栏（正式图标 + 文字）+ 右侧同排蓝色圆球；
  * 点按蓝球=申请解锁入口，长按=上行弹出选择菜单（申请解锁/输入特权口令/查看今日守护）。
  * 状态页读真实状态与 UsageStats 今日娱乐时长；管控页名单本地持久化、
- * 指令页读本地指令日志、我的页各行真实可点。用户界面只做查看与申请。
+ * 指令页读本地指令日志、我的页各行进入独立二级页（带返回）。用户界面只做查看与申请。
  */
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_CODE_SHIZUKU_PERMISSION = 1001
-        private const val REQUEST_CODE_IMPORT_COMMAND = 1002
         private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
         private const val LEVEL_READY = 0
         private const val LEVEL_PENDING = 1
         private const val LEVEL_ERROR = 2
         private const val LEVEL_HINT = 3
         private const val MAX_INSTRUCTION_CARDS = 30
+
+        /** 仅 CI 截图用：由 exported 主界面在应用内部拉起非导出的拦截页 */
+        const val EXTRA_CI_PREVIEW_INTERCEPT = "ci_preview_intercept"
     }
 
     // Shizuku-API 官方 demo 写法：binder 生命周期与授权结果监听器，onCreate 注册 / onDestroy 移除
@@ -89,6 +85,15 @@ class MainActivity : AppCompatActivity() {
         Shizuku.addBinderReceivedListenerSticky(binderReceivedListener)
         Shizuku.addBinderDeadListener(binderDeadListener)
         Shizuku.addRequestPermissionResultListener(permissionResultListener)
+
+        // CI 截图入口：adb 只能启动 exported 的主界面，再由应用内部拉起非导出拦截页
+        if (intent.getBooleanExtra(EXTRA_CI_PREVIEW_INTERCEPT, false)) {
+            LocalLog.write(this, LocalLog.Layer.GUARD, "CI 截图：预览拦截页")
+            startActivity(Intent(this, InterceptActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                putExtra(InterceptActivity.EXTRA_PACKAGE, "com.ss.android.ugc.aweme")
+            })
+        }
     }
 
     override fun onResume() {
@@ -304,49 +309,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 我的页各行真实可点：通道状态 / 规则包版本 / 日志导出 / 特权口令 / 守护抽查 / 关于 */
+    /** 我的页各行：点击进入独立二级页（带返回），不用底部弹出卡片 */
     private fun setupMineRows() {
         val version = "v${BuildConfig.VERSION_NAME}"
         findViewById<TextView>(R.id.mineAboutValue).text =
             "${getString(R.string.app_name)} $version"
-        findViewById<View>(R.id.mineRowChannel).setOnClickListener {
-            showInfoSheet(getString(R.string.mine_channel), getString(R.string.info_channel_body))
+        val rows = mapOf(
+            R.id.mineRowChannel to SettingsDetailActivity.KEY_CHANNEL,
+            R.id.mineRowRule to SettingsDetailActivity.KEY_RULE,
+            R.id.mineRowLog to SettingsDetailActivity.KEY_LOG,
+            R.id.mineRowPasscode to SettingsDetailActivity.KEY_PASSCODE,
+            R.id.mineRowScreenshot to SettingsDetailActivity.KEY_SCREENSHOT,
+            R.id.mineRowReport to SettingsDetailActivity.KEY_REPORT,
+            R.id.mineRowCommand to SettingsDetailActivity.KEY_COMMAND,
+            R.id.mineRowChannelConfig to SettingsDetailActivity.KEY_CHANNEL_CONFIG,
+            R.id.mineRowTestIntercept to SettingsDetailActivity.KEY_TEST_INTERCEPT,
+            R.id.mineRowAbout to SettingsDetailActivity.KEY_ABOUT,
+        )
+        rows.forEach { (id, key) ->
+            findViewById<View>(id).setOnClickListener { openSetting(key) }
         }
-        findViewById<View>(R.id.mineRowRule).setOnClickListener {
-            showInfoSheet(getString(R.string.mine_rule_version), getString(R.string.info_rule_body))
-        }
-        findViewById<View>(R.id.mineRowAbout).setOnClickListener {
-            showInfoSheet(getString(R.string.mine_about), getString(R.string.info_about_body, version))
-        }
-        findViewById<View>(R.id.mineRowLog).setOnClickListener { exportLogs() }
-        findViewById<View>(R.id.mineRowPasscode).setOnClickListener { showPasscodeDialog() }
+        // 口令匣本身已是带返回的独立二级页，直接进
         findViewById<View>(R.id.mineRowVault).setOnClickListener {
             startActivity(Intent(this, PasscodeVaultActivity::class.java))
         }
-        findViewById<View>(R.id.mineRowScreenshot).setOnClickListener {
-            val started = GuardAccessibilityService.captureScreenshot(this)
-            Toast.makeText(
-                this,
-                getString(if (started) R.string.screenshot_start else R.string.screenshot_unavailable),
-                Toast.LENGTH_SHORT,
-            ).show()
-        }
-        findViewById<View>(R.id.mineRowReport).setOnClickListener {
-            ReportExporter.exportAndShare(this)
-            Toast.makeText(this, getString(R.string.report_export_done), Toast.LENGTH_SHORT).show()
-        }
-        findViewById<View>(R.id.mineRowCommand).setOnClickListener { importCommandPacket() }
-        findViewById<View>(R.id.mineRowChannelConfig).setOnClickListener { showChannelConfigDialog() }
-        // 仅验收用：模拟命中，验证安守提示页能从无障碍服务链路弹出
-        findViewById<View>(R.id.mineRowTestIntercept).setOnClickListener {
-            val ok = GuardAccessibilityService.simulateIntercept(this)
-            Toast.makeText(
-                this,
-                getString(if (ok) R.string.test_intercept_done else R.string.test_intercept_failed),
-                Toast.LENGTH_SHORT,
-            ).show()
-        }
         updateChannelConfigRow()
         updateVaultRow()
+    }
+
+    private fun openSetting(key: String) {
+        startActivity(
+            Intent(this, SettingsDetailActivity::class.java)
+                .putExtra(SettingsDetailActivity.EXTRA_KEY, key),
+        )
     }
 
     /** 我的页「口令匣」副标题：未使用张数 + 临过期提醒，不显示任何口令明文 */
@@ -386,26 +381,6 @@ class MainActivity : AppCompatActivity() {
             .create()
         makeBottomSheet(dialog)
         dialog.show()
-    }
-
-    /** 一键导出分享文本文件：合并三层日志，经 FileProvider 发出 ACTION_SEND */
-    private fun exportLogs() {
-        runCatching {
-            LocalLog.trim(this)
-            val dir = File(cacheDir, "export").apply { mkdirs() }
-            val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA).format(Date())
-            val file = File(dir, "anshou-log-$stamp.txt")
-            file.writeText(LocalLog.exportText(this))
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, getString(R.string.export_subject))
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(Intent.createChooser(send, getString(R.string.export_chooser)))
-            Toast.makeText(this, getString(R.string.export_done), Toast.LENGTH_SHORT).show()
-        }
     }
 
     /** 补充调整弹窗：搜索框 + 卡片化应用行（图标块 + 名称 + 包名小字 + 勾选框） */
@@ -593,95 +568,6 @@ class MainActivity : AppCompatActivity() {
                 R.string.control_rules_verified_off
             },
         )
-    }
-
-    /** 导入签名指令包：系统文件选择器选 JSON，验签后执行，结果写指令层日志 */
-    private fun importCommandPacket() {
-        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
-        }
-        Toast.makeText(this, getString(R.string.command_import_title), Toast.LENGTH_SHORT).show()
-        runCatching { startActivityForResult(pick, REQUEST_CODE_IMPORT_COMMAND) }
-    }
-
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_CODE_IMPORT_COMMAND || resultCode != Activity.RESULT_OK) return
-        val uri = data?.data ?: return
-        val text = runCatching {
-            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-        }.getOrNull()
-        val result = if (text == null) {
-            CommandPacket.Result(false, "读取文件失败")
-        } else {
-            CommandPacket.importAndApply(this, text)
-        }
-        Toast.makeText(
-            this,
-            getString(
-                if (result.ok) R.string.command_import_done else R.string.command_import_failed,
-                result.message,
-            ),
-            Toast.LENGTH_LONG,
-        ).show()
-        renderInstructionList()
-        renderRules()
-        renderAppList()
-        refreshTodayUsage()
-    }
-
-    /** 回传地址可配置；签名密钥只写入设备私有配置，已有值不回显 */
-    private fun showChannelConfigDialog() {
-        val urlInput = EditText(this).apply {
-            hint = getString(R.string.channel_config_url_hint)
-            setBackgroundResource(R.drawable.bg_search)
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_caption))
-            textSize = 15f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            maxLines = 1
-            setPadding(36, 26, 36, 26)
-        }
-        val keyInput = EditText(this).apply {
-            hint = getString(R.string.channel_config_key_hint)
-            setBackgroundResource(R.drawable.bg_search)
-            setTextColor(getColor(R.color.text_primary))
-            setHintTextColor(getColor(R.color.text_caption))
-            textSize = 15f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            maxLines = 1
-            setPadding(36, 26, 36, 26)
-        }
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 16, 32, 8)
-            addView(urlInput)
-            addView(keyInput, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() })
-        }
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(R.string.channel_config_title)
-            .setView(content)
-            .setPositiveButton(R.string.channel_config_save) { _, _ ->
-                val url = urlInput.text.toString().trim()
-                if (url.isNotBlank() && !url.startsWith("https://")) {
-                    Toast.makeText(this, getString(R.string.channel_config_invalid), Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                HttpsUploader.setUrl(this, url)
-                val key = keyInput.text.toString()
-                if (key.isNotBlank()) HttpsUploader.setSignKey(this, key)
-                updateChannelConfigRow()
-                Toast.makeText(this, getString(R.string.channel_config_saved), Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        makeBottomSheet(dialog)
-        dialog.show()
     }
 
     /** 补充调整列表：卡片行 = 应用图标 + 名称 + 包名小字 + 移除小键，支持搜索框过滤 */

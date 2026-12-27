@@ -218,7 +218,7 @@ jobs:
           fi
 
   emulator-screenshots:
-    name: Emulator screenshots (four pages)
+    name: Emulator screenshots (four pages + intercept)
     runs-on: ubuntu-latest
     needs: release
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release]') && needs.release.result == 'success'
@@ -249,8 +249,9 @@ jobs:
             --pattern "phone-guard-$VERSION.apk" --dir .
           ls -l "phone-guard-$VERSION.apk"
 
-      - name: Capture four pages on official x86_64 emulator
+      - name: Capture four pages and intercept on official x86_64 emulator
         # reactivecircus/android-emulator-runner（MIT）：拉起官方 emulator + system-images;android-35;google_apis;x86_64
+        # 脚本产出四页 + 拦截页共五张带版本号 PNG，下面两步的通配符会自动带上全部
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

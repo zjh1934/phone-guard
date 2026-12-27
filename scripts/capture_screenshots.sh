@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 安守 CI 模拟器四页截图：装 APK → 启动 → 按页签点四页 → screencap 拉回 PNG。
+# 安守 CI 模拟器截图：装 APK → 启动 → 按页签点四页 → 预览拦截页 → screencap 拉回 PNG。
 # 由 reactivecircus/android-emulator-runner@v2 的 script 调用，参数为版本 tag（如 v0.1.5）。
 set -euo pipefail
 
@@ -85,6 +85,14 @@ capture 状态 status 0
 capture 管控 control 1
 capture 指令 instructions 2
 capture 我的 mine 3
+
+# 第五张：拦截页。adb 只能启动 exported 的 MainActivity，由应用内部拉起非导出拦截页
+echo "== capture intercept page (CI preview entry) =="
+adb shell am start -n com.zjh1934.phoneguard/.MainActivity --ez ci_preview_intercept true
+sleep 4
+adb shell screencap -p /sdcard/anshou.png
+adb pull /sdcard/anshou.png "$OUT/anshou-${VERSION}-intercept.png" >/dev/null
+echo "captured intercept -> anshou-${VERSION}-intercept.png"
 
 rm -f "$DUMP"
 ls -l "$OUT"

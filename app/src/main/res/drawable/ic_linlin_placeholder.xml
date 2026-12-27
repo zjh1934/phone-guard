@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 固定层预置的琳琳形象占位图：蓝色圆形底 + 简化人像轮廓。
+     素材下轮下发；个性化视频下发后形象区改由 VideoView 覆盖。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="240dp"
+    android:viewportWidth="240"
+    android:viewportHeight="240">
+
+    <!-- 圆形浅蓝底 -->
+    <path
+        android:fillColor="#E8F0FF"
+        android:pathData="M120,12 A108,108 0 1,1 119.9,12 Z" />
+
+    <!-- 头 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#3B7DFF"
+        android:strokeWidth="5"
+        android:pathData="M120,62 A34,34 0 1,1 119.9,62 Z" />
+
+    <!-- 肩与身形 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#3B7DFF"
+        android:strokeWidth="5"
+        android:pathData="M62,196 C62,158 88,140 120,140 C152,140 178,158 178,196 Z" />
+
+    <!-- 心形小标：与安守 Logo 的心呼应 -->
+    <path
+        android:fillColor="#3B7DFF"
+        android:pathData="M120,178 C112,168 100,166 100,178 C100,188 114,196 120,202 C126,196 140,188 140,178 C140,166 128,168 120,178 Z" />
+</vector>

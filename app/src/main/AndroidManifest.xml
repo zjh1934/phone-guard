@@ -52,7 +52,14 @@
             android:label="@string/app_name"
             android:theme="@style/Theme.PhoneGuard" />
 
-        <!-- 安守提示页：娱乐应用被拦截时由无障碍服务拉起 -->
+        <!-- 设置二级页：我的页每项独立进入，带返回，不用底部弹出卡片 -->
+        <activity
+            android:name=".SettingsDetailActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.PhoneGuard" />
+
+        <!-- 安守拦截页：娱乐应用被拦截时由无障碍服务拉起；琳琳形象区 + 台词 + 三按键 -->
         <activity
             android:name=".InterceptActivity"
             android:excludeFromRecents="true"
