@@ -1,81 +1,89 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**第十三轮续作：热更新底层借鉴成熟开源方案重写（不手搓）+ CI 截图自检加固 —— 本轮收工**
-本轮交付物：**同轮发三版，最终交付 `v0.1.14` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.14 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.14/phone-guard-v0.1.14.apk**（3,200,962 字节，五页截图附件与 Actions artifact 齐全）
-上一轮收工：**v0.1.11 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.11 ，run 52060318983 三 job 全绿；该版 CI 四页附件出现同图（四张 266,581 字节）。本轮 v0.1.12 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.12 ，run 52062267831 前两 job 成功、截图 job 因主界面未就绪判失败（自检按设计拦下重复画面）。
+当前阶段：**第十四轮续跑：权限全要集中页 + 测试审查岗剩余 23 项分级修复 —— 本轮收工，停下等总工验收**
+本轮交付物：**`v0.1.15` 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.15 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.15/phone-guard-v0.1.15.apk （3,223,302 字节）
+CI run：**https://github.com/zjh1934/phone-guard/actions/runs/52070819805** （`[release]` 提交 `3719e4e` 触发）
+上一轮收工：**v0.1.14 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.14 ，run 52064219941 三 job 全绿、五页截图两两哈希不同。
 
-## 本轮做了什么：从手搓改为借鉴成熟开源方案
+## 本轮做了什么
 
-### 1. TUF（CNCF，The Update Framework）—— 元数据与签名口径
+### 1. 权限全要集中页：九项一页收口（按顺序先做）
 
-- 借鉴 [TUF 规范](https://theupdateframework.io/specification/latest) / [中文规范](https://theupdateframework.cn/specification/latest) / [安全性文档](https://theupdateframework.cn/docs/security/)：签名元数据、`version` 单调防**回滚攻击**、`expires` 防**冻结/快进攻击**、targets 元数据 `hashes`+`length` 清单、信任根不依赖外部 PKI、对元数据做 **Canonical JSON** 确定性序列化后签名。
-- 落点：manifest 对应 TUF signed 元数据，`files[]`（sha256+size）对应 targets 的 TARGETPATH/HASHES/LENGTH，`key_id` 对应 KEYID，`issuedAt+ttlHours` 对应 expires；`HotUpdate.canonicalJson()` 按规范做键排序、无空白、拒绝浮点、字符串只转义反斜杠与引号（与 python-tuf `CanonicalJSONSerializer` 同口径），**替代 v0.1.11 自搓的 `|` 分隔签名串**；`status()` 末尾标注「信任根：APK 内置公钥，不依赖外部 PKI（TUF 口径）」。服务端签发工具需按 `docs/HOT_UPDATE.md` §2.0 生成签名串，与旧串不兼容。
+- 核对旧权限态：状态页「四项能力」只有 Shizuku / 无障碍 / 使用情况访问 / 设备管理员，规则页只有一句悬浮窗提示，**九项从未集中在一页逐项要齐**。
+- 新增「我的 → 权限全要」独立二级页（`PermissionHub.kt` / `PermissionHubActivity.kt` / `activity_permission_hub.xml`）：九项 = 无障碍服务、使用情况访问、设备管理员、通知、悬浮窗（显示在其他应用上层）、精确闹钟、忽略电池优化、自启动/后台保活引导、查询已装应用；每项 = 真实状态胶囊「已开 / 未开 / 待确认」+ 一句人话用途 + 按 **REDMI K80（HyperOS）实际路径**写的找法 + 「去开启」直达对应系统设置页。
+- **回来自动刷新**：`PermissionHubActivity.onResume` 与 `MainActivity.onResume` 现场重读系统状态；「我的」页权限行副标题同步「N / 9 项已开」；九项全开时总览显示「全部开齐」并切换人话说明，整页绿胶囊完成态。
+- 状态全部由平台 API 实读：`Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES` + 进程内服务实例、`AppOpsManager.OPSTR_GET_USAGE_STATS`、`DevicePolicyManager.isAdminActive`、`POST_NOTIFICATIONS` / `NotificationManagerCompat`、`Settings.canDrawOverlays`、`AlarmManager.canScheduleExactAlarms`、`PowerManager.isIgnoringBatteryOptimizations`、`QUERY_ALL_PACKAGES` 授权 + `getInstalledApplications(0)` 实读校验；Manifest 新增 `POST_NOTIFICATIONS` 与 `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`。
+- **交互口径借鉴成熟开源 / 官方方案，不手搓**：Android 官方「请求特殊权限」（intent 跳系统设置 + `onResume` 复检，`ACTION_REQUEST_SCHEDULE_EXACT_ALARM` 官方示例）、「请求运行时权限 / 应用权限最佳做法」（Android 13+ 通知先弹系统授权框，拒绝后优雅降级并允许去设置页）、[getActivity/XXPermissions](https://github.com/getActivity/XXPermissions)（Apache-2.0，国产 ROM 入口差异、候选 intent 逐级回落到 `ACTION_APPLICATION_DETAILS_SETTINGS`）、AndroidX `NotificationManagerCompat`、小米官方「后台自动启动」支持页与 HyperOS 后台保活清单。全文见 `docs/PERMISSIONS.md`。
+- **自启动/后台保活**：HyperOS 无三方应用可读的系统开关 API，本页按「HyperOS 路径引导 + 用户确认」计入，卡上明写「系统不提供读取这个开关的接口，开好后请点『我已开好』确认」，确认态存设备私有 `SharedPreferences(permission_hub)`，**不把确认态冒充系统读数**。缺权限时按既有逻辑优雅降级，不阻塞使用。
+- 界面沿用 UI-SPEC：白胶囊底栏、大圆角白卡、36dp 图标块、状态胶囊、`bg_small_button` 小键、顶部圆形返回；文案人话，不做全宽大按钮、不做主动锁机动作。
 
-### 2. Chromium Component Updater / CRX3 / Omaha protocol_3.1（BSD-3）—— 状态机与会话
+### 2. 测试审查岗剩余 23 项分级修复
 
-- 借鉴 [component_unpacker.h](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/component_updater/component_unpacker.h) 与 [crx3.proto](https://chromium.googlesource.com/chromium/src/+/main/components/crx_file/crx3.proto)：`Verify → Unzip → Install → Finish`，任一步出错跳过后续直接 Finish、错误码枚举、签名容器 = 头部公钥证明 + zip 归档。落点：`unzipStage()` / `verifyStage()` / 切换 / `finishFailure()` 状态机与 `StageError`。
-- 借鉴 [Omaha protocol_3.1](https://chromium.googlesource.com/chromium/src/+/main/docs/updater/protocol_3_1.md)：Update Check → Download(s) → Ping-back 三段式，hash/size 不符算下载错误、ping-back 按事件/错误分类回报。落点：`checkAndApply()` 先取 manifest 再按 sha256 取包，`stageFail()` / `finishFailure()` 写 `ping-back errorcat=<阶段码>` 守护日志（错误码 `MANIFEST/SIGNATURE/ROLLBACK/FROZEN/DOWNLOAD_HASH/UNZIP_PATH/UNZIP/INSTALL/EFFECT/IO`）。
+- 分级口径（按派单）：**会崩 / 会漏拦 / 数据错 = 高；体验与边界 = 中；文案与小瑕疵 = 低**。28 项清单中 01–05 已在 v0.1.9 修完（口令强校验、主线程回投、固定 00:05 精确闹钟、真实管控模式、自动识别排除通道），本轮处理其余 **06–28 共 23 项**：高 10 / 中 10 / 低 3；**已修 22 项、未修 1 项**（逐项结果见下表）。
+- 全部借鉴成熟开源 / 平台现有 API 口径（OkHttp/Okio 流式 I/O、Android 官方 Loading Large Bitmaps、官方特殊权限与运行时权限工作流、XXPermissions 回落、平台 `SimpleDateFormat` 局部实例与串行化写入），不手搓奇怪流程，未新增第三方依赖。
 
-### 3. OkHttp 4.12.0 / Okio 3.6.0（square，Apache-2.0）—— 真实引入依赖替代手写网络与 I/O
+### 23 项分级表与逐项修复结果
 
-- `app/build.gradle.kts` 新增 `implementation("com.squareup.okhttp3:okhttp:4.12.0")`；传递依赖 Okio 3.6.0；**本工程唯一新增第三方依赖**，来源与许可入 `CODEMAP.md` 依赖表。
-- 落点：`httpGet()` 用 `OkHttpClient` + `Request` + `execute().use`，10s 连接/读超时、禁重定向（避免签名头转发到第三方域），替代手写 `HttpURLConnection`；`unzipStage()` 用 Okio `source()/sink()/buffer()` 流式拷贝；`sha256Hex()` 用 `HashingSource.sha256().hash.hex()` 做包体与清单摘要。只借鉴成熟库能力，未引入其源码或素材。
+| 编号 | 级别 | 问题 | 结果 | 落点 / 未修原因与留待 |
+|---|---|---|---|---|
+| 06 | 高 | 每个窗口事件 `queryIntentActivities` 解析默认桌面，IPC 拖慢判定且有漏拦风险 | **已修** | `GuardEngine.homePackages()` 60 秒进程内缓存；新增 `refreshHomePackages()` 由 `onServiceConnected` 预热 |
+| 07 | 高 | 今日时长读取走 `SelfCheck.read()`，触发 Shizuku binder ping 与存活状态写入（事件链路副作用） | **已修** | `UsageStatsReader` 改调无副作用的 `SelfCheck.usageStatsGranted()`；三个 SelfCheck 状态函数改 public 复用 |
+| 08 | 高 | `GuardRules.todayMinutes()` 的 30 秒缓存不缓存 null，权限未开时每事件重扫 `UsageEvents` | **已修** | 缓存含 null 结果，`save()` 仍照常清缓存 |
+| 09 | 高 | `verifyStage()` 对清单文件 `readBytes()` 整文件进内存，媒体包大视频会 OOM | **已修** | 新增 `sha256Hex(File)`（Okio `HashingSource` 流式），清单校验改流式摘要 |
+| 10 | 高 | 包体 `httpGet()` 返回 `ByteArray`，整个 zip 进内存 | **已修** | 新增 `httpGetToFile()` 流式落盘 `download.zip`；`applyZip/applyLocalZip/readZipEntry/unzipStage` 改文件源，共用同一验签解压状态机 |
+| 11 | 高 | 应用清单 digest 用含生成时间戳的 `report.hashCode()`，每次刷新都判定变化、日志刷屏并重复写待回传文件 | **已修** | `stableDigest()` 只由已装清单 / 自动识别结果 / 排除名单决定 |
+| 12 | 高 | `LocalLog` 单例 `SimpleDateFormat` 非线程安全 + 多线程 `appendText` 无锁 | **已修** | 格式局部创建、写操作 `synchronized(writeLock)` 串行化 |
+| 13 | 高 | `PasscodeVault` / `ReportExporter` 单例 `SimpleDateFormat` 并发时间文案错乱 | **已修** | 改为每次局部创建 `dateFmt()` / `timeFmt()` / `stampFmt()` / `isoTmp()` |
+| 14 | 高 | 回滚生效失败仍删除 `staging-rollback`，现场丢失难排查 | **已修** | 仅在生效成功时删除；失败保留现场并写守护日志 |
+| 15 | 高 | 口令导入异常原因把整行原文回显（可能是口令文本，违反凭据不回显） | **已修** | 只写行号与「格式或防伪编码不符（原文不回显）」 |
+| 16 | 中 | `ACTION_USAGE_ACCESS_SETTINGS` 用 `Uri.fromParts` 不定位本应用 | **已修** | 改 `package:<包名>`，跳不通回落全局使用情况访问页；`open()` 返回是否成功 |
+| 17 | 中 | OkHttp `callTimeout` 20 秒对大媒体包不足 | **已修** | 总时长 3 分钟，连接/单次读超时仍 10 秒 |
+| 18 | 中 | 回传导出后台完成后 Activity 已结束仍弹系统分享 chooser | **已修** | 主线程回调先判 `isFinishing/isDestroyed`，文件生成与分享结果口径分开 |
+| 19 | 中 | `buildReport()` 循环内反复读 `exclusions()` SharedPreferences | **已修** | 循环外只读一次 |
+| 20 | 中 | 拦截页媒体包形象图 `decodeFile` 不采样，大图 OOM 风险 | **已修** | `decodeSampled()` 按官方 Loading Large Bitmaps 口径 `inSampleSize` 采样；解码失败保留固定层占位图 |
+| 21 | 中 | 压缩 assets 音频每次拦截重复复制到 cache | **已修** | `resolveAudio()` 已有非空缓存直接复用 |
+| 22 | 中 | 部分定制 ROM 无目标权限页时跳设置页抛异常、成死键 | **已修** | `intentsFor()` 候选列表 + `resolveActivity` 逐个尝试 + 应用详情页兜底 + 人话失败提示 |
+| 23 | 中 | 回传 JSON `usage_permission_granted` 由 `minutes != null` 推断，权限已开但读取失败会误报 | **已修** | 改读 `SelfCheck.usageStatsGranted(context)` 真实状态 |
+| 24 | 中 | `LocalLog.summary()` 的「最近 20 条」是按层拼接后的尾部，不是全局最近 | **已修** | 按行首时间戳跨层排序后 `takeLast(recentLimit)` |
+| 25 | 中 | 自启动/后台保活真实系统开关读数 | **未修（按降级实现）** | **原因**：HyperOS 无三方应用公开读取接口，需系统签名/特权通道；若伪造读数会造成数据错，违反分级口径。**本轮降级**：权限页按 HyperOS 路径人话引导 +「我已开好」用户确认态，卡上明写系统不给读，确认态不冒充系统读数。**留待**：总工下发 Shizuku / 系统授权口径的轮次（M15 起），届时改为真实读数并撤掉确认态 |
+| 26 | 低 | 拦截页 / strings 注释写「固定层预置三条台词 / 1→2→3」 | **已修** | 订正为六条 `1→6→1` |
+| 27 | 低 | 规则页悬浮窗缺失提示仍指「去我的页开启无障碍」旧路径 | **已修** | 改指「我的 → 权限全要」一页开齐 |
+| 28 | 低 | 「我的」页缺权限集中入口与状态副标题 | **已修** | 新增 `mineRowPermissions` 行与 `updatePermissionRow()` 按真实状态渲染 |
 
-### 4. AndroidX AtomicFile（AOSP/Apache-2.0）—— 版本状态原子提交
+### 3. 文档与结构同步
 
-- 借鉴 [AtomicFile](https://developer.android.com/reference/android/util/AtomicFile) 的 `startWrite()` 写 `.new` → `finishWrite()` sync 后原子 rename → `failWrite()` 丢弃语义。
-- 落点：`filesDir/hotupdate/state.json` 整份 JSON 原子提交三类包各自的 `version`/`prev_version`/`error`，**替代 v0.1.11 手写 SharedPreferences 多键半提交**；首次运行从旧 `SharedPreferences(hot_update)` 迁移一次，保证**覆盖安装保数据**；切换失败天然回到上一份已提交状态。
+- 新增 `docs/PERMISSIONS.md`（九项状态来源、官方/XXPermissions 交互口径、HyperOS 人话路径、硬约束）；`docs/UI_SPEC.md` 补权限集中页落点；`docs/RELEASE_NOTES.md` 改为 v0.1.15 正文与真机验证清单；`CODEMAP.md` 同步源码树、依赖与借鉴来源、v0.1.15 结构变化；`README.md` 里程碑、`docs/ARCHITECTURE.md` 审查岗现状同步；`app/build.gradle.kts` 默认 `versionName=0.1.15`。
 
-### 5. Snyk Zip Slip 修复 —— 解压落点校验
+## 硬约束与沿用（未改）
 
-- 借鉴 [Snyk Zip Slip](https://snyk.io/research/zip-slip/)（2018-06-05）与 [奇安信 Android 移动安全·ZipSlip 路径遍历](https://mdr.skyeye.qianxin.com/forum/share/4882)：`getCanonicalPath()` 校验最终落点必须在目标目录内，拒绝 `../` 与绝对路径；Android 14 `ZipInputStream` 内置检测之外显式兜底。
-- 落点：`unzipStage()` 用 `canonicalPath.startsWith(destRoot + File.separator)` 叠加显式 `..`/绝对路径拒绝，违规抛 `UNZIP_PATH` 阶段错误。
-
-### 6. CI 截图加固与链路修复（补 v0.1.11 四页撞图、v0.1.12 截图 job 失败）
-
-- `scripts/capture_screenshots.sh`：启动前 `am force-stop` 清场、启动态页签层级诊断 notice、单页与上一张同图时最多三次重试（`LAST_HASH` 全局游标）、五图**两两哈希不同**严格断言并把逐张 sha256 写成 `::notice::`，重复画面直接让截图 job 失败。workflow 原有 v0.1.9 撞图核实与 `force-stop` 后重截拦截页沿用。
-- **v0.1.13 链路修复与诊断**：v0.1.12 的 check-run 注解显示启动态被 `package="android"` 的系统级窗口盖住、四个页签文字全缺，坐标点击全部无效，导致「管控 多次重试后仍与上一张同图」而截图 job 判失败——**自检按设计拦下了重复画面，没有把坏图挂上 Release**；这也解释了 v0.1.11 的四页同图根因。新增 `wait_home()`：轮询探测四个页签文字，缺失时按返回键消系统对话框、复检、必要时重启应用（最多 12 次），每次重启后复检；拦截页预览入口同样探测「申请解锁」特征文字；失败时把现场截图与 `window.xml` 写入 `diagnostics/`。workflow 增 `Upload launch diagnostics on failure` 步骤，截图 artifact 改 `if: always()` 保留部分产物。v0.1.13 的诊断注解给出真因：窗口文字为 `Pixel Launcher isn't responding` / `Close app` / `Wait`，返回键消不掉 ANR 对话框；**v0.1.14 增 `tap_window_text()` 按层级文字定位按钮中心并点击（Close app 优先、Wait 次之），`dismiss_system_dialog()` 在 `wait_home()` 与拦截页探测里复用**，五图两两不同断言不放松。
-
-## 做了什么
-
-- 重写 `HotUpdate.kt`（679 行）：TUF Canonical JSON 签名串、OkHttp 下载、Okio 流式解压与 HashingSource 摘要、AtomicFile 状态、Chromium 状态机、StageError 错误码、Zip Slip canonicalPath 校验、Omaha 三段式与 ping-back 日志；对外接口（三类包清单、六条台词与媒体包、规则包生效动作、status/checkAll/rollback/applyLocalZip）保持不变。
-- `app/build.gradle.kts` 新增 OkHttp 依赖、默认 `versionName=0.1.12`；`scripts/capture_screenshots.sh` 加固；`docs/RELEASE_NOTES.md` 改为 v0.1.12 正文。
-- 文档：`docs/HOT_UPDATE.md` 新增 §0「借鉴的成熟开源方案」、Canonical JSON 签名口径、AtomicFile 状态、Omaha 三段式与验收清单；`CODEMAP.md` 补依赖行、借鉴来源、源码树与流水线口径；`README.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md` 与本文件同步。
-
-## 三类包与业务口径（沿用，未改）
-
-- 规则包 `anshou.rules.v1` / 媒体包 `anshou.media.v1` / 台词包 `anshou.dialogue.v1` 共用 **下载 → 验签 → 解压 → 切换 → 失败回滚**，版本号单调、逐文件清单核对；`{base}/hotupdate/manifest/{type}` 与 `{base}/hotupdate/package/{sha256}` 两端点、签名头 `X-Anshou-Signature`，格式全文见 `docs/HOT_UPDATE.md`。
-- 台词音频六条、形象图/视频走媒体包热更新同名覆盖，不发版也能换；管控名单、阈值、模式走规则包热更新；「我的 → 热更新检查」后台触发三类包，「规则包版本」页显示版本号与清单。
+固定包名 `com.zjh1934.phoneguard`、固定签名覆盖安装保数据；Muse 与安守永不拦；娱乐应用自动识别默认管控、哥哥零操作；拦截链路、热更新三类包（规则 / 媒体 / 台词）、口令匣、守护日志、抽查截图、00:05 闹钟、指令包验签、UI-SPEC 界面语言全部保持；凭据与签名材料不进仓库不回显；用户界面只做查看与申请。
 
 ## keystore 备份方式（不写口令本身）
 
 - keystore 文件仅在沙盒外置路径 `/data/workspace/release.keystore`，口令与别名信息在沙盒外置文件 `/data/workspace/.release_signing`；二者**均未进入仓库、未回显**，且被 `.gitignore` 规则再次挡住。
 - CI 侧备份即四个 Actions Secrets（`RELEASE_KEYSTORE_BASE64`、`RELEASE_KEYSTORE_PASSWORD`、`RELEASE_KEY_ALIAS`、`RELEASE_KEY_PASSWORD`）；Secret 为只写不可读，值不在任何日志、artifact 或 Release 说明里。
-- 长期备份要求：由用户/总工把 keystore 文件做**离线冷备**（加密 U 盘或密码管理器附件），并把 store 口令、key 口令、别名**分开保管**、不与 keystore 放同一处；需要重建 CI 时从备份重新写入四个 Secrets 即可。密钥丢失或换 keystore 即无法覆盖安装升级（系统会视为新应用，数据不可续用）。
-- 公开的证书 SHA-256 指纹见 `docs/SIGNING.md`，用于比对而不属于机密；核验方式也写在该文件。
-- 指令包/热更新包的签名私钥仅沙盒外置 `/data/workspace/.command_private_key.pem`（APK 内置的是**验签公钥**）；回传与热更新 HMAC 密钥只存设备私有配置；口令设备 salt 只存 `SharedPreferences(privilege_pass)`；口令匣数据只存 `passcode_vault`；媒体缓存、固定视频复制件、`filesDir/hotupdate/` 的 active/previous 与 `state.json` 只存应用私有目录。以上均不回显、不进仓库、不进日志导出与回传 JSON。
+- 长期备份要求：由用户/总工把 keystore 文件做**离线冷备**（加密 U 盘或密码管理器附件），并把 store 口令、key 口令、别名**分开保管**、不与 keystore 放同一处；需要重建 CI 时从备份重新写入四个 Secrets 即可。密钥丢失或换 keystore 即无法覆盖安装升级。
+- 公开的证书 SHA-256 指纹见 `docs/SIGNING.md`；指令包/热更新包的签名私钥仅沙盒外置，APK 内置的是**验签公钥**；回传与热更新 HMAC 密钥、口令设备 salt、口令匣数据、媒体缓存与 `filesDir/hotupdate/` 只存设备私有配置 / 应用私有目录，不回显、不进仓库、不进日志导出与回传 JSON。
 
 ## 已验证（本轮）
 
-- **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、无未用文案与尺寸、`capture_screenshots.sh` 通过 `bash -n`、workflow YAML 可解析；旧 `|` 分隔签名串、手写 `HttpURLConnection`、旧 SharedPreferences 多键版本状态在 `HotUpdate.kt` 零命中。
-- **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中；界面文案无「占位 / 结构占位 / 规划态」字样。收工后工作区干净。
-- **上游真机已验证（沿用）**：v0.1.7 / v0.1.8 / v0.1.9 已发版验收通过；v0.1.10 / v0.1.11 / v0.1.12 / v0.1.13 已发布；v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
-- **CI / 发版实跑**：收工提交 `fc9cbee` 带 `[release]` → **run https://github.com/zjh1934/phone-guard/actions/runs/52064219941 三 job 全 success**；从 `v0.1.13` 递增 `v0.1.14`、打 tag、创建 Release 并上传签名 APK（3,200,962 字节）；debug artifact 3,665,728 字节；签名 Secrets 校验、keystore 还原、`assembleRelease`、`apksigner verify`、同签名同包名比对（notice `package base=[com.zjh1934.phoneguard] next=[com.zjh1934.phoneguard]`）全部通过，**重写后的 `HotUpdate.kt` 与 OkHttp/Okio 依赖全部通过 CI 编译与打包**。
-- **CI 模拟器与截图自检**：`emulator-screenshots` job 完成 v0.1.9 撞图核实、官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、`wait_home()` 就绪探测、四页切页与 `screencap`、拦截页 force-stop 重截、五图**两两哈希不同**断言通过、artifact `phone-guard-v0.1.14-screenshots`（993,888 字节）与五张 Release 附件挂载：status 300,126 / control 168,950 / instructions 131,158 / mine 260,667 / intercept 190,325 字节。五张哈希 notice 各不相同（status `a3976798…`、control `e11dd89a…`、instructions `b859627a…`、mine `1343fc22…`、intercept `eea956db…`），**补上 v0.1.11 四页同图与 v0.1.12/v0.1.13 截图 job 失败**。这证明官方模拟器内可安装启动本版签名 APK、四页渲染与拦截页拉起链路，**不等于**真机热更新行为与覆盖安装保数据已验证。
+- **CI 实跑**：`[release]` 提交 `3719e4e` 推送 → run **52070819805 三 job 全 success**：`build-debug-apk`（新增 Kotlin 代码通过 Gradle/Kotlin 编译，debug artifact 3,682,371 字节）、`release`（签名 Secrets 校验、keystore 还原、`assembleRelease`、`apksigner verify`、同签名同包名比对、从 `v0.1.14` 递增 `v0.1.15` 打 tag、创建 Release 并上传签名 APK 3,223,302 字节）、`emulator-screenshots`。
+- **模拟器与截图**：`emulator-screenshots` job 完成 v0.1.9 撞图核实、官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、`wait_home()` 就绪探测、四页切页与 `screencap`、拦截页 force-stop 重截、**五图两两哈希不同断言通过**，artifact `phone-guard-v0.1.15-screenshots`（994,165 字节）与五张 Release 附件挂载：status 305,009 / control 169,402 / instructions 132,126 / mine 254,862 / intercept 190,233 字节。五张 sha256 notice 各不相同（status `72cd661a…`、control `539425a0…`、instructions `22c87219…`、mine `684b74cb…`、intercept `0c08984b…`）。这证明官方模拟器内可安装启动本版签名 APK、四页渲染与拦截页拉起链路，**不等于**真机权限页逐项行为与覆盖安装保数据已验证。
+- **静态**：XML 良构、`@string` / `R.id` / `R.string` 引用一致性检查通过；代码中未出现凭据、密钥、口令明文与签名材料；`.gitignore` 防护沿用。
+- **沿用已验证**：v0.1.14 及之前各版已发布；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通；v0.1.14 run 52064219941 三 job 全绿与五页截图两两不同。
 
 ## 未验证（本轮）
 
-- **真机待验**：OkHttp/Okio 依赖在真机上的下载与解压、Canonical JSON 签名串与服务端签发工具配合、AtomicFile 状态迁移（覆盖安装保数据）、六条台词轮换、媒体包/台词包/规则包热更新与失败回滚、`../` 路径条目与过期包被拒、**覆盖安装 v0.1.13 保数据（不卸载、不清数据，含 `filesDir/hotupdate/`）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.14 Release 正文。
-- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名、字节大小与 CI notice 里的 sha256；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。五图两两哈希不同已由 CI 断言，画面内容仍建议总工看一眼。
-- **媒体与通道类**：服务端三个热更新端点（通道地址待总工下发）、可导入的已签发示例 zip（签名私钥不进仓库）、TUF 完整角色分工（root/snapshot/timestamp/targets 与门限签名，当前是单 manifest 简化版）、URL 多镜像回退、自动定时拉取、听本中继网络闭环、个性化台词覆盖、服务端签发验签与云端口令下发、真实 HTTPS 回传闭环均未接入；端侧流水线已完整落地，地址缺失不降级为不验签通过；三类包各自独立回滚，不构成跨包事务。
-- **审查岗其余项**：28 项里第十一轮只修 5 项高优先级，本轮未继续修其余 23 项；未做的不写成已实现。
-- **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`SCHEDULE_EXACT_ALARM` 在用户撤销精确闹钟权限时退回固定窗口；Actions v4 系 Node 20 弃用告警仍在，仅告警。
+- **真机待验**：权限集中页九项在 REDMI K80（HyperOS）真机逐项「去开启」路径、返回自动刷新、全绿完成态；通知系统授权框与拒绝后回落；九项状态的真机读数；覆盖安装 v0.1.14 保数据（不卸载、不清数据，含日志 / 口令匣 / 豁免 / `filesDir/hotupdate/`）；热更新真机下载/验签/回滚与大媒体包不 OOM；清单见 v0.1.15 Release 正文。
+- **截图画面内容未由我在沙盒复核**：Release 附件下载端点在本沙盒被出站策略拒绝，只从 API 读到文件名、字节大小与 CI notice 里的 sha256；第三方视角由总工在 Release 附件验收。五图两两哈希不同已由 CI 断言。
+- **未修与通道类**：第 25 项自启动真实系统读数按降级实现（原因与留待轮次见上表）；服务端三个热更新端点、可导入的已签发示例 zip、自动定时拉取、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务、听本中继网络闭环、服务端签发口令验签、真实 HTTPS 回传闭环均未接入；地址缺失不降级为不验签通过。
+- **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`SCHEDULE_EXACT_ALARM` 被撤销时退回固定窗口；Actions v4 系 Node 20 弃用告警仍在，仅告警。
 
-## 下一步
+## 下一步（等总工验收，不自行开下一轮）
 
-1. 真机按 v0.1.14 Release 正文清单逐项验证，重点借鉴方案重写后的下载/验签/回滚、截图五图两两不同与覆盖安装保数据；总工从 Release 附件的五页截图做第三方视角验收。
-2. 总工下发通道地址与已签发示例包后，验收 `{base}/hotupdate/manifest/{type}` 与 `{base}/hotupdate/package/{sha256}` 真实下发闭环；可把自动定时拉取接到既有固定 00:05 闹钟或 ntfy 唤醒链路。
-3. 按测试审查岗剩余 23 项继续分级修复，优先级由总工定；每轮收工继续以 `[release]` 提交发版，版本自动递增为 `v0.1.15` 起；用户只从 Releases 页下包。
+1. 真机按 v0.1.15 Release 正文清单逐项验证，重点权限集中页九项直达与回页刷新、全绿完成态、覆盖安装保数据；总工从 Release 附件做五页截图第三方视角验收。
+2. 总工下发通道地址与已签发示例包后，验收三类包真实下发闭环；可把自动定时拉取接到既有固定 00:05 闹钟。
+3. 第 25 项（自启动真实读数）留待总工下发 Shizuku / 系统授权口径的轮次（M15 起）处理；其余审查项本轮已结清。
 4. 接听本中继个性化音频下发、服务端签发验签与云端口令下发、HTTPS 真实上报闭环。
 5. 任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
