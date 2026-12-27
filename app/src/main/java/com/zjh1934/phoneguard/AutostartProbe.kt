@@ -63,9 +63,11 @@ object AutostartProbe {
         val ops = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val myUid = Process.myUid()
         val pkg = context.packageName
+        // AOSP AppOpsManager 的 OPSTR_RUN_IN_BACKGROUND / OPSTR_RUN_ANY_IN_BACKGROUND 是 @hide 常量，
+        // 公开 SDK stubs 不暴露；checkOpNoThrow(String, uid, pkg) 接受其官方 op 字符串（Android 后台优化文档口径）。
         listOf(
-            "RUN_IN_BACKGROUND" to AppOpsManager.OPSTR_RUN_IN_BACKGROUND,
-            "RUN_ANY_IN_BACKGROUND" to AppOpsManager.OPSTR_RUN_ANY_IN_BACKGROUND,
+            "RUN_IN_BACKGROUND" to "android:run_in_background",
+            "RUN_ANY_IN_BACKGROUND" to "android:run_any_in_background",
         ).forEach { (label, op) ->
             val mode = runCatching { ops.checkOpNoThrow(op, myUid, pkg) }.getOrDefault(-1)
             lines += Line(
