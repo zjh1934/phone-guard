@@ -16,9 +16,18 @@ adb shell settings put global transition_animation_scale 0 || true
 adb shell settings put global animator_duration_scale 0 || true
 
 echo "== launch MainActivity =="
+# 先清掉安装/升级残留的既有 task，确保从干净启动态开始切页（v0.1.11 同图疑点加固）
+adb shell am force-stop com.zjh1934.phoneguard
 adb shell am start -n com.zjh1934.phoneguard/.MainActivity
 sleep 5
 adb shell uiautomator dump /sdcard/window.xml >/dev/null 2>&1 || true
+# 启动态诊断：页签文字应都在层级里；缺失说明启动停在弹窗/崩溃界面，把摘要写成 notice
+DUMP_TEXT="$(adb shell cat /sdcard/window.xml 2>/dev/null | tr -d '\r' || true)"
+for label in 状态 管控 指令 我的; do
+  if ! echo "$DUMP_TEXT" | grep -q "text=\"$label\""; then
+    echo "::notice::启动态层级里缺少页签文字「$label」，前 400 字符：${DUMP_TEXT:0:400}"
+  fi
+done
 
 # 从 uiautomator 层级中找底栏页签文字（取 y 最大者，避开顶部标题同名文字）
 center_of() {
@@ -66,19 +75,39 @@ print('%d %d' % (x, y))
 PY
 }
 
+LAST_HASH=""
+
 capture() {
-  local label="$1" slug="$2" pos
-  pos="$(center_of "$label")"
-  if [ -z "$pos" ]; then
-    pos="$(fallback_center "$3")"
-    echo "fallback coordinate for $label: $pos"
-  fi
-  # shellcheck disable=SC2086
-  adb shell input tap $pos
-  sleep 2
-  adb shell screencap -p /sdcard/anshou.png
-  adb pull /sdcard/anshou.png "$OUT/anshou-${VERSION}-${slug}.png" >/dev/null
-  echo "captured $label -> anshou-${VERSION}-${slug}.png (tap $pos)"
+  local label="$1" slug="$2" pos out hash
+  out="$OUT/anshou-${VERSION}-${slug}.png"
+  for attempt in 1 2 3; do
+    pos="$(center_of "$label")"
+    if [ -z "$pos" ]; then
+      pos="$(fallback_center "$3")"
+      echo "fallback coordinate for $label: $pos"
+    fi
+    # shellcheck disable=SC2086
+    adb shell input tap $pos
+    sleep 2
+    adb shell screencap -p /sdcard/anshou.png
+    rm -f "$out"
+    adb pull /sdcard/anshou.png "$out" >/dev/null
+    hash="$(sha256sum "$out" | cut -d' ' -f1)"
+    # 与上一张同图说明这次点击没切页：重新 dump、换坐标再点一次
+    if [ -n "$LAST_HASH" ] && [ "$hash" = "$LAST_HASH" ]; then
+      echo "::notice::$label 第 $attempt 次截图与上一张相同，重试切页"
+      LAST_HASH="$hash"
+      adb shell am force-stop com.zjh1934.phoneguard
+      adb shell am start -n com.zjh1934.phoneguard/.MainActivity
+      sleep 3
+      continue
+    fi
+    LAST_HASH="$hash"
+    echo "captured $label -> anshou-${VERSION}-${slug}.png (tap $pos, attempt $attempt)"
+    return 0
+  done
+  echo "::error::$label 多次重试后仍与上一张同图"
+  return 1
 }
 
 capture 状态 status 0
@@ -100,18 +129,27 @@ for pass in 1 2; do
   echo "captured intercept (pass $pass) -> anshou-${VERSION}-intercept.png"
 done
 
-# 防撞图自检：五张都非空，且 intercept 与 mine 不得为同一画面（sha256 相同即让 CI 失败，
-# 不把重复画面悄悄挂到 Release 附件上）。
+# 防撞图自检（v0.1.12 加固）：五张都非空、**两两哈希都不同**，sha256 相同即让截图 job 失败，
+# 不把重复画面悄悄挂到 Release 附件上；哈希同时写成 notice 供 API 查询（日志正文不可读时）。
 echo "== screenshot integrity check =="
+HASHES=""
 for f in "$OUT"/anshou-"${VERSION}"-*.png; do
   [ -s "$f" ] || { echo "::error::empty screenshot $f"; exit 1; }
-  sha256sum "$f"
+  h=$(sha256sum "$f" | cut -d' ' -f1)
+  echo "$(basename "$f") $h"
+  echo "::notice::$(basename "$f") $h"
+  HASHES="$HASHES$h\n"
 done
+DUP=$(printf '%b' "$HASHES" | sort | uniq -d)
+if [ -n "$DUP" ]; then
+  echo "::error::duplicate screenshots detected: $DUP"
+  exit 1
+fi
 H_INTERCEPT=$(sha256sum "$OUT/anshou-${VERSION}-intercept.png" | cut -d' ' -f1)
 H_MINE=$(sha256sum "$OUT/anshou-${VERSION}-mine.png" | cut -d' ' -f1)
 echo "intercept=$H_INTERCEPT mine=$H_MINE"
 [ "$H_INTERCEPT" != "$H_MINE" ] || { echo "::error::intercept and mine screenshots are identical"; exit 1; }
-echo "screenshot integrity OK: intercept != mine"
+echo "screenshot integrity OK: five distinct pages"
 
 rm -f "$DUMP"
 ls -l "$OUT"

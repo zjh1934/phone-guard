@@ -2,46 +2,70 @@ package com.zjh1934.phoneguard
 
 import android.content.Context
 import android.util.Base64
+import androidx.core.util.AtomicFile
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okio.HashingSource
+import okio.buffer
+import okio.sink
+import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.KeyFactory
-import java.security.MessageDigest
 import java.security.Signature
 import java.security.spec.X509EncodedKeySpec
+import java.util.concurrent.TimeUnit
 import java.util.zip.ZipInputStream
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * 统一热更新底层（v0.1.11）：规则包 / 媒体包 / 台词包共用一条
- * **下载 → 验签 → 解压 → 切换 → 失败回滚** 流水线，版本号单调、逐文件清单核对。
+ * 统一热更新底层（v0.1.12 借鉴成熟开源方案重写，不自搓协议与网络/文件事务）。
  *
- * - 三类包：规则包 anshou.rules.v1（管控名单 / 阈值 / 模式）、媒体包 anshou.media.v1
- *   （六条台词音频 + 形象图 / 视频）、台词包 anshou.dialogue.v1（六条台词文字）。
- * - 包 = manifest.json + 若干文件，打成 zip 下发；manifest 内含 schema / type / version /
- *   issuedAt / ttlHours / package_sha256 / files[]（name + sha256 + size）/ payload /
- *   signature / key_id。签名用 APK 内置 RSA 验签公钥（与指令包同一信任根），
- *   `SHA256withRSA` 验签规范化串，签名私钥不进客户端与公开仓。
- * - 端侧目录：filesDir/hotupdate/<type>/{active, previous, staging-<version>}；
- *   active 为当前生效版、previous 为可回滚上一版，切换用目录重命名，失败即恢复 previous。
- * - 通道地址来自「我的 → 回传地址」（HttpsUploader.url()，只认 https://），
- *   地址未下发时不做任何网络动作、本地版本不变；签名头沿用 X-Anshou-Signature 的
- *   HMAC 约定（密钥只存设备私有配置）。
+ * 借鉴来源与落点（全文见 docs/HOT_UPDATE.md「借鉴的成熟开源方案」）：
+ * - **The Update Framework（TUF，CNCF 规范）**：签名元数据、version 单调防回滚攻击、
+ *   expires 防冻结/快进攻击、targets 元数据的 hashes+length 清单、信任根不依赖外部 PKI、
+ *   对元数据 Canonical JSON 做签名。本工程 manifest 对应 TUF 的 signed 元数据，
+ *   `files[]`（sha256+size）对应 targets，`key_id` 对应 KEYID，`issuedAt+ttlHours` 对应 expires。
+ * - **Chromium Component Updater / ComponentUnpacker（BSD-3）**：Update Check → Download →
+ *   Verify → Unzip → Install → Finish，任一步出错跳过后续并 Finish；错误码分类与 Omaha
+ *   protocol_3.1 的 ping-back 事件类别（下载/验签/解压/安装）用于守护层日志。
+ * - **CRX3（Chromium，BSD-3）**：签名容器 = 头部公钥证明 + zip 归档，验签覆盖归档内容；
+ *   本工程简化为 manifest 内置签名 + 包体 sha256 + 逐文件清单，验签公钥内置 APK。
+ * - **OkHttp 4.12.0 / Okio 3.6.0（square，Apache-2.0）**：HTTPS 下载、超时/连接池、
+ *   流式 I/O 与摘要计算，替代手写 HttpURLConnection 与手写字节拷贝。
+ * - **androidx.core.util.AtomicFile（AndroidX / AOSP，Apache-2.0）**：版本状态的
+ *   startWrite/finishWrite/failWrite 原子提交（.new 临时文件 + sync + rename），
+ *   替代手写 SharedPreferences 多键半提交；切换失败天然回到上一份已提交状态。
+ * - **Snyk「Zip Slip」披露与修复**：解压逐条目用 canonicalPath 校验落点在暂存目录内，
+ *   拒绝 `../` 与绝对路径；Android 14 的 ZipInputStream 另有内置检测，此处显式兜底。
  *
- * 包格式与下发接口全文见 docs/HOT_UPDATE.md。本轮端侧实现完整流水线与本地导入验收入口，
- * 服务端端点由总工后续下发地址后接入，不因地址缺失降级为不验签通过。
+ * 三类包：规则包 anshou.rules.v1（管控名单 / 阈值 / 模式）、媒体包 anshou.media.v1
+ * （六条台词音频 + 形象图 / 视频）、台词包 anshou.dialogue.v1（六条台词文字）。
+ * 包 = manifest.json + 若干文件，打成 zip 下发；manifest 内含 schema / type / version /
+ * issuedAt / ttlHours / package_sha256 / files[]（name + sha256 + size）/ payload /
+ * signature / key_id。签名用 APK 内置 RSA 验签公钥（与指令包同一信任根），
+ * `SHA256withRSA` 验签 Canonical JSON 元数据串，签名私钥不进客户端与公开仓。
+ *
+ * 端侧目录：filesDir/hotupdate/<type>/{active, previous, staging-<version>}；
+ * active 为当前生效版、previous 为可回滚上一版，切换用目录重命名，失败即恢复 previous。
+ * 通道地址来自「我的 → 回传地址」（HttpsUploader.url()，只认 https://），
+ * 地址未下发时不做任何网络动作、本地版本不变；签名头沿用 X-Anshou-Signature 的
+ * HMAC 约定（密钥只存设备私有配置）。
+ *
+ * 包格式与下发接口全文见 docs/HOT_UPDATE.md。服务端端点由总工后续下发地址后接入，
+ * 不因地址缺失降级为不验签通过。
  */
 object HotUpdate {
 
-    private const val PREF_NAME = "hot_update"
+    private const val LEGACY_PREF_NAME = "hot_update"
     private const val ROOT_DIR = "hotupdate"
     private const val MANIFEST_NAME = "manifest.json"
+    private const val STATE_NAME = "state.json"
     private const val HEADER_SIGNATURE = "X-Anshou-Signature"
-    private const val TIMEOUT_MS = 10_000
+    private const val TIMEOUT_MS = 10_000L
     private const val MAX_TEXT_LINES = 6
 
     /** 三类包：key 同时是端侧目录名与下发端点路径段 */
@@ -51,7 +75,7 @@ object HotUpdate {
         DIALOGUE("dialogue", "anshou.dialogue.v1", "台词包"),
     }
 
-    /** 清单条目：文件名 + 内容摘要 + 字节数，三者都要核对 */
+    /** 清单条目：文件名 + 内容摘要 + 字节数，对应 TUF targets 元数据的 TARGETPATH / HASHES / LENGTH */
     data class Entry(val name: String, val sha256: String, val size: Long)
 
     data class Manifest(
@@ -74,8 +98,37 @@ object HotUpdate {
         val rolledBack: Boolean = false,
     )
 
-    private fun prefs(context: Context) =
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    /**
+     * 阶段错误码，借鉴 Chromium ComponentUnpacker.Error 与 Omaha protocol_3.1 的
+     * ping-back errorcat（下载 / 验签 / 解压 / 安装），写进守护层日志便于分类排查。
+     */
+    private enum class StageError(val label: String) {
+        INVALID_FILE("包体无效"),
+        MANIFEST("元数据无效"),
+        SIGNATURE("验签失败"),
+        ROLLBACK("版本回滚攻击"),
+        FROZEN("元数据过期/冻结"),
+        DOWNLOAD_HASH("下载摘要或长度不符"),
+        UNZIP_PATH("解压路径穿越"),
+        UNZIP("解压失败"),
+        INSTALL("切换安装失败"),
+        EFFECT("生效失败"),
+        IO("读写失败"),
+    }
+
+    /** OkHttp 客户端：成熟 TLS、连接池、超时；禁重定向避免签名头被转发到第三方域 */
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            .callTimeout(TIMEOUT_MS * 2, TimeUnit.MILLISECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
+
+    private fun legacyPrefs(context: Context) =
+        context.getSharedPreferences(LEGACY_PREF_NAME, Context.MODE_PRIVATE)
 
     private fun root(context: Context): File =
         File(context.filesDir, ROOT_DIR).apply { if (!exists()) mkdirs() }
@@ -89,24 +142,68 @@ object HotUpdate {
     private fun previousDir(context: Context, type: PackType): File =
         File(typeDir(context, type), "previous")
 
-    fun activeVersion(context: Context, type: PackType): Int =
-        prefs(context).getInt("version_${type.key}", 0)
+    /**
+     * 版本状态用 AndroidX AtomicFile 原子提交（借鉴 AOSP AtomicFile）：
+     * 首次运行从 v0.1.11 的 SharedPreferences 迁移一次，保证覆盖安装保数据。
+     */
+    private fun stateFile(context: Context): AtomicFile = AtomicFile(File(root(context), STATE_NAME))
+
+    private fun readState(context: Context): JSONObject = runCatching {
+        JSONObject(String(stateFile(context).readFully(), Charsets.UTF_8))
+    }.getOrElse {
+        val p = legacyPrefs(context)
+        val migrated = JSONObject()
+        PackType.values().forEach { t ->
+            migrated.put(t.key, JSONObject().apply {
+                put("version", p.getInt("version_${t.key}", 0))
+                put("prev_version", p.getInt("prev_version_${t.key}", 0))
+                put("error", p.getString("error_${t.key}", "") ?: "")
+            })
+        }
+        runCatching { writeState(context, migrated) }
+        migrated
+    }
+
+    private fun writeState(context: Context, state: JSONObject) {
+        val atomic = stateFile(context)
+        val out = atomic.startWrite()
+        try {
+            out.write(state.toString().toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(out)
+        } catch (e: Exception) {
+            atomic.failWrite(out)
+            throw e
+        }
+    }
+
+    private fun stateOf(context: Context, type: PackType): JSONObject =
+        readState(context).optJSONObject(type.key) ?: JSONObject()
+
+    private fun writeTypeState(context: Context, type: PackType, change: (JSONObject) -> Unit) {
+        val state = readState(context)
+        val o = state.optJSONObject(type.key) ?: JSONObject()
+        change(o)
+        state.put(type.key, o)
+        writeState(context, state)
+    }
+
+    fun activeVersion(context: Context, type: PackType): Int = stateOf(context, type).optInt("version", 0)
 
     private fun previousVersion(context: Context, type: PackType): Int =
-        prefs(context).getInt("prev_version_${type.key}", 0)
+        stateOf(context, type).optInt("prev_version", 0)
 
     private fun setVersion(context: Context, type: PackType, active: Int, previous: Int) {
-        prefs(context).edit()
-            .putInt("version_${type.key}", active)
-            .putInt("prev_version_${type.key}", previous)
-            .apply()
+        writeTypeState(context, type) { o ->
+            o.put("version", active)
+            o.put("prev_version", previous)
+        }
     }
 
     fun lastError(context: Context, type: PackType): String =
-        prefs(context).getString("error_${type.key}", "") ?: ""
+        stateOf(context, type).optString("error", "")
 
     private fun setError(context: Context, type: PackType, message: String) {
-        prefs(context).edit().putString("error_${type.key}", message).apply()
+        writeTypeState(context, type) { o -> o.put("error", message) }
     }
 
     /** 当前生效版里的某个文件；无包或文件缺失返回 null */
@@ -139,6 +236,7 @@ object HotUpdate {
         append("通道：").append(
             if (HttpsUploader.url(context).isBlank()) "地址未下发，本地版本不变" else "已配置，可检查更新",
         )
+        append(" · 信任根：APK 内置公钥，不依赖外部 PKI（TUF 口径）")
     }
 
     /** 三类包逐一套用同一流水线，结果拼成人话；由二级页放在后台线程调用 */
@@ -152,29 +250,30 @@ object HotUpdate {
         }
     }
 
-    /** 下载：先取 manifest，再按 package_sha256 取 zip；两步都带签名头 */
+    /**
+     * Omaha protocol_3.1 的三段式会话：Update Check（manifest）→ Download（按 sha256 取包）→
+     * Ping-back（守护层日志按阶段错误码分类）。hash/size 不符也算下载错误，本地版本不变。
+     */
     fun checkAndApply(context: Context, type: PackType): ApplyResult {
         val base = HttpsUploader.url(context)
         if (base.isBlank() || !base.startsWith("https://")) {
             return ApplyResult(false, "通道地址未下发，热更新未执行")
         }
         return runCatching {
-            val manifestText = String(
-                httpGet(context, manifestUrl(base, type), manifestUrl(base, type)),
-                Charsets.UTF_8,
-            )
+            val manifestUrl = manifestUrl(base, type)
+            val manifestText = String(httpGet(context, manifestUrl, manifestUrl), Charsets.UTF_8)
             val remote = parseManifest(manifestText, type)
-                ?: return ApplyResult(false, "manifest 格式或包类型不符")
+                ?: return stageFail(context, type, StageError.MANIFEST, "manifest 格式或包类型不符")
             if (!verifySignature(context, canonical(remote), remote.signature)) {
-                return ApplyResult(false, "manifest 验签失败，已丢弃")
+                return stageFail(context, type, StageError.SIGNATURE, "manifest 验签失败，已丢弃")
             }
             if (remote.version <= activeVersion(context, type)) {
-                return ApplyResult(false, "已是最新 v${activeVersion(context, type)}，无需更新", remote.version)
+                return stageFail(context, type, StageError.ROLLBACK, "已是最新 v${activeVersion(context, type)}，无需更新")
             }
             val zipUrl = packageUrl(base, remote.packageSha256)
             val zip = httpGet(context, zipUrl, zipUrl)
             if (sha256Hex(zip) != remote.packageSha256.lowercase()) {
-                return ApplyResult(false, "包体 sha256 与 manifest 不符，已丢弃")
+                return stageFail(context, type, StageError.DOWNLOAD_HASH, "包体 sha256 与 manifest 不符，已丢弃")
             }
             applyZip(context, type, zip)
         }.onFailure {
@@ -183,13 +282,20 @@ object HotUpdate {
         }.getOrDefault(ApplyResult(false, "下载失败，本地版本不变"))
     }
 
+    private fun stageFail(context: Context, type: PackType, e: StageError, message: String): ApplyResult {
+        setError(context, type, message)
+        LocalLog.write(context, LocalLog.Layer.GUARD, "热更新 ${type.label} ping-back errorcat=${e.name} ${e.label}：$message")
+        return ApplyResult(false, message)
+    }
+
     /** 本地导入验收入口：与网络下载共用验签 / 解压 / 切换 / 回滚全流程 */
     fun applyLocalZip(context: Context, type: PackType, zip: ByteArray): ApplyResult =
         applyZip(context, type, zip)
 
     /**
-     * 验签 → 解压 → 切换 → 失败回滚。任何一步抛错都删掉暂存目录、恢复 previous，
-     * 并把失败原因写守护层日志与本地状态；绝不把未验签的包切到 active。
+     * Chromium ComponentUnpacker 状态机：Verify → Unzip → Install → Finish，
+     * 任一步抛错即跳过后续并 Finish（清暂存、恢复 previous、写错误码与守护日志）。
+     * 绝不把未验签的包切到 active。
      */
     private fun applyZip(context: Context, type: PackType, zip: ByteArray): ApplyResult {
         val dir = typeDir(context, type)
@@ -199,112 +305,151 @@ object HotUpdate {
         var staging: File? = null
         return try {
             temp.writeBytes(zip)
-            // 预读 manifest 只为拿版本号以命名暂存目录；正式验签在解压后对包内 manifest 做
+            // 预读 manifest 只为拿版本号以命名暂存目录；正式验签在 Verify 阶段对包内 manifest 做
             val head = readZipEntry(zip, MANIFEST_NAME)
-                ?: throw IllegalStateException("包内缺少 $MANIFEST_NAME")
-            val draft = parseManifest(head, type) ?: throw IllegalStateException("包内 manifest 格式不符")
+                ?: throw StageException(StageError.MANIFEST, "包内缺少 $MANIFEST_NAME")
+            val draft = parseManifest(head, type)
+                ?: throw StageException(StageError.MANIFEST, "包内 manifest 格式不符")
             staging = File(dir, "staging-${draft.version}")
             staging.deleteRecursively()
-            if (!staging.mkdirs()) throw IllegalStateException("暂存目录创建失败")
+            if (!staging.mkdirs()) throw StageException(StageError.IO, "暂存目录创建失败")
 
-            // 解压：逐条目落盘，禁止 ../ 路径穿越，禁止绝对路径
-            ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
-                while (true) {
-                    val entry = zis.nextEntry ?: break
-                    val name = entry.name
-                    if (name.contains("..") || name.startsWith("/") || name.startsWith("\\")) {
-                        zis.closeEntry()
-                        throw IllegalStateException("非法的压缩包路径：$name")
-                    }
-                    val target = File(staging, name)
-                    if (entry.isDirectory) {
-                        target.mkdirs()
-                    } else {
-                        target.parentFile?.mkdirs()
-                        target.outputStream().use { zis.copyTo(it) }
-                    }
-                    zis.closeEntry()
-                }
-            }
+            // Unzip：Okio 流式 I/O + Zip Slip canonicalPath 校验
+            unzipStage(zip, staging)
 
+            // Verify：TUF 口径的签名元数据 → 有效期 → 版本单调 → targets 清单
             val manifestFile = File(staging, MANIFEST_NAME)
-            if (!manifestFile.isFile) throw IllegalStateException("解压后缺少 $MANIFEST_NAME")
+            if (!manifestFile.isFile) throw StageException(StageError.MANIFEST, "解压后缺少 $MANIFEST_NAME")
             val manifest = parseManifest(manifestFile.readText(), type)
-                ?: throw IllegalStateException("解压后 manifest 格式不符")
+                ?: throw StageException(StageError.MANIFEST, "解压后 manifest 格式不符")
+            verifyStage(context, type, manifest, staging)
 
-            // 验签：规范化串覆盖 schema/type/版本/有效期/包体摘要/文件清单/payload/keyId
-            if (!verifySignature(context, canonical(manifest), manifest.signature)) {
-                throw IllegalStateException("验签失败，包可能被改动或非守护方签发")
-            }
-            val now = System.currentTimeMillis()
-            if (manifest.issuedAt <= 0 || now > manifest.issuedAt + manifest.ttlHours * 3_600_000L) {
-                throw IllegalStateException("包已过期或签发时间无效")
-            }
-            if (manifest.version <= activeVersion(context, type)) {
-                throw IllegalStateException("版本号 ${manifest.version} 不高于当前 v${activeVersion(context, type)}")
-            }
-            // 清单：逐文件核对 sha256 与字节数
-            manifest.entries.forEach { e ->
-                if (e.name == MANIFEST_NAME || e.name.contains("..")) throw IllegalStateException("清单条目非法：${e.name}")
-                val f = File(staging, e.name)
-                if (!f.isFile) throw IllegalStateException("清单文件缺失：${e.name}")
-                if (sha256Hex(f.readBytes()) != e.sha256.lowercase()) {
-                    throw IllegalStateException("清单校验失败：${e.name}")
-                }
-                if (e.size > 0 && f.length() != e.size) throw IllegalStateException("清单大小不符：${e.name}")
-            }
-
-            // 切换：active → previous，staging → active；中途失败立即恢复
+            // Install：active → previous，staging → active；状态用 AtomicFile 原子提交
             val oldVersion = activeVersion(context, type)
             val oldPrevVersion = previousVersion(context, type)
             previous.deleteRecursively()
             val hadActive = active.exists()
             if (hadActive && !active.renameTo(previous)) {
-                throw IllegalStateException("当前版本备份失败")
+                throw StageException(StageError.INSTALL, "当前版本备份失败")
             }
             if (!staging.renameTo(active)) {
                 if (hadActive) previous.renameTo(active)
-                throw IllegalStateException("切换 active 失败")
+                throw StageException(StageError.INSTALL, "切换 active 失败")
             }
             setVersion(context, type, manifest.version, oldVersion)
             setError(context, type, "")
 
-            // 生效：规则 / 台词 / 媒体各自应用；任一步失败回滚到 previous
+            // Effect：规则 / 台词 / 媒体各自应用；任一步失败回滚到 previous
             val effect = runCatching { applyEffects(context, type, manifest.version) }
                 .getOrElse { ApplyResult(false, it.message ?: "应用失败") }
             if (!effect.ok) {
                 rollback(context, type)
-                return ApplyResult(
-                    false,
+                return stageFail(
+                    context, type, StageError.EFFECT,
                     "${type.label} v${manifest.version} 生效失败，已回滚到 v$oldVersion：${effect.message}",
-                    oldVersion, true,
                 )
             }
             LocalLog.write(
                 context, LocalLog.Layer.GUARD,
                 "热更新 ${type.label} v$oldVersion → v${manifest.version}：验签·解压·清单·切换通过" +
-                    "，上一版 v$oldPrevVersion 已归档，清单 ${manifest.entries.size} 项",
+                    "，上一版 v$oldPrevVersion 已归档，清单 ${manifest.entries.size} 项（TUF targets 口径）",
             )
             ApplyResult(
                 true,
                 "已更新到 v${manifest.version}（${manifest.entries.size} 个文件），上一版 v$oldVersion 可回滚",
                 manifest.version,
             )
+        } catch (e: StageException) {
+            // Finish：失败回滚 + ping-back 错误码日志
+            finishFailure(context, type, staging, temp, active, previous, e.stage, e.message ?: e.stage.label)
         } catch (e: Exception) {
-            // 失败回滚：清暂存，若 active 已丢失则用 previous 恢复
-            staging?.deleteRecursively()
-            temp.delete()
-            if (!active.exists() && previous.exists()) previous.renameTo(active)
-            val message = e.message ?: e.javaClass.simpleName
-            setError(context, type, message)
-            LocalLog.write(context, LocalLog.Layer.GUARD, "热更新 ${type.label} 失败已回滚：$message")
-            ApplyResult(false, "$message，本地版本不变", activeVersion(context, type), true)
+            finishFailure(context, type, staging, temp, active, previous, StageError.IO,
+                e.message ?: e.javaClass.simpleName)
         } finally {
             temp.delete()
         }
     }
 
-    /** 显式回滚：active 与 previous 互换并重新应用上一版的效果 */
+    private class StageException(val stage: StageError, message: String) : Exception(message)
+
+    /** Unzip 阶段：Okio source/sink 流式拷贝；Zip Slip 修复用 canonicalPath 前缀校验 */
+    private fun unzipStage(zip: ByteArray, staging: File) {
+        val destRoot = staging.canonicalPath
+        ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
+            while (true) {
+                val entry = zis.nextEntry ?: break
+                val name = entry.name
+                val target = File(staging, name)
+                val canonical = target.canonicalPath
+                // Snyk Zip Slip 修复：规范路径必须落在暂存目录内；同时显式拒绝绝对路径与穿越序列
+                if (name.startsWith("/") || name.startsWith("\\") || name.contains("..") ||
+                    (canonical != destRoot && !canonical.startsWith(destRoot + File.separator))
+                ) {
+                    zis.closeEntry()
+                    throw StageException(StageError.UNZIP_PATH, "非法的压缩包路径：$name")
+                }
+                if (entry.isDirectory) {
+                    target.mkdirs()
+                } else {
+                    target.parentFile?.mkdirs()
+                    // 不关闭 zis 派生的 Source，避免提前关掉 ZipInputStream 无法读后续条目
+                    val src = zis.source().buffer()
+                    target.sink().buffer().use { sink -> src.readAll(sink) }
+                }
+                zis.closeEntry()
+            }
+        }
+    }
+
+    /** Verify 阶段：TUF 签名元数据 → expires → 版本单调 → targets hashes/length 逐项核对 */
+    private fun verifyStage(
+        context: Context, type: PackType, manifest: Manifest, staging: File,
+    ) {
+        if (!verifySignature(context, canonical(manifest), manifest.signature)) {
+            throw StageException(StageError.SIGNATURE, "验签失败，包可能被改动或非守护方签发")
+        }
+        val now = System.currentTimeMillis()
+        if (manifest.issuedAt <= 0 || now > manifest.issuedAt + manifest.ttlHours * 3_600_000L) {
+            throw StageException(StageError.FROZEN, "包已过期或签发时间无效")
+        }
+        if (manifest.version <= activeVersion(context, type)) {
+            throw StageException(
+                StageError.ROLLBACK,
+                "版本号 ${manifest.version} 不高于当前 v${activeVersion(context, type)}",
+            )
+        }
+        manifest.entries.forEach { e ->
+            if (e.name == MANIFEST_NAME || e.name.contains("..") || e.name.startsWith("/")) {
+                throw StageException(StageError.MANIFEST, "清单条目非法：${e.name}")
+            }
+            val f = File(staging, e.name)
+            if (!f.isFile) throw StageException(StageError.MANIFEST, "清单文件缺失：${e.name}")
+            if (sha256Hex(f.readBytes()) != e.sha256.lowercase()) {
+                throw StageException(StageError.DOWNLOAD_HASH, "清单校验失败：${e.name}")
+            }
+            if (e.size > 0 && f.length() != e.size) {
+                throw StageException(StageError.DOWNLOAD_HASH, "清单大小不符：${e.name}")
+            }
+        }
+    }
+
+    /** Finish（失败分支）：清暂存、恢复 previous、写错误码与人话状态 */
+    private fun finishFailure(
+        context: Context, type: PackType, staging: File?, temp: File,
+        active: File, previous: File, stage: StageError, message: String,
+    ): ApplyResult {
+        staging?.deleteRecursively()
+        temp.delete()
+        if (!active.exists() && previous.exists()) previous.renameTo(active)
+        setError(context, type, message)
+        LocalLog.write(
+            context, LocalLog.Layer.GUARD,
+            "热更新 ${type.label} 失败已回滚：ping-back errorcat=${stage.name} ${stage.label} · $message",
+        )
+        return ApplyResult(false, "$message，本地版本不变", activeVersion(context, type), true)
+    }
+
+    /** 显式回滚：active 与 previous 互换并重新应用上一版的效果（状态仍由 AtomicFile 提交） */
     fun rollback(context: Context, type: PackType): ApplyResult {
         val active = activeDir(context, type)
         val previous = previousDir(context, type)
@@ -382,21 +527,59 @@ object HotUpdate {
         return (0 until arr.length()).mapNotNull { arr.optString(it, "").takeIf { s -> s.isNotBlank() } }
     }
 
-    /** 规范化签名串：字段顺序写死，与 JSON 排版无关；文件清单按文件名排序 */
+    /**
+     * TUF 口径：签名覆盖 signed 元数据的 **Canonical JSON**（键按码点排序、无空白、
+     * 字符串只转义反斜杠与引号、拒绝浮点数），与 JSON 排版无关；文件清单按文件名排序。
+     * 与 python-tuf 的 CanonicalJSONSerializer / TUF 规范 §4.2 同一确定性序列化口径。
+     */
     private fun canonical(m: Manifest): String {
-        val files = m.entries.sortedBy { it.name }.joinToString(",") { "${it.name}:${it.sha256}:${it.size}" }
-        val payload = m.payload.keys().asSequence().sorted().joinToString(",") { k ->
-            "$k=${stringOf(m.payload.get(k))}"
+        val signed = JSONObject().apply {
+            put("schema", m.schema)
+            put("type", m.type.key)
+            put("version", m.version)
+            put("issuedAt", m.issuedAt)
+            put("ttlHours", m.ttlHours)
+            put("package_sha256", m.packageSha256)
+            put("files", JSONArray().apply {
+                m.entries.sortedBy { it.name }.forEach { e ->
+                    put(JSONObject().apply {
+                        put("name", e.name)
+                        put("sha256", e.sha256)
+                        put("size", e.size)
+                    })
+                }
+            })
+            put("payload", m.payload)
+            put("key_id", m.keyId)
         }
-        return listOf(
-            m.schema, m.type.key, m.version.toString(), m.issuedAt.toString(), m.ttlHours.toString(),
-            m.packageSha256, files, payload, m.keyId,
-        ).joinToString("|")
+        return canonicalJson(signed)
     }
 
-    private fun stringOf(value: Any?): String = when (value) {
-        null -> ""
-        else -> value.toString()
+    private fun canonicalJson(value: Any?): String = when (value) {
+        null, JSONObject.NULL -> "null"
+        is JSONObject -> {
+            val keys = mutableListOf<String>()
+            val it = value.keys()
+            while (it.hasNext()) keys.add(it.next())
+            keys.sorted().joinToString(",", "{", "}") { k ->
+                canonicalJson(k) + ":" + canonicalJson(value.get(k))
+            }
+        }
+        is JSONArray -> (0 until value.length()).joinToString(",", "[", "]") { canonicalJson(value.opt(it)) }
+        is String -> canonicalString(value)
+        is Boolean -> value.toString()
+        is Double, is Float -> throw IllegalStateException("元数据不接受浮点数（Canonical JSON）")
+        is Number -> value.toString()
+        else -> canonicalString(value.toString())
+    }
+
+    private fun canonicalString(s: String): String = buildString {
+        append('"')
+        s.forEach { c ->
+            if (c == '\\' || c == '"') append('\\')
+            append(c)
+        }
+        append('"')
     }
 
     private fun parseManifest(text: String, expected: PackType? = null): Manifest? = runCatching {
@@ -439,8 +622,12 @@ object HotUpdate {
             verifier.verify(Base64.decode(signatureB64, Base64.DEFAULT))
         }.getOrDefault(false)
 
-    private fun sha256Hex(data: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+    /** Okio HashingSource.sha256：成熟 I/O 库的摘要实现，不手写摘要循环 */
+    private fun sha256Hex(data: ByteArray): String {
+        val hashing = HashingSource.sha256(okio.Buffer().apply { write(data) })
+        hashing.buffer().readAll(okio.Buffer())
+        return hashing.hash.hex()
+    }
 
     private fun readZipEntry(zip: ByteArray, name: String): String? = runCatching {
         ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
@@ -458,19 +645,17 @@ object HotUpdate {
         }
     }.getOrNull()
 
+    /** OkHttp 同步 GET：成熟 TLS/超时/连接池；禁重定向避免把签名头转发到第三方域 */
     private fun httpGet(context: Context, url: String, signBody: String): ByteArray {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        try {
-            conn.requestMethod = "GET"
-            conn.connectTimeout = TIMEOUT_MS
-            conn.readTimeout = TIMEOUT_MS
-            conn.setRequestProperty(HEADER_SIGNATURE, hmac(context, signBody))
-            conn.setRequestProperty("X-Anshou-Schema", "anshou.hotupdate.v1")
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("HTTP $code")
-            return conn.inputStream.use { it.readBytes() }
-        } finally {
-            conn.disconnect()
+        val request = Request.Builder()
+            .url(url)
+            .header(HEADER_SIGNATURE, hmac(context, signBody))
+            .header("X-Anshou-Schema", "anshou.hotupdate.v1")
+            .get()
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+            return response.body?.bytes() ?: throw IllegalStateException("空响应体")
         }
     }
 

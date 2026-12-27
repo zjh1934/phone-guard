@@ -3,7 +3,7 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-> 当前阶段：**三类包统一热更新（下载→验签→解压→切换→失败回滚）、六条台词与媒体包、规则包管名单/阈值/模式**。服务端端点待总工下发通道地址，本地功能可正常使用。
+> 当前阶段：**热更新底层借鉴成熟开源方案重写（TUF / Chromium Component Updater / Omaha / OkHttp / Okio / AtomicFile / Zip Slip 修复），不手搓**。三类包统一流水线、六条台词与媒体包、规则包管名单/阈值/模式；服务端端点待总工下发通道地址，本地功能可正常使用。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 >
 > **下载 APK：只从 [Releases](https://github.com/zjh1934/phone-guard/releases) 页取最新版本的 `phone-guard-vX.Y.Z.apk`**，不用 Actions artifact。
@@ -31,13 +31,14 @@
 7. **构建走 GitHub Actions CI**；**固定包名 + 固定签名覆盖安装保数据**。
 8. 遇到需要 token 或权限的地方**停下来报告，不猜、不绕**。
 
-## 本轮交付（v0.1.11）—— 热更新底层完善
+## 本轮交付（v0.1.12）—— 热更新底层借鉴成熟开源方案重写
 
-- **三类包统一热更新**：新增 `HotUpdate.kt`，规则包 `anshou.rules.v1` / 媒体包 `anshou.media.v1` / 台词包 `anshou.dialogue.v1` 共用 **下载 → 验签 → 解压 → 切换 → 失败回滚**；版本号单调、`files[]` 逐文件 sha256 清单、`package_sha256` 包体核对、`SHA256withRSA` 验签（与指令包同一内置公钥信任根）、zip 解压禁路径穿越、`active/previous` 目录切换，任一步或生效动作失败都自动回滚上一版。
+- **不手搓，借鉴成熟开源方案**：**TUF 规范**（CNCF，签名元数据 / 版本单调防回滚 / expires 防冻结 / targets 的 hashes+length / 信任根不依赖外部 PKI / Canonical JSON 签名串）、**Chromium Component Updater + CRX3**（BSD-3，`Verify→Unzip→Install→Finish` 状态机与错误码、签名容器 + zip 归档）、**Omaha protocol_3.1**（Update Check→Download→Ping-back、hash/size 不符算下载错误）、**OkHttp 4.12.0 / Okio 3.6.0**（Apache-2.0，本工程唯一新增第三方依赖，负责 HTTPS 下载与流式 I/O/摘要）、**AndroidX AtomicFile**（AOSP/Apache-2.0，版本状态原子提交）、**Snyk Zip Slip 修复**（canonicalPath 落点校验）。来源、许可与各层落点全文见 `docs/HOT_UPDATE.md` §0 与 `CODEMAP.md`。
+- **三类包统一热更新**：规则包 `anshou.rules.v1` / 媒体包 `anshou.media.v1` / 台词包 `anshou.dialogue.v1` 共用 **下载 → 验签 → 解压 → 切换 → 失败回滚**；版本号单调、`files[]` 逐文件 sha256 清单、`package_sha256` 包体核对、`SHA256withRSA` 验签（与指令包同一内置公钥信任根）、zip 解压禁路径穿越、`active/previous` 目录切换，任一步或生效动作失败都自动回滚上一版。
 - **六条台词与媒体包**：固定台词扩为六条（轮换 1→6→1）；媒体包同名覆盖 `line_01..06.mp3`、`linlin_portrait.png/.jpg`、`linlin_portrait.mp4`，台词包覆盖六条文字 —— **不发版也能换**；无视频显示固定层图，无音频静默。
 - **规则包管名单/阈值/模式**：`rules.json` 字段白名单写入 `GuardRules`、`EntertainmentApps` 与自动识别排除通道，越界/缺失字段沿用本地值，不因脏数据清空规则。
 - **我的页新增「热更新检查」**：后台线程依次检查三类包，「规则包版本」与「热更新检查」二级页显示版本号、文件清单与上次失败原因；地址未下发时给「通道地址未下发，暂不能热更新（本地版本不变）」。
-- **文档**：新增 `docs/HOT_UPDATE.md` 写清包格式、版本号、清单、规范化签名串、下发端点与回滚；`docs/INTERCEPT_MEDIA.md`、`docs/COMMAND_PACKET.md`、`docs/ARCHITECTURE.md`、`CODEMAP.md`、`STATUS.md` 同步。
+- **文档**：`docs/HOT_UPDATE.md` 新增「借鉴的成熟开源方案」章节、Canonical JSON 签名口径、AtomicFile 状态与 Omaha 三段式，包格式/版本号/清单/下发端点/回滚齐全；`docs/INTERCEPT_MEDIA.md`、`docs/COMMAND_PACKET.md`、`docs/ARCHITECTURE.md`、`CODEMAP.md`、`STATUS.md`、`docs/RELEASE_NOTES.md` 同步。
 - **沿用**：设置二级页、五页 CI 截图与撞图自检、琳琳形象区 + 台词 + 三按键、口令匣与 HMAC 强校验、指令页人话卡片、守护服务存活自检、拦截规则层、名单图标与搜索、自动识别排除通道、异步回传导出、固定 00:05 闹钟、UI-SPEC、签名指令包导入、抽查截图、三层本地日志、同签名同包名覆盖安装前提；中文名「安守」与包名不变。
 - 规划/状态文档：`README.md`、`STATUS.md`、`CODEMAP.md`、`docs/ARCHITECTURE.md`、`docs/UI_SPEC.md`、`docs/COMMAND_PACKET.md`、`docs/PASSCODE_VAULT.md`、`docs/INTERCEPT_MEDIA.md`、`docs/HOT_UPDATE.md`（热更新包格式与下发接口）、`docs/RELEASE_NOTES.md`（Release 正文）、`docs/SIGNING.md`（公开证书指纹与核验）。
 
@@ -63,5 +64,6 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 - 第十轮：设置二级页、拦截页重构骨架、三层媒体与台词音频、CI 截图含拦截页（v0.1.8）。
 - 第十一轮：测试审查岗高优先级 5 项修复（v0.1.9）。
 - 第十二轮：固定音频三条与轮换、形象视频位、CI 截图撞图核实（v0.1.10）。
-- **本轮**：三类包统一热更新与六条台词、媒体包、规则包（v0.1.11）。
+- 第十三轮：三类包统一热更新与六条台词、媒体包、规则包（v0.1.11）。
+- **本轮**：热更新底层借鉴成熟开源方案重写 + CI 截图自检加固（v0.1.12）。
 - 后续：固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与 Workers 中继/邮件兜底 + ntfy 唤醒 → 私有仓归档。

@@ -15,7 +15,7 @@ phone-guard/
 ├── docs/COMMAND_PACKET.md         签名指令包格式、规范化签名串、端侧处理顺序
 ├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长、HMAC 强校验段、页面行为与验收
 ├── docs/INTERCEPT_MEDIA.md        拦截页媒体分层、六条台词与视频位、媒体包同名覆盖与下发接口
-├── docs/HOT_UPDATE.md            三类包统一热更新：包格式/版本号/清单/签名串/下发端点/回滚
+├── docs/HOT_UPDATE.md            三类包统一热更新：借鉴开源方案（§0）/包格式/版本号/清单/Canonical JSON/下发端点/回滚
 ├── docs/examples/command-packet-v0.1.6.json  可导入验收的示例指令包（真实 RSA 签名）
 ├── docs/examples/passcodes-v0.1.7.txt        口令匣文本格式示意（旧公开校验位演示编码已失效，v0.1.9 不可导入）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
@@ -58,9 +58,11 @@ app/
     │   │                          → 拉起提示页）+ isAlive() + ServiceLiveness 登记 + takeScreenshot + simulateIntercept
     │   ├── GuardEngine.kt         相对锁判定：白名单 → 范围感知豁免 → 娱乐名单命中 → GuardRules 规则层
     │   ├── GuardRules.kt          规则层：模式/阈值/专注时段/开关、evaluate 人话决策（带豁免范围）、指令包更新
-    │   ├── HotUpdate.kt           统一热更新（v0.1.11）：三类包 manifest / 规范化签名串 / 下载 / RSA 验签 /
-    │   │                          zip 解压与逐文件 sha256 清单 / active↔previous 切换 / 失败回滚 /
-    │   │                          规则包·台词包·媒体包生效动作 / status 版本清单 / checkAll / rollback
+    │   ├── HotUpdate.kt           统一热更新（v0.1.12 借鉴开源方案重写）：TUF 口径 manifest 与 Canonical JSON
+    │   │                          签名串 / OkHttp 下载 / Okio 流式解压与 HashingSource 摘要 / AtomicFile 状态 /
+    │   │                          Chromium 状态机 Unzip→Verify→Install→Finish / StageError 错误码 /
+    │   │                          Zip Slip canonicalPath 校验 / Omaha 三段式与 ping-back 日志 /
+    │   │                          三类包生效动作 / status 版本清单 / checkAll / rollback
     │   ├── InterceptMedia.kt      拦截页媒体分层（v0.1.11）：FIXED_LINES 六条台词音频清单、selectLine 1→6→1 轮换、
     │   │                          按条目音频解析（媒体包 > 缓存同名 > 固定层 assets > 静默）、台词包文字覆盖、
     │   │                          媒体包形象图/视频优先、固定视频位复制、stageVideo 选层、playLineAudio 播放/释放、
@@ -220,12 +222,14 @@ app/
 - **形象图/视频（v0.1.11）**：`stageVideo()` 选层 = 媒体包视频（`linlin_portrait.mp4`）> 个性化视频下发 > 固定层预置视频（`assets/media/fixed/linlin_portrait.mp4` 复制到私有目录）> 固定层图；`hotPortraitImage()` 取媒体包 `linlin_portrait.png/.jpg` 覆盖 `ic_linlin_placeholder`；`setOnErrorListener` 与启动失败回退到图并写守护日志。`audioState()` / `layerSummary()` 给「形象层 · 台词第 N 条 · 音频状态」人话摘要。`MediaDelivery` 仍只留听本中继端点接口，不与热更新通道混用。
 - **CI 截图入口**：`MainActivity.EXTRA_CI_PREVIEW_INTERCEPT`，adb 启动 exported 主界面后由应用内部拉起非导出拦截页；`scripts/capture_screenshots.sh` 先 `am force-stop` 再**重截一次**，末尾做五图哈希自检（非空、逐张 sha256、`intercept != mine`），workflow 另下载 v0.1.9 五页附件做同样核实。仅验收用，不对外暴露组件导出。
 
-## 统一热更新（v0.1.11）
+## 统一热更新（v0.1.11 落地 / v0.1.12 借鉴成熟开源方案重写）
+
+**v0.1.12 起不再手搓底层**：借鉴 TUF 规范（签名元数据/版本单调/Canonical JSON/targets 清单）、Chromium Component Updater 状态机与 CRX3 签名容器、Omaha protocol_3.1 三段式与 ping-back 错误码，真实引入 OkHttp 4.12.0 / Okio 3.6.0（Apache-2.0）做下载与 I/O，用 AndroidX `AtomicFile` 做版本状态原子提交，按 Snyk Zip Slip 修复用 canonicalPath 校验解压落点。各层来源与落点全文见 `docs/HOT_UPDATE.md` §0，`CODEMAP.md` 依赖表与借鉴来源逐条注明许可。
 
 `HotUpdate.kt` + `docs/HOT_UPDATE.md`：
 
 - **三类包**：`PackType` = `RULES("rules","anshou.rules.v1")` / `MEDIA("media","anshou.media.v1")` / `DIALOGUE("dialogue","anshou.dialogue.v1")`；manifest 信封含 `schema/type/version/issuedAt/ttlHours/package_sha256/files[]/payload/signature/key_id`。`version` 整数单调、`files[]` 为逐文件 `name/sha256/size` 清单。
-- **流水线**：`checkAndApply()` 下载 `{base}/hotupdate/manifest/{type}` → 验签与版本判断 → `{base}/hotupdate/package/{sha256}` 取 zip 并核 `package_sha256` → `applyZip()` 读包内 manifest → `canonical()` 规范化串 `SHA256withRSA` 验签（内置公钥 `assets/anshou_public_key.pem`，与指令包同根）→ `ZipInputStream` 解压到 `staging-<version>/`（禁 `..`/绝对路径）→ 逐项核 sha256 与 size → `active` 重命名为 `previous`、`staging` 重命名为 `active` → 写 `SharedPreferences(hot_update)` 的 `version_<type>` / `prev_version_<type>` → `applyEffects()`。任一步抛错或生效失败：删 staging、必要时用 previous 恢复 active、写 `error_<type>` 与守护层日志；`rollback()` 可手动把 previous 换回 active 并重新生效。`applyLocalZip()` 为离线导入验收入口。
+- **流水线（v0.1.12）**：`checkAndApply()` 按 Omaha 三段式用 OkHttp 下载 `{base}/hotupdate/manifest/{type}` → TUF 口径验签与版本判断 → `{base}/hotupdate/package/{sha256}` 取 zip 并用 Okio `HashingSource.sha256` 核 `package_sha256` → `applyZip()` 按 Chromium 状态机：`unzipStage()`（Okio 流式 + canonicalPath Zip Slip 校验）→ `verifyStage()`（包内 manifest 的 `canonicalJson()` Canonical JSON 串 `SHA256withRSA` 验签，内置公钥 `assets/anshou_public_key.pem` 与指令包同根；有效期、版本单调、`files[]` 逐项 sha256+size）→ Install（`active` 重命名为 `previous`、`staging` 重命名为 `active`）→ `setVersion()` 用 `androidx.core.util.AtomicFile` 原子提交 `state.json`（首次从旧 SharedPreferences 迁移）→ `applyEffects()` → 失败走 `finishFailure()` 并记 `ping-back errorcat=<StageError>` 守护日志。任一步抛错或生效失败：删 staging、必要时用 previous 恢复 active、写 `state.json.error`；`rollback()` 可手动把 previous 换回 active 并重新生效。`applyLocalZip()` 为离线导入验收入口。
 - **生效动作**：规则包 `rules.json` 字段白名单 → `GuardRules.save()`（source `rules-pack-v<version>`）、`EntertainmentApps.save()`（replace/add/remove 补充调整名单）、`InstalledAppCatalog.applyExclusionList()`（排除通道）；台词包 `dialogue.json` 六句；媒体包按文件名被 `InterceptMedia` 读取，无需额外写入。内置表与自动识别结果仍是默认管控基线。
 - **状态与界面**：`HotUpdate.status()` 输出三类包版本号、文件数、上次失败原因与通道状态；「我的 → 热更新检查」后台跑 `checkAll()`（地址为空/非 https 时直接给「通道地址未下发，暂不能热更新（本地版本不变）」），「规则包版本」页拼接同一状态。三类包各自独立回滚，不构成跨包事务。
 
@@ -239,6 +243,8 @@ app/
 |---|---|---|
 | `androidx.core:core-ktx:1.13.1` | AndroidX，Apache-2.0 | `FileProvider` 生成日志导出 txt 的 content URI 供 `ACTION_SEND` 分享 |
 | `androidx.swiperefreshlayout:swiperefreshlayout:1.1.0` | AndroidX，Apache-2.0 | 下拉刷新 |
+| `com.squareup.okhttp3:okhttp:4.12.0`（v0.1.12 新增） | [square/okhttp](https://github.com/square/okhttp/tree/parent-4.12.0)，Apache-2.0 | 统一热更新的 HTTPS 下载、超时/连接池、禁重定向；替代手写 `HttpURLConnection` |
+| `com.squareup.okio:okio:3.6.0`（OkHttp 传递依赖） | [square/okio](https://github.com/square/okio)，Apache-2.0 | `Source`/`Sink`/`BufferedSource` 流式解压 I/O、`HashingSource.sha256` 包体与清单摘要 |
 | `dev.rikka.shizuku:api:13.1.5` | [RikkaApps/Shizuku-API](https://github.com/RikkaApps/Shizuku-API)，Maven Central，MIT | `pingBinder()`、`isPreV11()`、`checkSelfPermission()`、`requestPermission()`、binder 生命周期监听器 |
 | `dev.rikka.shizuku:provider:13.1.5` | 同上（官方要求支持 Shizuku 时必加） | `rikka.shizuku.ShizukuProvider`，AAR 清单自动合并 `API_V23` 权限与 `V3_SUPPORT` 元数据 |
 | `androidx.appcompat:appcompat:1.7.0` | AndroidX | `AppCompatActivity` 宿主 |
@@ -271,13 +277,15 @@ app/
 - 审查岗高优先级修复（v0.1.9）：Android 官方 `Handler` / `Looper.getMainLooper()` 主线程回投、`AlarmManager.canScheduleExactAlarms()` / `setExactAndAllowWhileIdle` / `setWindow` / `cancel` 与 `SCHEDULE_EXACT_ALARM` 权限；JDK `Mac.getInstance("HmacSHA256")`、`SecureRandom`、`MessageDigest.isEqual` 常量时间比较；均为平台/JDK 现有 API，未引入新依赖或素材。
 - 固定层台词轮换与视频位（v0.1.10）：Android 官方 `AssetManager.list/openFd/open` 与 `AssetFileDescriptor`、`MediaPlayer.setDataSource(FileDescriptor, offset, length)`、`VideoView.setVideoPath/setOnErrorListener/setOnCompletionListener/stopPlayback`；CI 核实用 GitHub CLI `gh release download` 与 coreutils `sha256sum`。均为平台/工具现有 API，未引入新依赖或素材。
 - 统一热更新（v0.1.11）：JDK `java.util.zip.ZipInputStream`/`ZipEntry`、`MessageDigest("SHA-256")`、`Signature.getInstance("SHA256withRSA")` + `KeyFactory`/`X509EncodedKeySpec`（验签写法与 `CommandPacket` 同根）、Android 官方 `HttpURLConnection`、`BitmapFactory.decodeFile`、`org.json` 平台自带解析；包体 sha256 寻址、验签后落盘与失败回滚口径沿用 `docs/ARCHITECTURE.md` 的签名与回滚纪律。均为平台/JDK 现有 API，未引入新依赖或素材。
+- **热更新底层借鉴成熟开源方案（v0.1.12，不手搓）**：[TUF 规范](https://theupdateframework.io/specification/latest)（CNCF，签名元数据、version 单调防回滚攻击、expires 防冻结/快进、targets 的 hashes+length、信任根不依赖外部 PKI、Canonical JSON 签名）对应 manifest / `files[]` / `key_id` / `issuedAt+ttlHours` / `HotUpdate.canonicalJson()`；[Chromium `component_unpacker.h`](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/component_updater/component_unpacker.h) 与 [`crx3.proto`](https://chromium.googlesource.com/chromium/src/+/main/components/crx_file/crx3.proto)（BSD-3）的 `Verify → Unzip → Install → Finish`、任一步失败即 Finish、错误码枚举、签名容器 + zip 归档，对应 `unzipStage`/`verifyStage`/切换/`finishFailure` 与 `StageError`；[Omaha protocol_3.1](https://chromium.googlesource.com/chromium/src/+/main/docs/updater/protocol_3_1.md) 的 Update Check → Download → Ping-back、hash/size 不符算下载错误、ping-back 错误分类，对应 `checkAndApply()` 与 `ping-back errorcat` 守护日志；**真实引入** OkHttp 4.12.0 / Okio 3.6.0（Apache-2.0）做下载、流式 I/O 与摘要（`HashingSource.sha256`）；[AndroidX `AtomicFile`](https://developer.android.com/reference/android/util/AtomicFile)（AOSP/Apache-2.0）的 `startWrite/finishWrite/failWrite` 做 `state.json` 版本状态原子提交（首次从旧 SharedPreferences 迁移，覆盖安装保数据）；[Snyk Zip Slip](https://snyk.io/research/zip-slip/)（2018-06-05）与 [奇安信 Android ZipSlip 章节](https://mdr.skyeye.qianxin.com/forum/share/4882) 的 `getCanonicalPath()` 落点校验、拒绝 `../` 与绝对路径，对应 `unzipStage()` 的 canonicalPath 前缀断言。只借鉴规范与成熟库能力，未引入上述项目源码、素材或私钥；全文见 `docs/HOT_UPDATE.md` §0。
+- **CI 截图加固（v0.1.12）**：v0.1.11 四页附件出现同图，`capture_screenshots.sh` 加启动前清场、启动态页签层级诊断 notice、单页同图最多三次重试、五图**两两哈希不同**断言与逐张 `::notice::` 哈希输出；沿用 GitHub CLI `gh release download` 与 coreutils `sha256sum`。
 - 界面结构（状态点、胶囊底栏、卡片、下拉刷新）用 Android 原生 View + AndroidX SwipeRefreshLayout 实现，未引入 UI 框架或图标库。
 - **界面语言参照：FluxDown**（用户提供的视觉参照物，仅用于同构落地：悬浮胶囊四页签、浅蓝选中、胶囊右侧同排蓝色圆球、点按/长按上行菜单、24dp 白卡片、图标块 + 状态胶囊、顶部标题 + 右上圆形按钮、chip 组、底部抽屉）。仅作视觉参照，**未引入其代码、依赖或素材**；Logo、页签图标与行内图标均为本工程自绘矢量 / 文字块，无外部图标库。
 
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.11`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.12`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除**；**我的页各项改带返回的独立二级页**，底部抽屉只留给长按菜单信息与名单补充调整弹窗。
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。

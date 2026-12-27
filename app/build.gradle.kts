@@ -21,7 +21,7 @@ android {
         targetSdk = 35
         // 覆盖安装保数据验证时由 CI 传入不同 versionCode；发版 versionName 与 Release tag 对齐
         versionCode = (project.findProperty("releaseVersionCode") as String?)?.toIntOrNull() ?: 1
-        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.11"
+        versionName = (project.findProperty("releaseVersionName") as String?) ?: "0.1.12"
     }
 
     buildFeatures {
@@ -69,6 +69,11 @@ dependencies {
 
     // AndroidX SwipeRefreshLayout（Apache-2.0）：规格要求的下拉刷新
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+
+    // OkHttp 4.12.0（square/okhttp，Apache-2.0；传递依赖 Okio 3.6.0 同为 Apache-2.0）：
+    // 统一热更新的 HTTPS 下载、超时、连接池与响应体流式读取，替代手写 HttpURLConnection。
+    // 借鉴成熟开源客户端而非自搓网络层，来源与用法见 docs/HOT_UPDATE.md 与 CODEMAP.md。
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // Shizuku 官方 API（RikkaApps/Shizuku-API，Maven Central，MIT）
     // api：Shizuku/Sui binder 状态、版本与权限检查；provider：官方要求的 ShizukuProvider 支持
