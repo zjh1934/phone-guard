@@ -1,0 +1,110 @@
+# R21 · Muse 控制面（元宝主开发）
+
+更新：2026-12-27。目标：让 **Muse 能按守卫程序控制这台手机**，但把「怎么才能动手机」这件事做成硬闸门，而不是把安守变成一个裸远程控制壳。
+
+## 0. 借鉴来源与许可
+
+本项目大量轮子来自 **rootremon/RekanBridge**（`https://github.com/rootremon/RekanBridge`，MIT License）。实测其链路可跑通、且中继同为 Cloudflare Workers，与安守 `anshou-relay.1934074843.workers.dev` 同构，因此按「能扒的轮子直接扒、不符合安守边界的收紧」处理。
+
+RekanBridge 版权与 MIT 许可声明随其仓库 `LICENSE`；本文件记录**实际借鉴的部件与改动**，便于回溯：
+
+| RekanBridge 部件 | 安守对应 | 改动 |
+|---|---|---|
+| `android/.../Crypto.kt`（HKDF-SHA256 / AES-256-GCM / verifier） | `MuseCrypto.kt` | info 串改为 `anshou-muse-v1-*`，配对码前缀 `AM1.`；纯 JVM |
+| `Session.kt` / `Guard` | `MuseSession.kt` / `MuseGuard` | 硬阻断改为金融/设置/安守/Muse/锁屏；敏感词改中英双语；会话闸门查熄屏与锁屏 |
+| `Dedup.kt` / `DedupPolicy` | `CommandDedup.kt` | 口径不变，缓存落 `filesDir/muse_dedup.tsv` |
+| `ShellGuard.kt` | `MuseShellGuard.kt` | 凭据模式改安守的 key 名与包名 |
+| `ProgramParser.kt` / `GuardedRunner` / `LoopDetector` | `GuardedProgram.kt` | 原语收紧为 9 个封闭低风险 op；步数 40→20；守卫只留 5 类 |
+| `ShortcutEngine.kt` / ShortcutRegistry | `ShortcutRegistry.kt` | 砍掉 binder recipe、app_component、geo、mailto 之外的高风险项；参数严格字符白名单 |
+| `ConfirmActivity.kt` / ConfirmGate | `MuseConfirmActivity.kt` | 中文人话 + 安守 24dp 白卡；60 秒无回答按拒绝 |
+| `A11yKeeper.kt` | `A11yKeeper.kt` | 只写回安守自己那条无障碍服务，退避 5s→10min |
+| `relay/src/index.js`（命令/结果队列、TTL、verifier 鉴权） | `server/worker/src/index.js` 的 `/muse/*` | 用已有 KV + `expirationTtl`，不引入 Durable Object；单用户队列上限 20 |
+| `cli/rb3.py`（配对、密文信封、同 cmd_id 重试） | `tools/muse_ctl.py` | 只保留 pair / status / program / raw，Python + cryptography |
+
+**没有搬过来**：自由点击/滑动/输入脚本、OCR/模板匹配、技能编译回放、WebSocket + CBOR 双通道、Shizuku binder recipe / shell 频道。原因见 §5 边界。
+
+## 1. 链路
+
+```
+Muse / 守护方 CLI (tools/muse_ctl.py)        安守 App (MuseChannel.kt)         Cloudflare Worker (同一个 relay)
+  配对码 AM1.<device_id>.<token>      ← 手机页面显示一次     |
+  encKey / verifier = HKDF(token)                        | 只存 verifier + 密文
+  {iv, ct} = AES-256-GCM(encKey, 命令明文)  ── POST /muse/cmd ──→ KV(60s TTL)
+                                         ← GET /muse/poll ── 取密文、解密、去重、执行
+  收到结果密文并解开  ←── GET /muse/result ── POST /muse/result ── KV(120s TTL)，命令此时才出队
+```
+
+- 中继**只见密文**：`muse:cmd:<id>:<cmd_id>` 存的是 `{cmd_id, iv, ct}`，`muse:result:*` 存 `{iv, ct}`；没有任何端点接收 token 或明文。
+- verifier 与 encKey 用不同 HKDF info 派生，泄露 verifier 不能解密；鉴权头 `X-Anshou-Muse-Auth = HMAC-SHA256(verifier, "<device_id>.<ts>")` 十六进制，服务端拒绝 ±120s 时钟偏移。
+- 命令 60s、结果 120s 过期，队列上限 20；命令在「结果到达」才出队，配合端上 `CommandDedup` 达成 **at-most-once**（重投同 cmd_id 回存结果，绝不重复动手机）。
+
+## 2. 会话闸门（安全默认）
+
+只有用户在「我的 → Muse 控制会话」主动点「打开控制会话」，`MuseChannel.startLoop()` 才以 4 秒间隔轮询；会话只活在进程内存，进程死即失效。以下任一立即结束：熄屏、锁屏、30 分钟无命令、点「停止会话」、重新生成配对码。会话结束轮询线程立刻退出，**不常驻后台、不额外耗电**。
+
+硬阻断（`MuseGuard.isBlocked`）：金融/钱包类包名子串、`com.android.settings`、安守自身、Muse 自身、锁屏。名单写死在 APK 里，签名指令包也改不了；命中返回 `blocked_app`。密码/PIN/OTP 字段永不代填（`looksLikePasswordField`）。
+
+敏感动作（闹钟/计时器 `skip_ui=true` 等）走 `MuseConfirmGate`：手机弹「只准这一次 / 这个会话都准 / 不要」，60 秒无回答按拒绝；拒绝结果要进去重缓存，避免重投再弹一次窗。
+
+## 3. L3 封闭原语程序
+
+命令明文形态（CLI 发什么，端上就解析什么）：
+
+```json
+{
+  "id": "c<epoch_ms>-<rand>", "ts": 1766850000, "type": "program",
+  "max_ms": 60000, "shot_on_fail": "crop", "record": true,
+  "steps": [
+    {"do": "assert_pkg", "pkg": "com.android.deskclock", "expect": {"pkg": "com.android.deskclock"}},
+    {"do": "show_message", "text": "早点休息，别熬太晚。", "expect_after": {"absent_text": "错误"}},
+    {"do": "wait", "ms": 800},
+    {"do": "snap"}
+  ]
+}
+```
+
+- 原语白名单 9 个：`assert_pkg` `assert_text` `absent_text` `wait` `show_message` `set_brightness` `shortcut` `key_back` `snap`。**新增原语必须发 APK**（L0 冻结壳口径），不下发表达式、变量、跳转、循环、可执行代码。
+- 上限：20 步、总时长 60s（硬上限 120s）、`wait.ms ≤ 8000`、`set_brightness.value ∈ [0,1]`、`on_fail` 只允许 `stop`。
+- 每步顺序：循环检测 → 等就绪（会话/前台包闸门）→ `expect` 守卫 → **动作** → 稳定 150ms → `expect_after` 守卫 → 记轨迹。守卫在动作之前求值，失败即停，返回 `guard_failed` + 失败步号 + 屏幕指纹 + 已执行步数。
+- 守卫 5 类，恰好一个键：`pkg` / `text` / `absent_text` / `fp` / `fp_fuzzy{sids,min}`（Jaccard ≥0.9）。屏幕内容一律是**不可信数据**，只作守卫求值，绝不解释为指令。
+- `LoopDetector` 拦「同一屏幕指纹 + 同一动作」重复 → `stuck`。
+- 屏幕指纹 `fp` = SHA256(包名 + 排序后文本集) 前 16 位；`sids` 为逐文本哈希前 8 位。数据来自 `GuardAccessibilityService` 的事件驱动前台包缓存与只读 `rootInActiveWindow` 文本遍历，不做轮询、不截图外传。
+- 结果含 `fp_start` / `fp_end` / `step_ms` / `steps_executed` / `trajectory`，为审计与后续技能回放留料（本轮未做技能编译回放）。
+
+错误码：`session_inactive` `screen_off` `a11y_off` `blocked_app` `denied_by_user` `guard_failed` `stuck` `timeout` `invalid_program` `unknown_type` `internal` `shortcut_unknown`。瞬态拒绝（会话/熄屏/无障碍）不进去重缓存，重投时重新判定；执行过的（含 `denied_by_user`）一律缓存。
+
+## 4. 中继端点（`server/worker/src/index.js`）
+
+`X-Anshou-Schema: anshou.muse.v1`；不走 `REPORT_SIGN_KEY` 的通道 HMAC，改用配对 verifier 鉴权。
+
+| 方法 | 路径 | 谁调 | 说明 |
+|---|---|---|---|
+| POST | `/muse/register` | 手机 | 注册 `verifier_b64`；用自带 verifier 自证 |
+| POST | `/muse/cmd` | CLI | 存 `{cmd_id,iv,ct}`，60s TTL；同 id 返回 `dedup:true` |
+| GET | `/muse/poll?device_id=` | 手机 | 取最早一条密文命令，不删；更新 `last_seen` |
+| POST | `/muse/result` | 手机 | 存结果密文 120s TTL，命令此时出队 |
+| GET | `/muse/result?device_id=&cmd_id=` | CLI | 取结果密文或 `null` |
+| GET | `/muse/status?device_id=` | 双方 | `paired` / `pending_cmds` / `last_seen` |
+
+`server/worker/scripts/muse_contract_test.mjs` 用 Node 内置 crypto 跑 9 项断言：注册、verifier 鉴权不符、时钟偏移、KV 只有密文无明文、poll 密文可解、同 id 重投 dedup、结果到达才出队、结果密文可解、队列清空。CI debug job 已接入该自检。
+
+## 5. 边界（本轮明确不做）
+
+- 安守仍**只拦娱乐应用**；Muse 自身与安守自身永不拦、也永不操作；相对锁不锁整机。
+- 界面只做「开关会话 / 看配对码 / 看审计」，不提供任何控制动作；`MuseSessionActivity` 是带返回的独立二级页。
+- 不做自由点击/滑动/文本输入、不做 OCR 与技能回放、不做 WebSocket/CBOR 双通道、不开放 Shizuku shell 频道（`MuseShellGuard` 只作为以后接该频道时的现成闸门）。
+- Worker 的 `/muse/*` 代码在仓，**服务端部署与端到端真机联调由总工另行派单**；本轮只到「CI 契约自检 + APK 编译 + 五页截图」这一层。
+- 指令包 v2、root-02 信任根、热更新三类包契约字段一个未改；R20 的 RecyclerView 宫格与白屏修复成果原样保留。
+
+## 6. 使用与验收（拿到服务端部署后）
+
+```bash
+# 1) 手机：我的 → Muse 控制会话 → 显示配对码 → 打开控制会话
+# 2) 守护方机器：
+python3 -m pip install cryptography
+./tools/muse_ctl.py pair "AM1.<device_id>.<token>" --relay https://anshou-relay.1934074843.workers.dev
+./tools/muse_ctl.py status
+./tools/muse_ctl.py program examples/muse-program.json
+```
+
+真机验收清单：① 会话不开时下发命令拿不到结果（命令 60s 过期）；② 开会话后 `status` 能读到前台包与无障碍状态；③ `program` 返回轨迹与步耗时；④ 守卫失败时动作未执行（`guard_failed`）；⑤ 熄屏/锁屏/点停止后轮询线程退出、不再耗电；⑥ 敏感快捷方式弹确认、超时按拒绝；⑦ 同一 cmd_id 重投只回存结果、动作不重复。

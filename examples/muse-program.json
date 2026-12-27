@@ -1,0 +1,13 @@
+{
+  "type": "program",
+  "max_ms": 60000,
+  "shot_on_fail": "crop",
+  "record": true,
+  "steps": [
+    { "do": "snap" },
+    { "do": "show_message", "text": "早点休息，别熬太晚。", "expect_after": { "absent_text": "错误" } },
+    { "do": "wait", "ms": 800, "expect": { "absent_text": "锁屏" } },
+    { "do": "snap" },
+    { "do": "key_back" }
+  ]
+}

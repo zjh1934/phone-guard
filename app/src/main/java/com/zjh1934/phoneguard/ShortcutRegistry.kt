@@ -15,8 +15,8 @@ import android.provider.Settings
  */
 object ShortcutRegistry {
 
-    private const val SAFE_ARG = Regex("""^[A-Za-z0-9_.@:/?=&%+\-\s\u4e00-\u9fa5]{0,200}$""")
-    private const val SAFE_KEY = Regex("""^[A-Za-z0-9_.]{1,64}$""")
+    private val SAFE_ARG = Regex("""^[A-Za-z0-9_.@:/?=&%+\-\s\u4e00-\u9fa5]{0,200}$""")
+    private val SAFE_KEY = Regex("""^[A-Za-z0-9_.]{1,64}$""")
 
     val NAMES = setOf(
         "dial", "sms", "mailto", "web", "search", "share_text", "app",
