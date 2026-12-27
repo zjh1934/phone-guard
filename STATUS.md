@@ -2,7 +2,7 @@
 
 更新时间：2026-12-27（Asia/Shanghai）
 当前阶段：**第十三轮续作：热更新底层借鉴成熟开源方案重写（不手搓）+ CI 截图自检加固 —— 本轮收工**
-本轮交付物：**同轮发三版：`v0.1.12` 借鉴开源方案重写、`v0.1.13` 截图链路初步修复（两版 APK 已发布，截图 job 均失败）；`v0.1.14` 按诊断注解修好 ANR 对话框并收工 `[release]` 发布；Release 页、APK 直链、成功 run 与资产字节待回填**
+本轮交付物：**同轮发三版，最终交付 `v0.1.14` 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.14 ，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.14/phone-guard-v0.1.14.apk**（3,200,962 字节，五页截图附件与 Actions artifact 齐全）
 上一轮收工：**v0.1.11 已发布** —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.11 ，run 52060318983 三 job 全绿；该版 CI 四页附件出现同图（四张 266,581 字节）。本轮 v0.1.12 已发布 —— https://github.com/zjh1934/phone-guard/releases/tag/v0.1.12 ，run 52062267831 前两 job 成功、截图 job 因主界面未就绪判失败（自检按设计拦下重复画面）。
 
 ## 本轮做了什么：从手搓改为借鉴成熟开源方案
@@ -60,21 +60,22 @@
 
 - **静态**：XML 良构、`@string`/`@dimen`/`@drawable`/`@color`/`@mipmap`/`@xml`/`R.id` 引用一致性、无未用文案与尺寸、`capture_screenshots.sh` 通过 `bash -n`、workflow YAML 可解析；旧 `|` 分隔签名串、手写 `HttpURLConnection`、旧 SharedPreferences 多键版本状态在 `HotUpdate.kt` 零命中。
 - **仓库纪律**：凭据与签名材料零命中、未回显；旧名、「立即锁机」等主动锁机**界面文案**、旧版状态类措辞零命中；界面文案无「占位 / 结构占位 / 规划态」字样。收工后工作区干净。
-- **上游真机已验证（沿用）**：v0.1.7 / v0.1.8 / v0.1.9 已发版验收通过；v0.1.10、v0.1.11 已发布；v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
-- **CI / 发版 / 模拟器**：收工提交带 `[release]` → CI 三 job、从 `v0.1.11` 递增 `v0.1.12`、打 tag、创建 Release 并上传签名 APK；KVM + 官方 `android-35;google_apis;x86_64` 模拟器装本版 APK 启动、四页切页与拦截页共五张截图（清场 + 同图重试 + 两两哈希不同断言）、artifact 与 Release 附件挂载。run 号、资产字节与直链待回填。
+- **上游真机已验证（沿用）**：v0.1.7 / v0.1.8 / v0.1.9 已发版验收通过；v0.1.10 / v0.1.11 / v0.1.12 / v0.1.13 已发布；v0.1.5 四项全绿、蓝球同排、自动识别 20 项、申请解锁弹窗；v0.1.6 哥哥实测抖音已被强制拦截关闭、拦截链路真机已通，开发期默认只统计不拦规则保持，已关无障碍服务先不拦。
+- **CI / 发版实跑**：收工提交 `fc9cbee` 带 `[release]` → **run https://github.com/zjh1934/phone-guard/actions/runs/52064219941 三 job 全 success**；从 `v0.1.13` 递增 `v0.1.14`、打 tag、创建 Release 并上传签名 APK（3,200,962 字节）；debug artifact 3,665,728 字节；签名 Secrets 校验、keystore 还原、`assembleRelease`、`apksigner verify`、同签名同包名比对（notice `package base=[com.zjh1934.phoneguard] next=[com.zjh1934.phoneguard]`）全部通过，**重写后的 `HotUpdate.kt` 与 OkHttp/Okio 依赖全部通过 CI 编译与打包**。
+- **CI 模拟器与截图自检**：`emulator-screenshots` job 完成 v0.1.9 撞图核实、官方 `android-35;google_apis;x86_64` 镜像启动、Release APK 下载安装、`wait_home()` 就绪探测、四页切页与 `screencap`、拦截页 force-stop 重截、五图**两两哈希不同**断言通过、artifact `phone-guard-v0.1.14-screenshots`（993,888 字节）与五张 Release 附件挂载：status 300,126 / control 168,950 / instructions 131,158 / mine 260,667 / intercept 190,325 字节。五张哈希 notice 各不相同（status `a3976798…`、control `e11dd89a…`、instructions `b859627a…`、mine `1343fc22…`、intercept `eea956db…`），**补上 v0.1.11 四页同图与 v0.1.12/v0.1.13 截图 job 失败**。这证明官方模拟器内可安装启动本版签名 APK、四页渲染与拦截页拉起链路，**不等于**真机热更新行为与覆盖安装保数据已验证。
 
 ## 未验证（本轮）
 
-- **真机待验**：OkHttp/Okio 依赖在真机上的下载与解压、Canonical JSON 签名串与服务端签发工具配合、AtomicFile 状态迁移（覆盖安装保数据）、六条台词轮换、媒体包/台词包/规则包热更新与失败回滚、`../` 路径条目与过期包被拒、**覆盖安装 v0.1.11 保数据（不卸载、不清数据，含 `filesDir/hotupdate/`）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.12 Release 正文。
-- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝（`browser_download_url` 与 API asset 端点均 403），只从 API 读到文件名与字节大小；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。本轮需确认五张图 sha256 两两不同、不再是 v0.1.11 的四页同图。
+- **真机待验**：OkHttp/Okio 依赖在真机上的下载与解压、Canonical JSON 签名串与服务端签发工具配合、AtomicFile 状态迁移（覆盖安装保数据）、六条台词轮换、媒体包/台词包/规则包热更新与失败回滚、`../` 路径条目与过期包被拒、**覆盖安装 v0.1.13 保数据（不卸载、不清数据，含 `filesDir/hotupdate/`）**；清单在 `docs/RELEASE_NOTES.md` 及 v0.1.14 Release 正文。
+- **截图画面未由我在沙盒复核**：Release 附件与 Actions artifact 下载端点在本沙盒被出站策略 403 拒绝，只从 API 读到文件名、字节大小与 CI notice 里的 sha256；同时 APK 直链也未能从沙盒下载复核字节，以 Release API 为准；第三方视角由总工在 Release 附件验收。五图两两哈希不同已由 CI 断言，画面内容仍建议总工看一眼。
 - **媒体与通道类**：服务端三个热更新端点（通道地址待总工下发）、可导入的已签发示例 zip（签名私钥不进仓库）、TUF 完整角色分工（root/snapshot/timestamp/targets 与门限签名，当前是单 manifest 简化版）、URL 多镜像回退、自动定时拉取、听本中继网络闭环、个性化台词覆盖、服务端签发验签与云端口令下发、真实 HTTPS 回传闭环均未接入；端侧流水线已完整落地，地址缺失不降级为不验签通过；三类包各自独立回滚，不构成跨包事务。
 - **审查岗其余项**：28 项里第十一轮只修 5 项高优先级，本轮未继续修其余 23 项；未做的不写成已实现。
 - **已知边界**：`queryEvents` 官方事件历史窗口限制；部分定制 ROM 对后台启动 Activity 与无障碍服务保活有限制；`QUERY_ALL_PACKAGES` 在部分 ROM 隐私管控下影响自动识别覆盖度；`SCHEDULE_EXACT_ALARM` 在用户撤销精确闹钟权限时退回固定窗口；Actions v4 系 Node 20 弃用告警仍在，仅告警。
 
 ## 下一步
 
-1. 真机按 v0.1.12 Release 正文清单逐项验证，重点借鉴方案重写后的下载/验签/回滚、截图五图两两不同与覆盖安装保数据；总工从 Release 附件的五页截图做第三方视角验收。
+1. 真机按 v0.1.14 Release 正文清单逐项验证，重点借鉴方案重写后的下载/验签/回滚、截图五图两两不同与覆盖安装保数据；总工从 Release 附件的五页截图做第三方视角验收。
 2. 总工下发通道地址与已签发示例包后，验收 `{base}/hotupdate/manifest/{type}` 与 `{base}/hotupdate/package/{sha256}` 真实下发闭环；可把自动定时拉取接到既有固定 00:05 闹钟或 ntfy 唤醒链路。
-3. 按测试审查岗剩余 23 项继续分级修复，优先级由总工定；每轮收工继续以 `[release]` 提交发版，版本自动递增为 `v0.1.13` 起；用户只从 Releases 页下包。
+3. 按测试审查岗剩余 23 项继续分级修复，优先级由总工定；每轮收工继续以 `[release]` 提交发版，版本自动递增为 `v0.1.15` 起；用户只从 Releases 页下包。
 4. 接听本中继个性化音频下发、服务端签发验签与云端口令下发、HTTPS 真实上报闭环。
 5. 任何结构变化同步 `CODEMAP.md`，每轮收工更新本文件。
