@@ -2,43 +2,43 @@
   "schema": "anshou.media.v1",
   "type": "media",
   "version": 1,
-  "issuedAt": 1798356475296,
+  "issuedAt": 1798377965033,
   "ttlHours": 87600,
-  "package_sha256": "2a766b2e520b91c1bd36c0dbce98be7383143ebff28c7c08234acba96d572e73",
+  "package_sha256": "73e23d8fe6e2f24d83c40b1e953e47a78f7bc503a1fe77d3ffd7f50230084ecd",
   "files": [
     {
       "name": "line_01.mp3",
-      "sha256": "9fd6ac7b84dfae70789224d9e72d497b66d5c7280180a33d6321561e935e3767",
+      "sha256": "5821c60e8de6933cb856045d807d61ac0d9e675e2f1b67f5489a0af12dc74a63",
       "size": 1579
     },
     {
       "name": "line_02.mp3",
-      "sha256": "9fd6ac7b84dfae70789224d9e72d497b66d5c7280180a33d6321561e935e3767",
+      "sha256": "5821c60e8de6933cb856045d807d61ac0d9e675e2f1b67f5489a0af12dc74a63",
       "size": 1579
     },
     {
       "name": "line_03.mp3",
-      "sha256": "9fd6ac7b84dfae70789224d9e72d497b66d5c7280180a33d6321561e935e3767",
+      "sha256": "5821c60e8de6933cb856045d807d61ac0d9e675e2f1b67f5489a0af12dc74a63",
       "size": 1579
     },
     {
       "name": "line_04.mp3",
-      "sha256": "9fd6ac7b84dfae70789224d9e72d497b66d5c7280180a33d6321561e935e3767",
+      "sha256": "5821c60e8de6933cb856045d807d61ac0d9e675e2f1b67f5489a0af12dc74a63",
       "size": 1579
     },
     {
       "name": "line_05.mp3",
-      "sha256": "9fd6ac7b84dfae70789224d9e72d497b66d5c7280180a33d6321561e935e3767",
+      "sha256": "5821c60e8de6933cb856045d807d61ac0d9e675e2f1b67f5489a0af12dc74a63",
       "size": 1579
     },
     {
       "name": "line_06.mp3",
-      "sha256": "9fd6ac7b84dfae70789224d9e72d497b66d5c7280180a33d6321561e935e3767",
+      "sha256": "5821c60e8de6933cb856045d807d61ac0d9e675e2f1b67f5489a0af12dc74a63",
       "size": 1579
     },
     {
       "name": "linlin_portrait.mp4",
-      "sha256": "de7ab10b7642580f72a37077e3105ab53507a9322e58d2a2d554b6acdd80e987",
+      "sha256": "32ce16b8c07c8b83bc1b6ac5300d9715b96550f78d39b6b46259e9e4d64c1867",
       "size": 1854
     },
     {
@@ -52,6 +52,6 @@
     "lines": 6,
     "note": "本地导入验收用示例媒体包"
   },
-  "key_id": "hotupdate-signing-01",
-  "signature": "HLy1nuDfa5Q2s9sEdJCQTHiRFk3NUsve5Z1fwTL9O/5B2L+Z3BCIovLqXpzA84rdNh0p+rJhbZ31Jadzbo5bsRCtJcU4Iw1R57jrxonD39P5zqzwR1Q3c7IYhyL9yG0hliQyavXYkq46nH71lL5o6RCqruWwTtGb2L7uB12DjLPt1lkbw2UlXcs3I9BntM0nFlkxM07mBZmdMe21N1PF5ATPG0v9miTJhQzgOFU+MDbxCqnkS036mgtVxXZt5DYiKmNvNYTjoViT783Cb/LC5Y0fJUZL3AL9WY7J8yj9oGHe8eKS672xhgQUobjuGBeMwYPBUXGB+jBQhqVjVHbvmQ=="
+  "key_id": "anshou-root-02",
+  "signature": "atKajeOKSx2sPNzOwsMlAorF1aeJSM0crR1pM6tliyv24QUJs0ZxBPxJBqH1ueelNBY4k83bR4wXwtLO7jyCiT4IlUmxz55gnpeYp9tLL8RtGnta2H9mFtmf44j6Pr1CoI+eMbAKFyUmR3XJc47yaY2Mw1CsaB38a5Hcl2ApvJrqKYjGkn8fbLtTOxSnl7QXsMRatHjPdPjv9XNIpgBdw6+8QBmRlj0F/T+/ndoAwlmbb+sHgxfrqX37iJFxoP4nIyOw5lNuSNf4nWlXsToiMuZ8QSxDhd3uoltrv7C+cwhRrRkWnF2XOLvzqjIRkUhkcf5FOGiW8SFHYbl+epvF6g=="
 }

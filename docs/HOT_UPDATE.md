@@ -49,7 +49,7 @@
     "daily_limit_minutes": 60
   },
   "signature": "<base64 SHA256withRSA 签名>",
-  "key_id": "hotupdate-signing-01"
+  "key_id": "anshou-root-02"
 }
 ```
 

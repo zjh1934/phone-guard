@@ -61,6 +61,7 @@ const store = new Map([
 ])
 const env = {
   REPORT_SIGN_KEY: KEY,
+  ADMIN_SIGN_KEY: 'contract-test-admin-key',
   PACKS: {
     get: async (key, type) => {
       const v = store.get(key)
@@ -124,7 +125,35 @@ async function main() {
   res = await call('/instructions/latest', { schema: SCHEMA_INSTRUCTION })
   assert.equal(res.status, 200)
   assert.equal((await res.json()).schema, SCHEMA_INSTRUCTION)
-  ok('GET {base}/instructions/latest → 200（anshou.instruction.v1 骨架，端侧只记响应码）')
+  ok('GET {base}/instructions/latest → 200（空态占位，端侧识别跳过）')
+
+  // v0.2.0 管理写入面：PUT /instructions/latest（管理 HMAC 对 URL 签名 + X-Anshou-Admin 标记）
+  const packetBody = JSON.stringify({
+    version: 2, nonce: 'linlin-test-0001', timestamp: 1798340820349, seq: 7,
+    payload: { message: { message_id: 'm-t1', kind: 'words', text: '契约自检留言', sent_at: '2026-12-27 21:30' } },
+    signature: 'dGVzdA==',
+  })
+  const putUrl = BASE + '/instructions/latest'
+  const adminSign = (s) => createHmac('sha256', 'contract-test-admin-key').update(s, 'utf8').digest('base64')
+  const putReq = (headers) => new Request(putUrl, {
+    method: 'PUT',
+    headers: { [HEADER_SCHEMA]: SCHEMA_INSTRUCTION, 'content-type': 'application/json; charset=utf-8', ...headers },
+    body: packetBody,
+  })
+  res = await app.fetch(putReq({ [HEADER_SIGNATURE]: sign(packetBody) }), env)
+  assert.equal(res.status, 403, '缺管理标记应 403')
+  ok('PUT /instructions/latest 缺 X-Anshou-Admin → 403')
+  res = await app.fetch(putReq({ [HEADER_SIGNATURE]: sign(packetBody), 'X-Anshou-Admin': '1' }), env)
+  assert.equal(res.status, 401, '设备侧密钥签的管理请求应 401')
+  ok('PUT /instructions/latest 用设备侧密钥签名 → 401（管理密钥独立，设备只有读权限）')
+  res = await app.fetch(putReq({ [HEADER_SIGNATURE]: adminSign(putUrl), 'X-Anshou-Admin': '1' }), env)
+  assert.equal(res.status, 200, '管理签名正确应 200')
+  assert.equal((await res.json()).seq, 7)
+  ok('PUT /instructions/latest 管理签名正确 → 200 并写入 KV')
+  res = await call('/instructions/latest', { schema: SCHEMA_INSTRUCTION })
+  assert.equal(res.status, 200)
+  assert.equal((await res.json()).seq, 7, 'GET 应读回刚写入的指令包')
+  ok('GET /instructions/latest → 读回 seq=7 的已签发指令包')
 
   // /report 契约：POST 签名体是 JSON body 原文，schema 头 anshou.report.v1
   const reportBody = JSON.stringify({ schema: SCHEMA_REPORT, installed_count: 3 })

@@ -25,7 +25,7 @@ export const SCHEMA_HOT_UPDATE = 'anshou.hotupdate.v1'
 export const SCHEMA_INSTRUCTION = 'anshou.instruction.v1'
 export const SCHEMA_REPORT = 'anshou.report.v1'
 export const PACK_TYPES = ['rules', 'media', 'dialogue']
-export const KEY_ID = 'hotupdate-signing-01'
+export const KEY_ID = 'anshou-root-02'
 
 const textEncoder = new TextEncoder()
 
@@ -85,6 +85,11 @@ async function channelGuard(request, env) {
   if (schemaHeader !== schema) {
     return json({ ok: false, reason: `X-Anshou-Schema 不符，应为 ${schema}` }, 400)
   }
+  // 管理写入面 PUT /instructions/latest 的 HMAC 鉴权整段交给 putInstructions（管理密钥 + URL 签名），
+  // 这里只校验 schema 头；PUT 的 rawBody 在路由层重新读取
+  if (request.method === 'PUT' && pathname === '/instructions/latest') {
+    return { schema, rawBody: null, pathname }
+  }
   // GET 的签名体是客户端构造的完整 URL 字符串；POST 是 JSON body 原文
   const rawBody = request.method === 'POST' ? await request.clone().text() : null
   const signBody = request.method === 'POST' ? rawBody : request.url
@@ -122,13 +127,62 @@ async function getPackage(request, env, pathname) {
   })
 }
 
-/** /config 契约之一：指令通道骨架（客户端 InstructionChannel.pull 只记响应码，不解析响应体） */
+/** /config 契约之一：指令通道（v0.2.0 起端侧解析响应体、验签落地；空态占位端侧识别跳过） */
 async function getInstructions(request, env) {
   const text = await kvText(env, 'instructions/latest')
   return new Response(text || JSON.stringify({ schema: SCHEMA_INSTRUCTION, seq: 0, instructions: [] }), {
     status: 200,
     headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
   })
+}
+
+/**
+ * 管理写入面：PUT /instructions/latest（v0.2.0）。
+ * 只接受带 X-Anshou-Admin: 1 的写入，且 HMAC 必须用独立的管理密钥 ADMIN_SIGN_KEY 计算
+ * （签名体 = 请求 URL，与签发工具 issue.py --put 同口径）；设备侧的 REPORT_SIGN_KEY 只有读权限。
+ * 写入内容必须是带 RSA 签名的指令包 JSON（version/nonce/timestamp/seq/payload/signature 齐备），
+ * Worker 只做结构校验，RSA 验签责任在端侧。写后顺手向 ntfy 主题发一条空唤醒信号（只唤醒、不传内容），
+ * 未配置 NTFY_TOPIC 时静默跳过，主拉取不受影响。
+ */
+async function putInstructions(request, env, rawBodyArg) {
+  const rawBody = rawBodyArg ?? await request.clone().text()
+  if (request.headers.get('X-Anshou-Admin') !== '1') {
+    return json({ ok: false, reason: '缺少管理写入标记' }, 403)
+  }
+  const adminSecret = env.ADMIN_SIGN_KEY
+  if (!adminSecret) return json({ ok: false, reason: '管理密钥未配置，写入面关闭' }, 503)
+  const expected = await hmacBase64(adminSecret, request.url)
+  const provided = request.headers.get(HEADER_SIGNATURE) || ''
+  if (!constantTimeEqual(expected, provided)) {
+    return json({ ok: false, reason: '管理签名不符' }, 401)
+  }
+  let packet
+  try {
+    packet = JSON.parse(rawBody || '')
+  } catch {
+    return json({ ok: false, reason: '指令包不是合法 JSON' }, 400)
+  }
+  const fieldsOk = (packet.version === 1 || packet.version === 2) &&
+    typeof packet.nonce === 'string' && packet.nonce.length > 0 &&
+    typeof packet.timestamp === 'number' && packet.timestamp > 0 &&
+    typeof packet.seq === 'number' && packet.seq >= 0 &&
+    typeof packet.signature === 'string' && packet.signature.length > 0 &&
+    typeof packet.payload === 'object' && packet.payload !== null
+  if (!fieldsOk) return json({ ok: false, reason: '指令包字段不齐（version/nonce/timestamp/seq/payload/signature）' }, 400)
+  if (!env.PACKS) return json({ ok: false, reason: 'KV 未绑定' }, 503)
+  await env.PACKS.put('instructions/latest', rawBody)
+  let woke = false
+  if (env.NTFY_TOPIC) {
+    try {
+      const r = await fetch(`https://ntfy.sh/${env.NTFY_TOPIC}`, {
+        method: 'POST',
+        body: 'anshou-instruction',
+        headers: { Title: 'anshou', Tags: 'bell' },
+      })
+      woke = r.ok
+    } catch { woke = false }
+  }
+  return json({ ok: true, seq: packet.seq, woke })
 }
 
 /** /report 契约：客户端 HttpsUploader.submit() POST 到配置的 URL 本身，另留 /report 别名 */
@@ -168,6 +222,7 @@ export function createApp() {
       const { pathname, rawBody } = guard
       if (request.method === 'GET' && pathname.startsWith('/hotupdate/manifest/')) return getManifest(request, env, pathname)
       if (request.method === 'GET' && pathname.startsWith('/hotupdate/package/')) return getPackage(request, env, pathname)
+      if (request.method === 'PUT' && pathname === '/instructions/latest') return putInstructions(request, env, rawBody)
       if (request.method === 'GET' && pathname === '/instructions/latest') return getInstructions(request, env)
       if (request.method === 'GET' && pathname === '/fallback/mail') return fallbackStatus(env, 'mail')
       if (request.method === 'GET' && pathname === '/wake/ntfy') return fallbackStatus(env, 'ntfy')

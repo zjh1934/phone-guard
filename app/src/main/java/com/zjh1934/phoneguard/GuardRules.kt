@@ -139,7 +139,8 @@ object GuardRules {
         val s = read(context)
         val minutes = todayMinutes(context)
         val focus = inFocusWindow(s)
-        val exempt = PrivilegePass.isExempt(context)
+        // v0.2.0：琳琳远程审批放行与口令匣豁免同级，任一生效即豁免
+        val exempt = PrivilegePass.isExempt(context) || CommandPacket.unlockActive(context)
         val limitReached = minutes != null && minutes >= s.dailyLimitMinutes
         return Decision(
             intercepting = s.interceptEnabled && !exempt &&
@@ -162,6 +163,8 @@ object GuardRules {
         )
         return when {
             !s.interceptEnabled -> "拦截开关已关，安守只统计不拦"
+            exempt && CommandPacket.unlockActive(context) && !PrivilegePass.isExempt(context) ->
+                "琳琳已批准放行，暂时不拦"
             exempt -> "口令匣豁免中（$scope），暂时不拦"
             s.mode == MODE_FOCUS -> "专注模式下，娱乐应用一打开就拦"
             focus -> "现在是专注时段（${s.focusStartHour}:00–${s.focusEndHour}:00），娱乐应用一打开就拦"
@@ -178,6 +181,8 @@ object GuardRules {
     fun interceptAllowed(context: Context): Boolean {
         val s = read(context)
         if (!s.interceptEnabled) return false
+        // v0.2.0：琳琳远程审批放行窗口内不拦（与 evaluate 的豁免口径一致）
+        if (CommandPacket.unlockActive(context)) return false
         if (s.mode == MODE_FOCUS || inFocusWindow(s)) return true
         val minutes = todayMinutes(context) ?: return false
         return minutes >= s.dailyLimitMinutes

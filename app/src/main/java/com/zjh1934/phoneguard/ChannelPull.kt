@@ -6,11 +6,14 @@ import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
 /**
- * 指令通道客户端骨架（v0.1.16）：按可配置地址预埋，接到既有固定 00:05 闹钟上。
+ * 指令通道客户端（v0.1.16 骨架，v0.2.0 接通）：按可配置地址拉取签名指令包，
+ * 接到既有固定 00:05 闹钟、App 打开与蓝球上报后三处触发。
  *
- * 口径：地址集中在 ChannelConfig 一处，默认未配置态；未配置时**跳过并写守护日志**，
- * 不报错、不崩、不降级为不验签通过。地址下发后才有真实 HTTPS 闭环，本轮不解析响应体、
- * 不写规则、不改任何本地状态，绝不假装服务端已打通。
+ * 口径：地址集中在 ChannelConfig 一处；未配置时**跳过并写守护日志**，
+ * 不报错、不崩、不降级为不验签通过。v0.2.0 起解析响应体：响应即指令包 JSON
+ * （v1 扁平 / v2 一包多段），交 CommandPacket.applyFromNetwork 验签落地；
+ * 服务端空态（seq=0、无 instructions 字段的占位 JSON）识别为「暂无新指令」直接跳过，
+ * 绝不把占位体喂给验签。旧 seq 由 CommandPacket 的 seq 单调规则天然拒绝，重复拉取无副作用。
  *
  * 沿用 OkHttp 4.12.0（Apache-2.0）与热更新同一套 TLS/超时/禁重定向口径，不另起网络层。
  */
@@ -41,10 +44,26 @@ object InstructionChannel {
                 .get()
                 .build()
             httpClient.newCall(request).execute().use { response ->
-                // 骨架：只记响应码与守护日志，响应体解析 / 验签 / 规则落地待服务端下发后接入
-                val text = "指令通道：HTTPS 响应码 ${response.code}，响应体解析待服务端下发后接入"
-                LocalLog.write(context, LocalLog.Layer.GUARD, text)
-                text
+                if (!response.isSuccessful) {
+                    val text = "指令通道：HTTPS 响应码 ${response.code}，本轮不落地"
+                    LocalLog.write(context, LocalLog.Layer.GUARD, text)
+                    return@use text
+                }
+                val body = response.body?.string().orEmpty()
+                if (body.isBlank()) {
+                    val text = "指令通道：响应为空，暂无新指令"
+                    LocalLog.write(context, LocalLog.Layer.GUARD, text)
+                    return@use text
+                }
+                // 服务端空态占位：{"schema": "...", "seq": 0, "instructions": []}——不是签名包，识别后跳过
+                val probe = runCatching { org.json.JSONObject(body) }.getOrNull()
+                if (probe != null && probe.has("instructions") && !probe.has("signature")) {
+                    val text = "指令通道：服务端暂无已签发指令"
+                    LocalLog.write(context, LocalLog.Layer.GUARD, text)
+                    return@use text
+                }
+                val result = CommandPacket.applyFromNetwork(context, body)
+                "指令通道：${if (result.ok) "已落地" else "已拒绝"} · ${result.message}"
             }
         }.getOrElse {
             val text = "指令通道拉取失败：${it.javaClass.simpleName}（已记守护日志，不影响守护链路）"

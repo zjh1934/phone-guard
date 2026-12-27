@@ -1,8 +1,9 @@
-# 安守 签名指令包格式（v0.1.6 预留）
+# 安守 签名指令包格式（v0.1.6 起，v0.2.0 扩 v2 并接通网络下发）
 
-本轮只支持**本地文件导入**：我的页「导入指令包」→ 系统文件选择器选 `.json` → 端侧验签后执行。网络下发通道未接通，示例包在 `docs/examples/command-packet-v0.1.6.json`。
+两种到达方式共用同一验签落地口径：**本地文件导入**（我的页「导入指令包」选 `.json`）与**网络拉取**（指令通道 `GET /instructions/latest`，v0.2.0 起端侧解析响应体并落地）。v1 格式见 §1–5；v2（一包多段）见 §6。
 
 > v0.1.11 起另有**统一热更新**通道（`docs/HOT_UPDATE.md`）：规则包 / 媒体包 / 台词包走下载→验签→解压→切换→失败回滚，与本文的指令包是两套独立格式；两者共用 APK 内置 RSA 验签公钥 `assets/anshou_public_key.pem` 这一信任根，但签名串、版本号口径与端点互不相同。
+> **信任根换代（v0.2.0）**：原 root-01 私钥遗失，v0.2.0 起换 root-02 密钥对：新公钥随壳替换 `assets/anshou_public_key.pem`，热更新 manifest 的 `key_id` 同步改为 `anshou-root-02`；root-01 签发的旧包（含 v0.1.6 示例指令包与 v0.1.16 示例媒体包）在新壳上验签不再通过，示例包已用 root-02 重新签发。
 
 ## 1. 包结构
 
@@ -75,4 +76,61 @@
 
 ## 5. 示例包验收
 
-导入 `docs/examples/command-packet-v0.1.6.json` 后：阈值变为 45 分钟、补充调整名单新增 `com.example.demo`；再到管控页「规则」看当前拦截状态的人话说明，指令页能看到导入记录。示例包签名由沙盒外置私钥生成，私钥未进仓库、未回显。
+导入 `docs/examples/command-packet-v0.1.6.json` 后：阈值变为 45 分钟、补充调整名单新增 `com.example.demo`；再到管控页「规则」看当前拦截状态的人话说明，指令页能看到导入记录。示例包签名由沙盒外置私钥生成，私钥未进仓库、未回显（v0.2.0 起为 root-02 重新签发）。
+
+## 6. v2：一包多段（v0.2.0，网络下发主格式）
+
+设计总纲见 `docs/HOT_UPDATE_ROADMAP.md` §3。外层信封与 v1 同形（`version` 改为 `2`），`payload` 由扁平规则字段改为**段对象**，每段可选、缺省跳过：
+
+```json
+{
+  "version": 2,
+  "nonce": "linlin-随机串",
+  "timestamp": 1798340820349,
+  "seq": 42,
+  "payload": {
+    "rules": { "mode": "DAILY", "daily_limit_minutes": 60, "entertainment_add": [] },
+    "message": { "message_id": "m-001", "kind": "words", "text": "……", "sent_at": "2026-12-27 22:00" },
+    "passcodes": ["口令行1", "口令行2"],
+    "unlock_decision": { "request_id": "r-001", "approved": true, "minutes": 30, "note": "……" },
+    "actions": [ { "type": "open_app", "package": "com.example", "label": "打开示例" } ],
+    "wake_after_seconds": 0
+  },
+  "signature": "base64(RSA-SHA256 签名)"
+}
+```
+
+### 6.1 段语义与端侧落地
+
+| 段 | 落地 | 失败口径 |
+|---|---|---|
+| `rules` | 字段与 v1 payload 白名单完全一致 → `GuardRules.applyCommand` + 娱乐名单增删 | 整段失败只记该段 |
+| `message` | `LinlinWords.applyDownlink`：写留言、置未读（蓝球粉点）；`kind` ∈ `words`（留言）/ `diary`（守护日记）/ `reply`（回复，同时清「等琳琳回应」态） | text 为空跳过 |
+| `passcodes` | 逐行走 `PasscodeVault.importText` 同一解析（格式 + 防伪校验 + 去重），回执报入匣/重复/无效计数 | 防伪不过的行跳过计数 |
+| `unlock_decision` | 批准且 minutes>0 → 写放行截止时刻，`GuardRules` 豁免口径与口令匣同级；拒绝 → 存附言供界面展示；两种都清等待态 | — |
+| `actions` | L3 脚本编排：本版**只记账进时间线、暂不执行**，等 `ActionRunner` 落地后开启执行 | — |
+| `wake_after_seconds` | 本版仅记录，定时拉取节奏不变 | — |
+
+逐段落地互不阻塞；落地完成后经 `/report` 上报一条 `instruction_receipt`（seq + 逐段人话结果）。
+
+### 6.2 v2 规范化签名串（canonical v2）
+
+```
+2|nonce|timestamp|seq|rules段|message_id|口令摘要|审批摘要|动作摘要
+```
+
+- rules 段 = `mode|daily_limit_minutes|focus_start_hour|focus_end_hour|intercept_enabled|add(sorted,comma)|remove(sorted,comma)`（与 v1 同字段口径，缺省空串；段缺省时整段为空串）
+- message_id = `message.message_id`（段缺省为空串）
+- 口令摘要 = 口令行排序后以换行连接的 SHA-256 hex（无口令行为空串）
+- 审批摘要 = `request_id:approved:minutes`（approved 为 `true`/`false`）
+- 动作摘要 = 各步 `type` 按原顺序逗号连接（顺序敏感，不排序）
+
+签发端实现：琳琳沙盒 `~/workspace/anshou-issuer/issue.py`（与端侧 `CommandPacket.canonicalV2` 逐字对齐，改一处必须同改另一处并过示例包自检）。
+
+### 6.3 防重放与时间窗（v2 沿用 v1 机制，窗口分来源）
+
+nonce 去重（100 条）+ seq 单调 + 时间戳窗口：**网络来源 24 小时**、本地文件导入 365 天。验签通过后才推进 seq/nonce 状态。服务端空态占位（`{"schema": "...", "seq": 0, "instructions": []}`，无 `signature` 字段）由端侧识别为「暂无新指令」跳过，不喂验签。
+
+### 6.4 服务端写入面
+
+`PUT /instructions/latest`：只接受 `X-Anshou-Admin: 1` + 以独立管理密钥 `ADMIN_SIGN_KEY` 对**请求 URL** 计算的 HMAC（设备侧 `REPORT_SIGN_KEY` 只有读权限）；Worker 做结构校验后写 KV `instructions/latest`，并向 ntfy 主题发空唤醒信号（只唤醒不传内容，未配置则跳过）。

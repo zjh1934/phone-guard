@@ -30,7 +30,7 @@ from PIL import Image, ImageDraw
 SCHEMA = "anshou.media.v1"
 TYPE = "media"
 VERSION = 1
-KEY_ID = "hotupdate-signing-01"
+KEY_ID = "anshou-root-02"
 TTL_HOURS = 87600  # 10 年，避免示例包过期；正式下发由服务端定 ttl
 
 
