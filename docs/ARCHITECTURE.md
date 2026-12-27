@@ -61,6 +61,7 @@
 - **指令全签名**：指令体连同 `nonce` / 时间戳 / 序列号 / 规则版本一起签名；端侧先验签再执行。
 - 重放防护：nonce 去重 + 时间戳窗口 + 序列号单调。
 - 验签失败：拒绝执行、记录审计事件、回报拒绝原因，不降级为不验签执行。
+- **v0.1.17 代码落地**：`server/worker/` 已实现与客户端 `/config` `/pack` `/report` 契约对齐的 Worker 中继（通道 HMAC、schema 头、Omaha 三段式端点、边缘归档），契约自检接入 CI，部署文档见 `docs/SERVER_DEPLOY.md`；Cloudflare 地址待总工下发，真实闭环与邮件兜底 / ntfy 真实账号本轮未接，接口预埋见 `docs/CHANNEL_PROTOCOL.md`。
 
 ### 1.3 邮件兜底
 

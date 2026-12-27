@@ -14,6 +14,9 @@ import javax.crypto.spec.SecretKeySpec
  *
  * 地址与密钥只存设备私有 SharedPreferences(channel_config)，不进仓库、不进日志、
  * 不进界面回显、不进回传 JSON 与任何 Release 说明。
+ *
+ * v0.1.17 服务端对齐：下列端点常量与 server/worker/src/index.js 的路由逐一对齐
+ * （/config /pack /report 三类契约的映射表见 docs/SERVER_DEPLOY.md），本轮只抽常量不改行为。
  */
 object ChannelConfig {
 
@@ -25,6 +28,11 @@ object ChannelConfig {
     const val SCHEMA_REPORT = "anshou.report.v1"
     const val SCHEMA_HOT_UPDATE = "anshou.hotupdate.v1"
     const val SCHEMA_INSTRUCTION = "anshou.instruction.v1"
+
+    /** 与 Worker 路由常量对齐，契约表与签名体口径见 docs/SERVER_DEPLOY.md §1 */
+    private const val PATH_INSTRUCTIONS = "/instructions/latest"
+    private const val PATH_MANIFEST = "/hotupdate/manifest/"
+    private const val PATH_PACKAGE = "/hotupdate/package/"
 
     fun prefs(context: Context) =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -69,13 +77,13 @@ object ChannelConfig {
 
     /** 指令通道骨架：定时拉取入口（地址下发后才会有响应，本轮不解析响应体） */
     fun instructionEndpoint(context: Context): String =
-        url(context).trimEnd('/') + "/instructions/latest"
+        url(context).trimEnd('/') + PATH_INSTRUCTIONS
 
     /** 热更新 manifest（Omaha Update Check）：服务端待下发，客户端按同一基址预埋 */
     fun hotUpdateManifestUrl(base: String, type: String): String =
-        base.trimEnd('/') + "/hotupdate/manifest/" + type
+        base.trimEnd('/') + PATH_MANIFEST + type
 
     /** 热更新包体（Omaha Download）：按 sha256 寻址 */
     fun hotUpdatePackageUrl(base: String, sha256: String): String =
-        base.trimEnd('/') + "/hotupdate/package/" + sha256
+        base.trimEnd('/') + PATH_PACKAGE + sha256
 }

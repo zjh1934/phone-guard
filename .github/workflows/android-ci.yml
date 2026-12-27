@@ -63,6 +63,11 @@ jobs:
               | head -40 | sed 's/^/::error::/' || true
           fi
 
+      - name: Worker contract self-test
+        # M16：服务端 /config /pack /report 契约自检（正常/验签失败/版本未变/包缺失）
+        # 只用 Node 内置模块与仓库真件，不访问 npm registry、不需要 Cloudflare 账号
+        run: node server/worker/scripts/contract_test.mjs
+
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
         with:

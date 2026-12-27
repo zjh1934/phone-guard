@@ -16,6 +16,8 @@ phone-guard/
 ├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长、HMAC 强校验段、页面行为与验收
 ├── docs/INTERCEPT_MEDIA.md        拦截页媒体分层、六条台词与视频位、媒体包同名覆盖与下发接口
 ├── docs/HOT_UPDATE.md            三类包统一热更新：借鉴开源方案（§0）/包格式/版本号/清单/Canonical JSON/下发端点/回滚
+├── docs/SERVER_DEPLOY.md         v0.1.17 Worker 部署：/config /pack /report 契约映射、变量名（不写真值）、部署步骤、自检与 CI 接入
+├── docs/CHANNEL_PROTOCOL.md      v0.1.17 邮件兜底 / ntfy 唤醒接口预埋：预留字段、状态口径、不接真实账号
 ├── docs/PERMISSIONS.md           权限全要集中页（v0.1.15）：九项状态来源、官方/XXPermissions 交互口径、HyperOS 人话路径
 ├── docs/PERMISSIONS.md §五       第 25 项接口实测结论（v0.1.16）：Shizuku/AOSP/小米私有接口逐一核验、降级口径与来源
 ├── docs/examples/command-packet-v0.1.6.json  可导入验收的示例指令包（真实 RSA 签名）
@@ -24,11 +26,16 @@ phone-guard/
 ├── docs/examples/anshou-media-v0.1.16.zip.sha256 / .manifest.json  包体摘要与端点形态 manifest（含真实 package_sha256）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
 ├── .gitignore                     Android/Gradle 忽略项 + 签名材料/Python 缓存/私钥防护
-├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release + v0.1.9 截图撞图核实 + KVM 模拟器五页截图 + 第 25 项接口实测（三个 job）
+├── .github/workflows/android-ci.yml  CI：debug APK + Worker 契约自检 + 签名 release APK + 自动 Release + v0.1.9 截图撞图核实 + KVM 模拟器五页截图 + 第 25 项接口实测（三个 job）
 ├── scripts/capture_screenshots.sh CI 模拟器内装 APK、切四页、force-stop 重截拦截页、五图 sha256 自检
 ├── scripts/build_sample_media_pack.py  生成示例媒体包（私钥经 --key 外置传入，不进仓库）
 ├── scripts/verify_sample_media_pack.py 以 verifyStage() 同口径离线复核示例包签名/清单/Zip Slip/摘要
 ├── scripts/probe_autostart.sh        第 25 项 CI 接口实测：在官方模拟器逐条试接口并输出 item25 notice
+├── server/worker/                  v0.1.17 Cloudflare Worker 中继（零运行时依赖的官方模块 Worker 范式）
+│   ├── src/index.js               createApp().fetch 入口：通道 HMAC/schema 校验、manifest / pack / 指令 / report / 兜底预埋路由
+│   ├── wrangler.toml              name/main/compatibility_date、PACKS 绑定占位 id、secret 名称注释（不写真值）
+│   ├── package.json               仅 wrangler 为 devDependency；npm test = node scripts/contract_test.mjs
+│   └── scripts/contract_test.mjs  四场景契约自检（正常 / 验签失败 / 版本未变 / 包缺失），用仓库真件与 Node 内置模块
 ├── settings.gradle.kts             插件仓库、依赖仓库、模块包含（:app）
 ├── build.gradle.kts                根构建：AGP 8.6.1 / Kotlin 2.0.20（apply false）
 ├── gradle.properties               Gradle JVM 参数、AndroidX 开关
@@ -305,7 +312,7 @@ app/
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.16`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.17`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除**；**我的页各项改带返回的独立二级页**，底部抽屉只留给长按菜单信息与名单补充调整弹窗。
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
@@ -319,7 +326,7 @@ app/
 
 `push/PR → main` 或 `workflow_dispatch`；`permissions: contents: write`（打 tag 与发 Release 需要）；`concurrency: phone-guard-ci-${{ github.ref }}`（`cancel-in-progress: false`，串行化同分支运行，避免两个发版 job 争抢同一版本 tag）。
 
-1. **job `build-debug-apk`**：`actions/checkout@v4` → `setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `setup-gradle@v4` → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`）→ 成功上传 `phone-guard-debug-apk`；失败上传 `ci-build-log` 并把关键错误行转成 check-run annotations。
+1. **job `build-debug-apk`**：`actions/checkout@v4` → `setup-java@v4`(17) → 接受 licenses + runner 预置 `sdkmanager` 装 platform 35 / build-tools 34+35 → `setup-gradle@v4` → `bash ./gradlew --no-daemon --stacktrace assembleDebug`（`set -o pipefail` + `tee build.log`）→ v0.1.17 起新增 `Worker contract self-test`（`node server/worker/scripts/contract_test.mjs`，只用 Node 内置模块与仓库真件，无需 npm registry / Cloudflare 账号，四场景 12 项断言，不过则后续 job 按依赖跳过）→ 成功上传 `phone-guard-debug-apk`；失败上传 `ci-build-log` 并把关键错误行转成 check-run annotations。
 2. **job `release`**（`needs` 上一 job，且**仅 push 且 commit message 含 `[release]`**，输出 `version`）：全量 checkout → JDK / SDK / Gradle 同上 → 校验四个签名 Secrets 齐备 → 在 `$RUNNER_TEMP` 还原 keystore → 从已有 `v0.*` tag 计算下一版本号（首个 `v0.1.0`，之后补丁位 +1）→ `assembleRelease`（注入 versionCode/versionName）→ `apksigner verify --print-certs` → 用 `-PreleaseVersionCode=2` 再出一版并比对两版证书 SHA-256 与包名（同签名同包名静态验证）→ 复制为 `phone-guard-vX.Y.Z.apk` → `git tag` + push → `softprops/action-gh-release@v2` 以 `docs/RELEASE_NOTES.md` 为正文上传 APK；失败上传 `ci-release-build-log` + 错误注解。
 3. **job `emulator-screenshots`**（`needs: release`、同一 `[release]` 条件、读 `needs.release.outputs.version`）：checkout → JDK 17 → udev 放行 `/dev/kvm` → `gh release download` 取本版 APK → `reactivecircus/android-emulator-runner@v2`（api-level 35 / google_apis / x86_64 / pixel_5 / 关动画）运行 `scripts/capture_screenshots.sh <版本>`：装 APK、启动 MainActivity、`uiautomator dump` 定位四个页签文字（取 y 最大者避开顶部标题）、`input tap` 切页、`screencap` + `adb pull` 输出 `screenshots/anshou-<版本>-{status,control,instructions,mine}.png`（取不到层级时按 `wm size` 与布局 16/24/56/12dp 推算坐标）；再 `am force-stop` 清掉既有 task，以 `am start -n .../.MainActivity --ez ci_preview_intercept true` 经应用内入口拉起非导出拦截页，**force-stop 后重截一次**（v0.1.10），截第五张 `anshou-<版本>-intercept.png`；脚本末尾做五图完整性自检（均非空、逐张 sha256、断言 `intercept != mine`）。job 内另有 `Verify v0.1.9 five-page screenshots are distinct` 步骤下载 v0.1.9 五页附件做 sha256 撞图核实并输出 notice。→ 上传 artifact `phone-guard-<版本>-screenshots` → `gh release upload` 把五张图挂到 Release 附件。v0.1.16 起同一 `script` 在五图自检后另跑 `scripts/probe_autostart.sh`，逐条试第 25 项相关接口并输出 `::notice::item25 …`（AOSP 镜像，只作接口存在性/权限边界依据，不冒充 HyperOS 真机读数）。该 job 在 release 之后独立运行，失败不影响 APK 与 Release。
 
@@ -343,6 +350,15 @@ app/
 - **示例媒体包与脚本**：`docs/examples/anshou-media-v0.1.16.zip`（+ `.zip.sha256`、端点形态 `.manifest.json`）、`scripts/build_sample_media_pack.py`（私钥经 `--key` 外置传入）、`scripts/verify_sample_media_pack.py`（与 `verifyStage()` 同口径 Canonical JSON 复核）。
 - **通道配置集中与预埋**：新增 `ChannelConfig.kt`（地址/密钥/签名头常量/四个端点拼接/`configured()`/`status()`，默认未配置）、`ChannelPull.kt`（`InstructionChannel` GET 骨架 + `ChannelPull.onDailyAlarm()`）；`HttpsUploader` 与 `HotUpdate` 改读 `ChannelConfig`（旧 `KEY_URL`/`KEY_SIGN_KEY` 常量保留别名），`ReportReceiver` 在 `exportScheduled()` 后调 `ChannelPull.onDailyAlarm()` 再重排 00:05 闹钟；地址未配置时跳过并写守护日志，不报错不崩、不降级为不验签通过。
 - **借鉴来源补充（仅借鉴机制，未引入新依赖或素材）**：Shizuku 官方 `pingBinder()` / `getUid()` / `checkSelfPermission()` / `isPreV11()` 与 `ShizukuBinderWrapper` 身份边界、小米开发者平台「自启动」与 HyperOS 自启动原则、AOSP `AppOpsManager` / `dumpsys` / `content` 命令与 Android 官方后台优化文档、`RikkaApps/AppOps` / `MuntashirAkon/AppManager` / `Thanox` / `Canta` / `awesome-shizuku` / `Vendetta26/MIUI-autostart` 的能力边界核验；OkHttp/Okio 沿用 M13 既有依赖。逐项依据见 `docs/PERMISSIONS.md` §五与 `docs/HOT_UPDATE.md` §6。
+
+## v0.1.17 结构变化（服务端通道中继 / M16）
+
+- **新增 `server/worker/`**：`src/index.js`（`createApp().fetch(request, env)` 官方模块 Worker 入口；channelGuard 的 HMAC/schema/常量时间比较；manifest / pack / 指令 / report 与 `/fallback/mail` `/wake/ntfy` 预埋路由）、`wrangler.toml`、`package.json`、`scripts/contract_test.mjs`。零运行时依赖：本地半成品曾依赖 hono，但本沙盒 npm registry 403 且 node_modules 不完整，故改为 Cloudflare 官方 `workers-examples` / `wrangler` templates 的 ES module Worker 范式，契约自检、CI 与边缘运行共用同一份代码。
+- **契约对齐**：端点、签名体（GET=完整 URL 字符串 / POST=JSON body 原文）、`X-Anshou-Signature` 的 `Base64(HmacSHA256)`、`X-Anshou-Schema` 逐端点取值、验签分层（通道 HMAC 在 Worker、manifest 的 RSA-SHA256+Canonical JSON 在端侧）、KV 键名口径全部按 `ChannelConfig.kt` / `HotUpdate.kt` / `ChannelUpload.kt` 与 `docs/HOT_UPDATE.md` §5，映射表见 `docs/SERVER_DEPLOY.md` §1，不发明新路径。
+- **文档**：新增 `docs/SERVER_DEPLOY.md`（借鉴来源 §0、契约映射、变量名、部署步骤、可复现自检与实测输出、CI 接入）、`docs/CHANNEL_PROTOCOL.md`（邮件兜底 / ntfy 预埋字段与状态口径）；`docs/HOT_UPDATE.md` §6、`docs/ARCHITECTURE.md` §1.2、`README.md` 轮次表、`docs/RELEASE_NOTES.md` 同步。
+- **CI**：`build-debug-apk` job 加 `Worker contract self-test` 步骤，三 job 结构不变；自检覆盖正常 / 验签失败 / 版本未变 / 包缺失四场景。
+- **客户端最小对齐**：`ChannelConfig.kt` 抽 `PATH_INSTRUCTIONS` / `PATH_MANIFEST` / `PATH_PACKAGE` 三个常量与 Worker 路由逐一对应并补契约注释，行为不变（默认未配置、只认 https、缺地址跳过且不降级为不验签通过）。
+- **借鉴来源补充**（仅借鉴机制与官方范式，未引入新第三方运行时依赖）：Cloudflare 官方 `workers-examples`（MIT）/ `workers-sdk` wrangler templates、Cloudflare 官方 Web Crypto HMAC/SHA-256 与 KV / `wrangler secret` 文档、Node 官方 `node:crypto` / `node:assert`；Omaha / TUF / Canonical JSON 沿用 M13 既有口径。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

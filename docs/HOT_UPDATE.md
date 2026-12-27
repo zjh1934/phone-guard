@@ -146,4 +146,6 @@
 - **本地导入验收**：「我的 → 导入媒体包」经 SAF 选 zip → `HotUpdate.importMediaZip()` → `applyLocalZip(Uri)` 流式落盘（64KB 缓冲，媒体包几十 MB 不进内存）→ 同一 `applyZip` 状态机。新增 `docs/examples/anshou-media-v0.1.16.zip`（六条短静音 mp3 + 形象 png + 形象 mp4，本工程自产素材）、`.zip.sha256` 与 `anshou-media-v0.1.16.manifest.json`（端点形态，含真实 `package_sha256` 与独立签名）。签名私钥只在沙盒外置路径，经 `scripts/build_sample_media_pack.py --key` 传入，**不进仓库、不回显**；`scripts/verify_sample_media_pack.py` 用与 `verifyStage()` 同口径的 Canonical JSON 复核 RSA 验签、有效期、版本、逐文件 sha256/size、Zip Slip 与 sidecar 摘要。
 - **包内 manifest 的 `package_sha256` 为空串**：本地导入入口不校验该字段，完整性由签名 + `files[]` 保证；网络路径的 `package_sha256` 来自 `{base}/hotupdate/manifest/{type}` 返回的**端点形态 manifest**，既是 `/hotupdate/package/{sha256}` 的寻址摘要，也是下载后 `sha256Hex(zip)` 的比对值。两者不混用，避免「包内 manifest 含自身容器摘要」的自指矛盾。服务端端点待总工下发地址后接入，本轮不假装已打通。
 
-**仍未做**：服务端三个端点（Cloudflare 地址待哥哥注册 / 总工下发）、真实 HTTPS 上报与指令闭环、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务（各自独立回滚）、听本中继网络闭环。自动定时拉取的**客户端骨架**已在 v0.1.16 接到 00:05 闹钟（`ChannelPull.onDailyAlarm()`），地址未配置时只写守护日志并跳过。
+**v0.1.17 服务端代码落地**：`server/worker/src/index.js` 已按本节端点表实现三个服务端契约（`/config` 的 manifest 与指令、`/pack` 的包体、`/report` 的回传），通道 HMAC、schema 头与签名体口径与客户端逐一对齐，映射表和自检见 `docs/SERVER_DEPLOY.md`；`build-debug-apk` job 新增 Worker 契约自检，四场景（正常 / 验签失败 / 版本未变 / 包缺失）防漂移。**Cloudflare 地址仍待哥哥注册 / 总工下发，真实 HTTPS 上报与指令闭环本轮未验**，端侧保持未配置降级。
+
+**仍未做**：真实部署与 HTTPS 闭环验收、TUF 完整角色分工与门限签名、URL 多镜像回退、三类包跨包事务（各自独立回滚）、听本中继网络闭环。自动定时拉取的**客户端骨架**已在 v0.1.16 接到 00:05 闹钟（`ChannelPull.onDailyAlarm()`），地址未配置时只写守护日志并跳过。
