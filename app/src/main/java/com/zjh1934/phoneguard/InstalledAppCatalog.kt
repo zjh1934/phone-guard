@@ -140,7 +140,8 @@ object InstalledAppCatalog {
         val report = buildReport(context, entries, auto)
         val dir = File(context.filesDir, "catalog").apply { mkdirs() }
         File(dir, "installed-apps.txt").writeText(report)
-        val digest = report.hashCode().toString()
+        // v0.1.15：摘要不能含生成时间戳，否则每次 refresh 都"变化"、日志刷屏并重复写待回传文件
+        val digest = stableDigest(context, entries, auto)
         if (prefs.getString(KEY_DIGEST, "") != digest) {
             prefs.edit().putString(KEY_DIGEST, digest).apply()
             LocalLog.write(
@@ -154,6 +155,15 @@ object InstalledAppCatalog {
         return auto
     }
 
+    /** 稳定摘要：只由已装清单、自动识别结果与排除名单决定，与生成时间无关 */
+    private fun stableDigest(context: Context, entries: List<Entry>, auto: Set<String>): String = buildString {
+        entries.forEach {
+            append(it.pkg).append('\t').append(it.label).append('\t').append(it.category).append('\n')
+        }
+        append("AUTO|").append(auto.sorted().joinToString(",")).append('\n')
+        append("EXCLUDED|").append(exclusions(context).sorted().joinToString(","))
+    }.hashCode().toString()
+
     /** 清单文本：一行一个应用，标注分类与是否默认管控，供日志/回传共用 */
     fun buildReport(context: Context, entries: List<Entry> = scan(context), auto: Set<String> = autoDetected(context, entries)): String {
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(Date())
@@ -164,10 +174,11 @@ object InstalledAppCatalog {
         sb.append("排除通道：用户/下发排除名单 ").append(exclusions(context).size)
             .append(" 项，另有内置易误伤关键词排除\n")
         sb.append("已安装：").append(entries.size).append(" 项，默认管控：").append(auto.size).append(" 项\n\n")
+        val excluded = exclusions(context)
         entries.forEach { e ->
             val state = when {
                 e.pkg in auto -> "默认管控"
-                e.pkg in exclusions(context) -> "已排除"
+                e.pkg in excluded -> "已排除"
                 else -> "不管控"
             }
             sb.append(e.pkg).append('\t').append(e.label).append('\t').append(e.category)

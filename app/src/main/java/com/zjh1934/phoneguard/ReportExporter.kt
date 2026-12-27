@@ -1,5 +1,6 @@
 package com.zjh1934.phoneguard
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -27,8 +28,9 @@ object ReportExporter {
 
     private const val DOWNLOAD_FOLDER = "安守回传"
 
-    private val stampFmt = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA)
-    private val isoTmp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.CHINA)
+    // SimpleDateFormat 非线程安全：改为每次局部创建（v0.1.15）
+    private fun stampFmt(): SimpleDateFormat = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.CHINA)
+    private fun isoTmp(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZ", Locale.CHINA)
 
     data class ExportResult(val file: File, val downloadUri: Uri?, val uploaded: Boolean)
 
@@ -43,7 +45,7 @@ object ReportExporter {
         val root = JSONObject()
         root.put("schema", "anshou.report.v1")
         root.put("version", BuildConfig.VERSION_NAME)
-        root.put("generated_at", isoTmp.format(Date()))
+        root.put("generated_at", isoTmp().format(Date()))
         root.put("package_name", context.packageName)
         root.put("app_name", context.getString(R.string.app_name))
 
@@ -63,7 +65,8 @@ object ReportExporter {
 
         root.put("today_usage_minutes", minutes ?: JSONObject.NULL)
         root.put("today_usage_text", if (minutes == null) "需要开启使用情况访问" else UsageStatsReader.format(minutes))
-        root.put("usage_permission_granted", minutes != null)
+        // v0.1.15 中优先级修复：真实权限状态，权限已开但 UsageEvents 读取失败也不误报为未授权
+        root.put("usage_permission_granted", SelfCheck.usageStatsGranted(context))
 
         root.put("rules", JSONObject().apply {
             put("mode", rules.mode)
@@ -106,7 +109,9 @@ object ReportExporter {
                 )
             }.getOrNull()
             main.post {
-                if (result != null) {
+                // v0.1.15：Activity 已结束时不再弹系统分享，也不把「文件已生成」误报成分享成功
+                val alive = context !is Activity || (!context.isFinishing && !context.isDestroyed)
+                if (result != null && alive) {
                     val uri = FileProvider.getUriForFile(
                         context, "${context.packageName}.fileprovider", result.file,
                     )
@@ -131,7 +136,7 @@ object ReportExporter {
     private fun exportOnly(context: Context): ExportResult {
         LocalLog.trim(context)
         val json = buildJson(context)
-        val stamp = stampFmt.format(Date())
+        val stamp = stampFmt().format(Date())
         val name = "anshou-report-$stamp.json"
         val dir = File(context.cacheDir, "export").apply { mkdirs() }
         val file = File(dir, name)
@@ -149,7 +154,7 @@ object ReportExporter {
     fun exportScheduled(context: Context): ExportResult {
         LocalLog.trim(context)
         val json = buildJson(context)
-        val name = "anshou-report-${stampFmt.format(Date())}.json"
+        val name = "anshou-report-${stampFmt().format(Date())}.json"
         val dir = File(context.cacheDir, "export").apply { mkdirs() }
         val file = File(dir, name)
         file.writeText(json)

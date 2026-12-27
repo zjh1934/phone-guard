@@ -26,7 +26,9 @@ object UsageStatsReader {
 
     /** @return 今日 0 点至当前的娱乐前台总分钟数；null 表示使用情况访问未授予 */
     fun todayEntertainmentMinutes(context: Context): Long? {
-        if (!SelfCheck.read(context).usageStatsGranted) return null
+        // v0.1.15：只读 AppOps，不再走 SelfCheck.read()（那会 ping Shizuku binder 并写存活状态，
+        // 而本函数在每个窗口事件的拦截判定链路上被调用）
+        if (!SelfCheck.usageStatsGranted(context)) return null
         return runCatching {
             val manager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
             val begin = Calendar.getInstance().apply {

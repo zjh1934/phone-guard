@@ -13,6 +13,12 @@
     <!-- 每日定时导出固定时刻闹钟：API 31+ 精确闹钟所需；不可用时端侧退回固定窗口 -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- 通知（Android 13+ 运行时权限）：权限全要页先弹系统授权框，拒绝后可去系统设置页 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 忽略电池优化引导：避免 HyperOS 熄屏后清理守护服务；只在权限全要页跳系统设置白名单 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- HTTPS 回传上报接口预留：地址由总工后续下发，本轮只落接口不联网闭环 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -58,6 +64,13 @@
         <!-- 设置二级页：我的页每项独立进入，带返回，不用底部弹出卡片 -->
         <activity
             android:name=".SettingsDetailActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.PhoneGuard" />
+
+        <!-- 权限全要集中页（v0.1.15）：九项权限一页收口，带返回，从「我的」进入 -->
+        <activity
+            android:name=".PermissionHubActivity"
             android:exported="false"
             android:label="@string/app_name"
             android:theme="@style/Theme.PhoneGuard" />

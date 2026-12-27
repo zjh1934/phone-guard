@@ -172,9 +172,10 @@ object InterceptMedia {
         if (!fixedAssetExists(context, line.audioFile)) return null
         val fd = runCatching { context.assets.openFd(assetPath) }.getOrNull()
         if (fd != null && fd.length > 0) return AudioSource(line.audioFile, fd, null)
-        // openFd 失败（资产被压缩）：先落到私有缓存再按路径播放
+        // openFd 失败（资产被压缩）：先落到私有缓存再按路径播放；已复制过直接复用，避免每次拦截重写
         val copy = File(context.cacheDir, "media/fixed/${line.audioFile}")
             .apply { parentFile?.mkdirs() }
+        if (copy.isFile && copy.length() > 0) return AudioSource(line.audioFile, null, copy.absolutePath)
         return runCatching {
             context.assets.open(assetPath).use { input -> copy.outputStream().use { input.copyTo(it) } }
             AudioSource(line.audioFile, null, copy.absolutePath)

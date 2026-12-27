@@ -11,7 +11,6 @@ import okio.sink
 import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.KeyFactory
 import java.security.Signature
@@ -121,7 +120,8 @@ object HotUpdate {
         OkHttpClient.Builder()
             .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            .callTimeout(TIMEOUT_MS * 2, TimeUnit.MILLISECONDS)
+            // 媒体包可能较大：总时长放宽到 3 分钟，单次读超时仍 10 秒（v0.1.15 中优先级修复）
+            .callTimeout(3, TimeUnit.MINUTES)
             .followRedirects(false)
             .followSslRedirects(false)
             .build()
@@ -271,8 +271,11 @@ object HotUpdate {
                 return stageFail(context, type, StageError.ROLLBACK, "已是最新 v${activeVersion(context, type)}，无需更新")
             }
             val zipUrl = packageUrl(base, remote.packageSha256)
-            val zip = httpGet(context, zipUrl, zipUrl)
+            // v0.1.15 高优先级修复：包体流式落盘，不再把整个 zip（媒体包可能几十 MB）读进 ByteArray
+            val zip = File(typeDir(context, type), "download.zip").apply { delete() }
+            httpGetToFile(context, zipUrl, zipUrl, zip)
             if (sha256Hex(zip) != remote.packageSha256.lowercase()) {
+                zip.delete()
                 return stageFail(context, type, StageError.DOWNLOAD_HASH, "包体 sha256 与 manifest 不符，已丢弃")
             }
             applyZip(context, type, zip)
@@ -289,22 +292,26 @@ object HotUpdate {
     }
 
     /** 本地导入验收入口：与网络下载共用验签 / 解压 / 切换 / 回滚全流程 */
-    fun applyLocalZip(context: Context, type: PackType, zip: ByteArray): ApplyResult =
-        applyZip(context, type, zip)
+    fun applyLocalZip(context: Context, type: PackType, zip: ByteArray): ApplyResult {
+        val file = File(typeDir(context, type), "local-import.zip").apply { delete() }
+        return runCatching {
+            file.writeBytes(zip)
+            applyZip(context, type, file)
+        }.getOrElse { ApplyResult(false, "本地包读取失败：${it.javaClass.simpleName}") }
+    }
 
     /**
      * Chromium ComponentUnpacker 状态机：Verify → Unzip → Install → Finish，
      * 任一步抛错即跳过后续并 Finish（清暂存、恢复 previous、写错误码与守护日志）。
      * 绝不把未验签的包切到 active。
      */
-    private fun applyZip(context: Context, type: PackType, zip: ByteArray): ApplyResult {
+    private fun applyZip(context: Context, type: PackType, zip: File): ApplyResult {
         val dir = typeDir(context, type)
-        val temp = File(dir, "staging.zip")
+        val temp = zip
         val active = activeDir(context, type)
         val previous = previousDir(context, type)
         var staging: File? = null
         return try {
-            temp.writeBytes(zip)
             // 预读 manifest 只为拿版本号以命名暂存目录；正式验签在 Verify 阶段对包内 manifest 做
             val head = readZipEntry(zip, MANIFEST_NAME)
                 ?: throw StageException(StageError.MANIFEST, "包内缺少 $MANIFEST_NAME")
@@ -373,9 +380,9 @@ object HotUpdate {
     private class StageException(val stage: StageError, message: String) : Exception(message)
 
     /** Unzip 阶段：Okio source/sink 流式拷贝；Zip Slip 修复用 canonicalPath 前缀校验 */
-    private fun unzipStage(zip: ByteArray, staging: File) {
+    private fun unzipStage(zip: File, staging: File) {
         val destRoot = staging.canonicalPath
-        ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
+        ZipInputStream(zip.inputStream()).use { zis ->
             while (true) {
                 val entry = zis.nextEntry ?: break
                 val name = entry.name
@@ -424,7 +431,8 @@ object HotUpdate {
             }
             val f = File(staging, e.name)
             if (!f.isFile) throw StageException(StageError.MANIFEST, "清单文件缺失：${e.name}")
-            if (sha256Hex(f.readBytes()) != e.sha256.lowercase()) {
+            // 流式哈希：媒体包视频可能几十 MB，绝不把整个文件 readBytes() 读进内存
+            if (sha256Hex(f) != e.sha256.lowercase()) {
                 throw StageException(StageError.DOWNLOAD_HASH, "清单校验失败：${e.name}")
             }
             if (e.size > 0 && f.length() != e.size) {
@@ -466,9 +474,17 @@ object HotUpdate {
             return ApplyResult(false, "上一版恢复失败，已还原现场")
         }
         setVersion(context, type, target, 0)
-        failed.deleteRecursively()
         val effect = runCatching { applyEffects(context, type, target) }
             .getOrElse { ApplyResult(false, it.message ?: "回滚生效失败") }
+        if (effect.ok) {
+            failed.deleteRecursively()
+        } else {
+            // 生效失败不再把新版本目录悄悄删掉：保留现场供排查，状态仍指向已换回的旧版
+            LocalLog.write(
+                context, LocalLog.Layer.GUARD,
+                "热更新 ${type.label} 回滚生效失败，现场保留在 staging-rollback（下次回滚会覆盖）：${effect.message}",
+            )
+        }
         LocalLog.write(
             context, LocalLog.Layer.GUARD,
             "热更新 ${type.label} 回滚 v$current → v$target，效果=${effect.message}",
@@ -625,12 +641,19 @@ object HotUpdate {
     /** Okio HashingSource.sha256：成熟 I/O 库的摘要实现，不手写摘要循环 */
     private fun sha256Hex(data: ByteArray): String {
         val hashing = HashingSource.sha256(okio.Buffer().apply { write(data) })
-        hashing.buffer().readAll(okio.Buffer())
+        hashing.buffer().use { it.readAll(okio.Buffer()) }
         return hashing.hash.hex()
     }
 
-    private fun readZipEntry(zip: ByteArray, name: String): String? = runCatching {
-        ZipInputStream(ByteArrayInputStream(zip)).use { zis ->
+    /** 文件版：边读边算摘要，内存占用与文件大小无关（媒体包大视频不会 OOM） */
+    private fun sha256Hex(file: File): String {
+        val hashing = HashingSource.sha256(file.source())
+        hashing.buffer().use { it.readAll(okio.Buffer()) }
+        return hashing.hash.hex()
+    }
+
+    private fun readZipEntry(zip: File, name: String): String? = runCatching {
+        ZipInputStream(zip.inputStream()).use { zis ->
             var found: String? = null
             var entry = zis.nextEntry
             while (entry != null) {
@@ -644,6 +667,23 @@ object HotUpdate {
             found
         }
     }.getOrNull()
+
+    /** OkHttp 同步 GET 流式落盘：响应体边读边写，内存占用与包体大小无关（v0.1.15） */
+    private fun httpGetToFile(context: Context, url: String, signBody: String, target: File) {
+        val request = Request.Builder()
+            .url(url)
+            .header(HEADER_SIGNATURE, hmac(context, signBody))
+            .header("X-Anshou-Schema", "anshou.hotupdate.v1")
+            .get()
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+            val body = response.body ?: throw IllegalStateException("空响应体")
+            val src = body.byteStream().source().buffer()
+            target.sink().buffer().use { sink -> src.use { it.readAll(sink) } }
+        }
+        if (!target.isFile || target.length() == 0L) throw IllegalStateException("包体落盘为空")
+    }
 
     /** OkHttp 同步 GET：成熟 TLS/超时/连接池；禁重定向避免把签名头转发到第三方域 */
     private fun httpGet(context: Context, url: String, signBody: String): ByteArray {

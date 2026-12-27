@@ -28,8 +28,9 @@ object PasscodeVault {
     private const val PREF_NAME = "passcode_vault"
     private const val KEY_ENTRIES = "entries"
     private const val EXPIRING_WINDOW_DAYS = 3
-    private val dateFmt = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
-    private val timeFmt = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA)
+    // SimpleDateFormat 非线程安全：改为每次局部创建（v0.1.15），避免导入/使用并发时时间文案错乱
+    private fun dateFmt(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
+    private fun timeFmt(): SimpleDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA)
 
     data class Entry(
         val code: String,
@@ -102,11 +103,11 @@ object PasscodeVault {
     fun validityText(entry: Entry): String = if (entry.validUntil == 0L) {
         "长期有效"
     } else {
-        "至 ${timeFmt.format(Date(entry.validUntil))}"
+        "至 ${timeFmt().format(Date(entry.validUntil))}"
     }
 
     fun obtainedText(entry: Entry): String =
-        if (entry.obtainedAt == 0L) entry.reason else "${entry.reason} · ${timeFmt.format(Date(entry.obtainedAt))}"
+        if (entry.obtainedAt == 0L) entry.reason else "${entry.reason} · ${timeFmt().format(Date(entry.obtainedAt))}"
 
     /** 把临期的未使用卡自动归档为「已过期」 */
     fun refreshStates(context: Context): List<Entry> {
@@ -131,7 +132,7 @@ object PasscodeVault {
             .sortedByDescending { if (it.usedAt > 0L) it.usedAt else it.validUntil }
 
     fun archiveStateText(entry: Entry): String = when (entry.state) {
-        STATE_USED -> "已使用 · ${timeFmt.format(Date(entry.usedAt))}"
+        STATE_USED -> "已使用 · ${timeFmt().format(Date(entry.usedAt))}"
         STATE_EXPIRED -> "已过期 · ${validityText(entry)}"
         else -> "已归档"
     }
@@ -152,11 +153,14 @@ object PasscodeVault {
         var invalid = 0
         val reasons = mutableListOf<String>()
         val now = System.currentTimeMillis()
+        var lineNo = 0
         text.lines().map { it.trim() }.filter { it.isNotBlank() && !it.startsWith("#") }.forEach { line ->
+            lineNo++
             val parsed = parseLine(context, line, now)
             if (parsed == null) {
                 invalid++
-                if (reasons.size < 3) reasons.add("格式或防伪编码不符：$line")
+                // v0.1.15 高优先级修复：异常行原文可能就是口令文本，原因里绝不回显内容
+                if (reasons.size < 3) reasons.add("第 $lineNo 行格式或防伪编码不符（原文不回显）")
                 return@forEach
             }
             if (!codes.add(parsed.code)) {
@@ -240,7 +244,7 @@ object PasscodeVault {
         }
         return runCatching {
             val cal = Calendar.getInstance()
-            cal.time = dateFmt.parse(raw)!!
+            cal.time = dateFmt().parse(raw)!!
             cal.set(Calendar.HOUR_OF_DAY, 23)
             cal.set(Calendar.MINUTE, 59)
             cal.set(Calendar.SECOND, 59)

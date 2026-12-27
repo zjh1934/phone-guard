@@ -1,6 +1,7 @@
 package com.zjh1934.phoneguard
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.View
@@ -16,8 +17,8 @@ import androidx.appcompat.app.AppCompatActivity
  * 全屏琳琳形象区 + 台词文字区 + 三按键。
  *
  * 媒体分三层（见 InterceptMedia / docs/INTERCEPT_MEDIA.md）：
- * - 固定层预置：三条台词与对应音频槽位（文件由总工经仓库下发）、固定层形象视频位与占位图；
- *   每次拦截按 1→2→3→1 轮换台词，音频文件未下发时台词照常显示、播放静默；
+ * - 固定层预置：六条台词与对应音频槽位（文件由总工经仓库下发）、固定层形象视频位与占位图；
+ *   每次拦截按 1→6→1 轮换台词，音频文件未下发时台词照常显示、播放静默；
  * - 个性化音频缓存：走听本中继下发，同名文件优先于固定层音频；
  * - 个性化视频下发：落盘后覆盖形象区，播放失败自动回固定层图。
  * 用户界面只做查看与申请：申请解锁 / 打开口令匣 / 知道了。
@@ -82,9 +83,10 @@ class InterceptActivity : AppCompatActivity() {
         val portrait = findViewById<ImageView>(R.id.interceptPortrait)
         val video = findViewById<VideoView>(R.id.interceptVideo)
         val hint = findViewById<TextView>(R.id.interceptStageHint)
-        // 媒体包形象图热更新优先，无包时保持 APK 内置固定层图
+        // 媒体包形象图热更新优先，无包时保持 APK 内置固定层图；
+        // v0.1.15 中优先级修复：按像素面积采样解码，媒体包下发大图也不会撑爆内存
         InterceptMedia.hotPortraitImage(this)?.let { img ->
-            runCatching { portrait.setImageBitmap(BitmapFactory.decodeFile(img.absolutePath)) }
+            runCatching { decodeSampled(img, portrait) }?.getOrNull()?.let { portrait.setImageBitmap(it) }
         }
         if (stage != null) {
             portrait.visibility = View.GONE
@@ -132,6 +134,19 @@ class InterceptActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.interceptMediaState).text =
             getString(R.string.intercept_media_state, InterceptMedia.layerSummary(this, line, stage))
+    }
+
+    /** Android 官方 Loading Large Bitmaps 口径：先读尺寸算 inSampleSize，再按视图面积解码 */
+    private fun decodeSampled(file: java.io.File, view: ImageView): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val target = maxOf(view.width, view.height, 720) * maxOf(view.width, view.height, 720)
+        var sample = 1
+        while (bounds.outWidth * bounds.outHeight / (sample * sample) > target * 2) sample *= 2
+        return BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply { inSampleSize = sample },
+        )
     }
 
     private fun refreshRemaining() {

@@ -129,6 +129,8 @@ class GuardAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         ServiceLiveness.markConnected(this)
+        // 桌面名单在服务连接时解析一次，之后走进程内缓存，窗口事件判定不再逐个查 PackageManager
+        GuardEngine.refreshHomePackages(this)
         // 借鉴 AppLock / Lockout 的 onServiceConnected 配置写法：在 XML 能力（canTakeScreenshot /
         // canRetrieveWindowContent）基础上显式收窄事件类型，避免 typeAllMask 的事件风暴与 ROM 合并差异
         serviceInfo?.let { info ->

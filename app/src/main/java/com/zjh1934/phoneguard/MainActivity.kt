@@ -105,6 +105,7 @@ class MainActivity : AppCompatActivity() {
         renderInstructionList()
         refreshTodayUsage()
         updateVaultRow()
+        updatePermissionRow() // 从权限页 / 系统设置页回来自动复检九项
     }
 
     override fun onDestroy() {
@@ -273,9 +274,10 @@ class MainActivity : AppCompatActivity() {
             open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         findViewById<Button>(R.id.guideUsageStats).setOnClickListener {
+            // 官方口径用 package:<包名>；Uri.fromParts 在部分 ROM 上不定位到本应用
             val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)
-            intent.data = Uri.fromParts("package", packageName, null)
-            open(intent)
+                .setData(Uri.parse("package:$packageName"))
+            if (!open(intent)) open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         }
         findViewById<Button>(R.id.guideDeviceAdmin).setOnClickListener {
             val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
@@ -338,8 +340,24 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.mineRowVault).setOnClickListener {
             startActivity(Intent(this, PasscodeVaultActivity::class.java))
         }
+        // 权限全要：九项一页收口的独立二级页（v0.1.15）
+        findViewById<View>(R.id.mineRowPermissions).setOnClickListener {
+            startActivity(Intent(this, PermissionHubActivity::class.java))
+        }
         updateChannelConfigRow()
         updateVaultRow()
+        updatePermissionRow()
+    }
+
+    /** 我的页权限行副标题：直接读九项真实状态，覆盖安装后也不回显任何凭据 */
+    private fun updatePermissionRow() {
+        val (granted, total) = PermissionHub.summary(PermissionHub.read(this))
+        findViewById<TextView>(R.id.minePermissionValue).text =
+            if (granted == total) {
+                getString(R.string.mine_permission_all)
+            } else {
+                getString(R.string.mine_permission_summary, granted)
+            }
     }
 
     private fun openSetting(key: String) {
@@ -971,8 +989,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 部分定制 ROM 不存在目标设置页，避免引导按钮直接抛异常 */
-    private fun open(intent: Intent) {
-        runCatching { startActivity(intent) }
-    }
+    /** 部分定制 ROM 不存在目标设置页，避免引导按钮直接抛异常；返回是否成功便于回退 */
+    private fun open(intent: Intent): Boolean = runCatching { startActivity(intent) }.isSuccess
 }

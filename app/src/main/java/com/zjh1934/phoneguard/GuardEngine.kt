@@ -14,6 +14,15 @@ import android.content.Intent
  */
 object GuardEngine {
 
+    /** 桌面解析有 PackageManager IPC，进程内缓存 60 秒；服务连接时预热（v0.1.15 高优先级修复） */
+    private const val HOME_CACHE_MS = 60_000L
+
+    @Volatile
+    private var cachedHome: Set<String> = emptySet()
+
+    @Volatile
+    private var cachedHomeAt: Long = 0L
+
     /** Muse 应用包名：查不到完整名单时以前缀 + 白名单机制兜底（com.facebook.stella 为 Meta AI/Muse） */
     val MUSE_PREFIXES: List<String> = listOf(
         "com.facebook.stella",
@@ -38,13 +47,25 @@ object GuardEngine {
         "com.google.android.permissioncontroller", "com.android.settings", "android",
     )
 
-    /** 动态解析默认桌面，避免不同 ROM 桌面包名漏网 */
+    /** 动态解析默认桌面，避免不同 ROM 桌面包名漏网；缓存 60 秒，避免每个窗口事件一次 IPC */
     fun homePackages(context: Context): Set<String> {
+        val snapshot = cachedHome
+        if (snapshot.isNotEmpty() &&
+            System.currentTimeMillis() - cachedHomeAt < HOME_CACHE_MS
+        ) return snapshot
+        return refreshHomePackages(context)
+    }
+
+    /** 服务连接时预热桌面名单；桌面变更最多 60 秒后自动跟上 */
+    fun refreshHomePackages(context: Context): Set<String> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return runCatching {
+        val fresh = runCatching {
             context.packageManager.queryIntentActivities(intent, 0)
                 .mapNotNull { it.activityInfo?.packageName }.toSet()
         }.getOrDefault(emptySet())
+        cachedHome = fresh
+        cachedHomeAt = System.currentTimeMillis()
+        return fresh
     }
 
     /** 永不拦截：安守自身 / Muse 应用 / 系统桌面 / 电话 / 短信 / 系统关键窗口 */

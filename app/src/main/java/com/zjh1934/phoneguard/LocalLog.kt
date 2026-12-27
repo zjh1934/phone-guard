@@ -22,9 +22,13 @@ object LocalLog {
 
     const val KEEP_DAYS = 14
 
-    private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
-    private val fullFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA)
     private val nameRegex = Regex("(instruction|guard|crash)-(\\d{4}-\\d{2}-\\d{2})\\.log")
+
+    /** SimpleDateFormat 非线程安全、多路径并发写同一文件：写操作串行化 + 格式局部创建（v0.1.15） */
+    private val writeLock = Any()
+    private fun dayText(now: Date): String = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(now)
+    private fun fullText(now: Date): String =
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA).format(now)
 
     private fun dir(context: Context): File =
         File(context.filesDir, "logs").apply { if (!exists()) mkdirs() }
@@ -33,10 +37,12 @@ object LocalLog {
         File(dir(context), "${layer.tag}-$day.log")
 
     fun write(context: Context, layer: Layer, message: String) {
-        runCatching {
-            val now = Date()
-            val line = "${fullFmt.format(now)} [${layer.tag}] ${message.replace('\n', ' ')}\n"
-            fileOf(context, layer, dayFmt.format(now)).appendText(line)
+        synchronized(writeLock) {
+            runCatching {
+                val now = Date()
+                val line = "${fullText(now)} [${layer.tag}] ${message.replace('\n', ' ')}\n"
+                fileOf(context, layer, dayText(now)).appendText(line)
+            }
         }
     }
 
@@ -44,7 +50,7 @@ object LocalLog {
     fun trim(context: Context) {
         runCatching {
             val cutoff = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -KEEP_DAYS) }.time
-            val cutoffDay = dayFmt.format(cutoff)
+            val cutoffDay = dayText(cutoff)
             dir(context).listFiles()?.forEach { f ->
                 val match = nameRegex.matchEntire(f.name) ?: return@forEach
                 if (match.groupValues[2] < cutoffDay) f.delete()
@@ -69,7 +75,14 @@ object LocalLog {
             perLayer[layer.tag] = lines.size
             all.addAll(lines)
         }
-        return Summary(all.size, perLayer, all.takeLast(recentLimit))
+        // v0.1.15：按日志行首时间戳跨层排序，"最近 N 条"不再是按层拼接后的尾部
+        val recent = all.sortedWith(compareBy<String> { line ->
+            runCatching {
+                java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
+                    .parse(line.take(19))?.time ?: 0L
+            }.getOrDefault(0L)
+        }.thenBy { it }).takeLast(recentLimit)
+        return Summary(all.size, perLayer, recent)
     }
 
     /** 指令层全部记录，最新在前 */
@@ -88,7 +101,7 @@ object LocalLog {
     fun exportText(context: Context): String {
         val sb = StringBuilder()
         sb.append("安守 本地日志导出\n")
-        sb.append("导出时间：").append(fullFmt.format(Date())).append('\n')
+        sb.append("导出时间：").append(fullText(Date())).append('\n')
         sb.append("保留范围：最近 ").append(KEEP_DAYS).append(" 天\n")
         Layer.values().forEach { layer ->
             sb.append('\n').append("==== ").append(layer.tag).append(" ====\n")

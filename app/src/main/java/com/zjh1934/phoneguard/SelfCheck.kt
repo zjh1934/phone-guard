@@ -65,8 +65,8 @@ object SelfCheck {
         true
     }.getOrDefault(false)
 
-    /** AOSP SettingsLib AccessibilityUtils#getEnabledServicesFromSettings 通行写法 */
-    private fun accessibilityEnabled(context: Context): Boolean {
+    /** AOSP SettingsLib AccessibilityUtils#getEnabledServicesFromSettings 通行写法（v0.1.15 公开复用） */
+    fun accessibilityEnabled(context: Context): Boolean {
         val expected = ComponentName(context, GuardAccessibilityService::class.java)
         val enabled = Settings.Secure.getString(
             context.contentResolver,
@@ -75,8 +75,8 @@ object SelfCheck {
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
 
-    /** 通行开源写法：AppOpsManager.OPSTR_GET_USAGE_STATS，MODE_DEFAULT 回落权限声明 */
-    private fun usageStatsGranted(context: Context): Boolean {
+    /** 通行开源写法：AppOpsManager.OPSTR_GET_USAGE_STATS，MODE_DEFAULT 回落权限声明（v0.1.15 公开复用） */
+    fun usageStatsGranted(context: Context): Boolean {
         val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
         val mode = appOps.checkOpNoThrow(
             AppOpsManager.OPSTR_GET_USAGE_STATS,
@@ -96,7 +96,7 @@ object SelfCheck {
     fun deviceAdminComponent(context: Context): ComponentName =
         ComponentName(context, GuardDeviceAdminReceiver::class.java)
 
-    private fun deviceAdminActive(context: Context): Boolean {
+    fun deviceAdminActive(context: Context): Boolean {
         val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         return dpm.isAdminActive(deviceAdminComponent(context))
     }

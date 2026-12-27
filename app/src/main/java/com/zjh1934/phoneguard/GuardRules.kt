@@ -124,11 +124,10 @@ object GuardRules {
         }
     }
 
-    /** 今日娱乐分钟数，30 秒缓存；null 表示使用情况访问未授予或读取失败 */
+    /** 今日娱乐分钟数，30 秒缓存；null（权限未授予/读取失败）同样缓存，避免每个窗口事件重扫 UsageEvents */
     fun todayMinutes(context: Context): Long? {
         val now = System.currentTimeMillis()
-        val c = cachedMinutes
-        if (c != null && now - cachedAt < USAGE_CACHE_MS) return c
+        if (now - cachedAt < USAGE_CACHE_MS) return cachedMinutes
         val value = UsageStatsReader.todayEntertainmentMinutes(context)
         cachedMinutes = value
         cachedAt = now

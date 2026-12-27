@@ -16,6 +16,7 @@ phone-guard/
 ├── docs/PASSCODE_VAULT.md         口令匣文本格式、范围/时长、HMAC 强校验段、页面行为与验收
 ├── docs/INTERCEPT_MEDIA.md        拦截页媒体分层、六条台词与视频位、媒体包同名覆盖与下发接口
 ├── docs/HOT_UPDATE.md            三类包统一热更新：借鉴开源方案（§0）/包格式/版本号/清单/Canonical JSON/下发端点/回滚
+├── docs/PERMISSIONS.md           权限全要集中页（v0.1.15）：九项状态来源、官方/XXPermissions 交互口径、HyperOS 人话路径
 ├── docs/examples/command-packet-v0.1.6.json  可导入验收的示例指令包（真实 RSA 签名）
 ├── docs/examples/passcodes-v0.1.7.txt        口令匣文本格式示意（旧公开校验位演示编码已失效，v0.1.9 不可导入）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
@@ -40,7 +41,9 @@ app/
     │                              + SettingsDetailActivity + 自适应图标
     │                              + ShizukuProvider + FileProvider + 无障碍服务 + ReportReceiver + 设备管理员接收器
     │                              + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW / QUERY_ALL_PACKAGES / INTERNET
-    │                              + SCHEDULE_EXACT_ALARM + <queries>
+    │                              + SCHEDULE_EXACT_ALARM + POST_NOTIFICATIONS
+    │                              + REQUEST_IGNORE_BATTERY_OPTIMIZATIONS + <queries>
+    │                              + PermissionHubActivity（v0.1.15 权限集中页）
     ├── assets/anshou_public_key.pem  指令包 RSA 验签公钥（PEM / X.509 SubjectPublicKeyInfo；私钥不入库）
     ├── assets/media/fixed/README.md  固定层三条台词音频与形象视频的仓库下发位（文件名约定，本轮无二进制素材）
     ├── java/com/zjh1934/phoneguard/
@@ -50,6 +53,10 @@ app/
     │   │                          名单图标行与搜索、指令页人话卡片、服务存活卡、我的页各行跳二级页、
     │   │                          EXTRA_CI_PREVIEW_INTERCEPT（CI 截图由应用内拉起非导出拦截页）
     │   ├── SettingsDetailActivity.kt 设置二级页：十一项 key 分发信息/输入/操作形态（含热更新检查），带返回，不用底部卡片
+    │   ├── PermissionHub.kt      权限集中页状态层（v0.1.15）：九项 Key/Item、真实状态读取、HyperOS 人话引导、
+    │   │                          自启动用户确认态、intentsFor() 候选设置页与 appDetailsIntent() 兜底
+    │   ├── PermissionHubActivity.kt 权限全要独立二级页：总览卡 + 九张状态卡动态生成、去开启/系统通知授权框、
+    │   │                          onResume 复检、全部开齐整页绿色完成态
     │   ├── PasscodeVaultActivity.kt 口令匣页：未使用卡列 / 归档 / 临期提醒 / 导入文本 / 一键使用
     │   ├── PasscodeVault.kt       口令匣数据层：导入解析与强校验段校验、到期归档、临期、范围化使用
     │   ├── InstructionFeed.kt     指令层裸日志 → 中文「时间/做了什么/结果」卡片 + 同类合并计数
@@ -87,6 +94,7 @@ app/
         │   ├── activity_main.xml  顶部标题 + 右上圆形按钮、SwipeRefreshLayout、底栏同排：
         │   │                      白胶囊（正式图标 + 文字，浅蓝选中）+ 右侧蓝色圆球
         │   ├── activity_settings_detail.xml 设置二级页：返回 + 标题、图标块卡片、动态输入区/执行小键/结果文字
+        │   ├── activity_permission_hub.xml 权限全要页：返回 + 总览白卡（图标块/人话/状态胶囊）+ 九卡容器 permList + 底部说明
         │   ├── activity_intercept.xml 拦截页：全屏形象区（固定层图 + VideoView 视频位 + 提示）、台词文字区、三按键
         │   ├── activity_passcode_vault.xml 口令匣页：返回/导入、临期提醒卡、chip 组、口令卡片列、底部格式提示
         │   ├── page_status.xml     首页高频：守护状态一句人话 + 拦截状态副标题 + 守护服务存活卡 + 四项能力行 +
@@ -94,8 +102,8 @@ app/
         │   ├── page_control.xml   chip 组 + 应用白卡（自动识别摘要 + 搜索框 + 卡片化名单增删）
         │   │                      + 规则白卡（当前是否拦截/为什么 + 模式/阈值/时段/开关 + 触发条件/悬浮窗提示）
         │   ├── page_instructions.xml 分组白卡 + 人话指令卡片列（时间/做了什么/结果/同类计数）+ 空状态
-        │   ├── page_mine.xml      分组白卡列表十二行（通道/规则包/日志导出/特权口令/口令匣/守护抽查/回传导出/
-        │   │                      导入指令包/回传地址/测试拦截/热更新检查/关于）
+        │   ├── page_mine.xml      分组白卡列表十三行（权限全要/通道/规则包/日志导出/特权口令/口令匣/守护抽查/回传导出/
+        │   │                      导入指令包/回传地址/测试拦截/热更新检查/关于），权限行副标题 minePermissionValue 动态
         │   └── view_action_menu.xml 长按蓝球在上方「上行弹出」的三项选择菜单
         ├── drawable/
         │   ├── ic_launcher_foreground.xml / ic_launcher_background.xml
@@ -285,14 +293,14 @@ app/
 ## 关键约定
 
 - 中文名固定「安守」：`<application>` 与 `.MainActivity` 的 `android:label` 均显式指向 `@string/app_name`（桌面显示名、系统应用名单/最近任务），关于页、README 标题、日志导出标题与文件名同步；`GuardApp` 把 `PackageManager.getApplicationLabel()` 解析结果写入守护层日志供查漏。包名固定 `com.zjh1934.phoneguard`、英文仓名 `phone-guard`，后续不得变更（覆盖安装保数据的前提）。
-- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.14`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
+- `compileSdk 35` / `minSdk 26` / `targetSdk 35`；JDK 17；Gradle 8.9；默认 `versionName=0.1.15`，关于页读 `BuildConfig.VERSION_NAME`。截图能力 `takeScreenshot` 要求 API 30+，代码以 `Build.VERSION.SDK_INT` 守卫并给出人话提示。
 - 发布签名：`app/build.gradle.kts` 仅在 `RELEASE_KEYSTORE_FILE` 与三个口令/别名环境变量齐备时挂 `signingConfigs.release`；CI Secrets 在 runner 临时目录还原 keystore，仓库不落签名文件与口令。`versionCode`/`versionName` 可由 `-PreleaseVersionCode` / `-PreleaseVersionName` 注入。
 - 视觉规格（FluxDown 界面语言）：蓝色主题 + 浅色底、白卡片圆角 24dp、轻阴影；状态色绿=正常 / 橙=待处理 / 灰=提示、异常红；字号 17/15/13sp；顶部大标题左对齐 + 右上圆形图标按钮；白胶囊底栏悬浮安全区上方、四页签正式图标 + 文字、选中项浅蓝胶囊底；**蓝色圆球与胶囊同排、位于右侧**，与底栏不再分离；大圆角白卡内行左侧小圆角图标块、右侧状态胶囊；不堆图标、不放大标题、不做全宽大按钮。**四页顶部搜索框已移除**；**我的页各项改带返回的独立二级页**，底部抽屉只留给长按菜单信息与名单补充调整弹窗。
 - **主操作蓝球语义写死**：`bottomBar` 为 `0dp + weight=1` 占满剩余宽度，`mainAction` 是同一 `bottomBarRow` 水平行的右侧 `ImageButton`（`center_vertical`、与胶囊同为 6dp elevation），不存在悬浮在底栏上方的布局，旧的 100dp 浮起底边距尺寸已删除。点按=申请解锁入口（提交申请说明 + 指令层日志）；长按=在蓝球上方「上行弹出」选择菜单（申请解锁 / 输入特权口令 / 查看今日守护，用 `PopupWindow.showAsDropDown` 负 y 偏移实现）。用户界面只做查看与申请，不含主动锁机动作；锁机是守护方的事。
 - **默认管控写死**：`effective()` = 内置表 ∪ 自动识别 ∪ 用户补充，内置表与自动识别（游戏/视频/社交娱乐类）无需勾选即生效；白名单（Muse/安守自身/桌面/电话/短信/系统设置）永不拦截。
 - 状态刷新：`SwipeRefreshLayout` 下拉刷新 + `onResume()` 重读 + Shizuku 三个监听器回调；引导一步直达设置，返回自动复检。**状态页 chip 筛选组与刷新提示已移出首页**，四项能力行全量展示。
 - 本地日志：三层写入 `filesDir/logs/`，文件名 `层-yyyy-MM-dd.log`，`LocalLog.trim()` 在应用启动与导出前清理 14 天窗口之外的文件；守护层记录权限状态变化、应用启动、拦截事件、口令校验/豁免、抽查截图结果；指令层记录申请解锁；崩溃层由 `GuardApp` 未捕获异常处理器写入；导出合并三层文本到 `cacheDir/export/` 经 FileProvider 分享。
-- 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。
+- 引导落点：无障碍 → `ACTION_ACCESSIBILITY_SETTINGS`；UsageStats → `ACTION_USAGE_ACCESS_SETTINGS`（`package:<包名>`）；设备管理员 → `ACTION_ADD_DEVICE_ADMIN`；**Shizuku 无对应系统设置页**，服务未运行拉起/获取管理器，已运行未授权按官方示例一步 `requestPermission`。v0.1.15 起九项权限另在「我的 → 权限全要」集中页逐项引导（`PermissionHub.intentsFor()`），状态页四项能力引导键沿用不变。
 - 通道、规则包与服务端下发口令验签、自动抽查回传尚未接入，界面写人话状态（「通道未连接」「暂无规则包」「暂无指令记录」「暂无额度设置」等），不含「已实现」的误导表述。
 
 ## CI 链路与发版链路
@@ -304,6 +312,16 @@ app/
 3. **job `emulator-screenshots`**（`needs: release`、同一 `[release]` 条件、读 `needs.release.outputs.version`）：checkout → JDK 17 → udev 放行 `/dev/kvm` → `gh release download` 取本版 APK → `reactivecircus/android-emulator-runner@v2`（api-level 35 / google_apis / x86_64 / pixel_5 / 关动画）运行 `scripts/capture_screenshots.sh <版本>`：装 APK、启动 MainActivity、`uiautomator dump` 定位四个页签文字（取 y 最大者避开顶部标题）、`input tap` 切页、`screencap` + `adb pull` 输出 `screenshots/anshou-<版本>-{status,control,instructions,mine}.png`（取不到层级时按 `wm size` 与布局 16/24/56/12dp 推算坐标）；再 `am force-stop` 清掉既有 task，以 `am start -n .../.MainActivity --ez ci_preview_intercept true` 经应用内入口拉起非导出拦截页，**force-stop 后重截一次**（v0.1.10），截第五张 `anshou-<版本>-intercept.png`；脚本末尾做五图完整性自检（均非空、逐张 sha256、断言 `intercept != mine`）。job 内另有 `Verify v0.1.9 five-page screenshots are distinct` 步骤下载 v0.1.9 五页附件做 sha256 撞图核实并输出 notice。→ 上传 artifact `phone-guard-<版本>-screenshots` → `gh release upload` 把五张图挂到 Release 附件。该 job 在 release 之后独立运行，失败不影响 APK 与 Release。
 
 产物路径：debug `app/build/outputs/apk/debug/app-debug.apk`；release `app/build/outputs/apk/release/app-release.apk`；用户下载入口为 **Releases 页**的 `phone-guard-vX.Y.Z.apk`；四页 + 拦截页共五张截图为同版 Release 附件与 Actions artifact。
+
+## v0.1.15 结构变化（权限集中页 + 审查 23 项分级修复）
+
+- **新增文件**：`PermissionHub.kt`（九项 `Key` / `Item`，真实状态读取、HyperOS 人话引导、自启动确认态、`intentsFor()` 候选设置页与 `appDetailsIntent()` 兜底）、`PermissionHubActivity.kt`（总览卡 + 九张状态卡动态生成、`去开启`、`POST_NOTIFICATIONS` 系统授权框、onResume 复检、全绿完成态）、`activity_permission_hub.xml`、`docs/PERMISSIONS.md`；`page_mine.xml` 增 `mineRowPermissions` 行与 `minePermissionValue` 动态副标题；`MainActivity` 增 `updatePermissionRow()` 并在 `onCreate/onResume` 调用。
+- **状态读取公开化**：`SelfCheck.accessibilityEnabled()` / `usageStatsGranted()` / `deviceAdminActive()` 由 private 改 public，供权限页与 `UsageStatsReader` 直接调用（避免走 `SelfCheck.read()` 的 Shizuku binder 副作用）。
+- **拦截判定链路**：`GuardEngine.homePackages()` 改 60 秒进程内缓存，新增 `refreshHomePackages()` 由 `GuardAccessibilityService.onServiceConnected` 预热；`GuardRules.todayMinutes()` 缓存含 null；`UsageStatsReader` 改无副作用权限检查。
+- **热更新 I/O**：`HotUpdate` 新增 `sha256Hex(File)`、`httpGetToFile()`；`checkAndApply()` 包体流式落盘 `download.zip`；`applyZip()` / `applyLocalZip()` / `readZipEntry()` / `unzipStage()` 参数由 `ByteArray` 改为 `File`（`applyLocalZip` 保留 ByteArray 入口，先写 `local-import.zip` 再复用同一流水线）；`verifyStage()` 清单校验改流式摘要；`callTimeout` 3 分钟；`rollback()` 生效失败保留 `staging-rollback` 现场。
+- **日志与数据口径**：`LocalLog` 写操作 `synchronized(writeLock)`、日期格式局部创建、`summary().recent` 按行首时间戳跨层排序；`PasscodeVault` / `ReportExporter` 日期格式局部创建，`PasscodeVault.importText()` 异常原因不回显口令原文；`InstalledAppCatalog` 增 `stableDigest()`、`buildReport()` 循环外读排除名单；`ReportExporter` 分享前判断宿主 Activity 生命周期、`usage_permission_granted` 读真实权限。
+- **拦截页与文案**：`InterceptActivity` 增 `decodeSampled()` 按视图面积采样解码形象图（失败保留占位图）、注释订正为六条；`InterceptMedia.resolveAudio()` 复用已复制的压缩 assets 音频缓存；`strings.xml` 增权限集中页文案、订正悬浮窗提示路径与台词注释。
+- **借鉴来源补充（仅借鉴机制，未引入新依赖或素材）**：Android 官方「请求特殊权限」「请求运行时权限」「应用权限最佳做法」（`onResume` 复检、优雅降级、`ACTION_REQUEST_SCHEDULE_EXACT_ALARM`）、[getActivity/XXPermissions](https://github.com/getActivity/XXPermissions)（Apache-2.0，国产 ROM 权限页差异与回退应用详情页）、AndroidX `NotificationManagerCompat`、Android 官方 Loading Large Bitmaps（`inSampleSize`）、小米官方「后台自动启动」支持页与 HyperOS 后台保活清单；许可与落点全文见 `docs/PERMISSIONS.md`。
 
 ## 后续结构预留（尚未建立，建立时更新本文件）
 

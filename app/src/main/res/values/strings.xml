@@ -123,7 +123,7 @@
     <string name="control_rules_trigger_hint">日常模式只统计不拦；今日娱乐累计达阈值或进入专注时段才拦，专注模式一打开就拦。</string>
     <string name="control_rules_trigger_text">触发条件：%1$s</string>
     <string name="control_rules_overlay_hint">提示：拦截提示页需要「显示在其他应用上层」授权。</string>
-    <string name="control_rules_overlay_missing">还差「显示在其他应用上层」授权：可能回桌面但提示页弹不出，去「我的」页开启无障碍后到系统设置授予。</string>
+    <string name="control_rules_overlay_missing">还差「显示在其他应用上层」授权：可能回桌面但提示页弹不出，去「我的 → 权限全要」一页开齐。</string>
     <string name="control_rules_overlay_ok">已具备「显示在其他应用上层」授权，提示页可正常弹出。</string>
     <string name="control_rules_verified_off">真机验收：抖音已被强制拦截关闭，拦截链路真机已通。开发阶段默认只统计不拦的规则保持；当前已关无障碍服务，先不拦。</string>
     <string name="control_rules_verified_on">真机验收：抖音已被强制拦截关闭，拦截链路真机已通。开发阶段默认只统计不拦的规则保持；无障碍服务已开启，按上述条件拦截。</string>
@@ -231,7 +231,7 @@
     <!-- 安守拦截页（v0.1.8 重构）：全屏琳琳形象区 + 台词文字区 + 三按键 -->
     <string name="intercept_title">安守先带你回到这里</string>
     <string name="intercept_test_title">测试拦截 · 提示页自检</string>
-    <!-- 固定层预置三条台词，与 assets/media/fixed/line_0X.mp3 一一对应，每次拦截轮换 -->
+    <!-- 固定层预置六条台词，与 assets/media/fixed/line_0X.mp3 一一对应，每次拦截 1→6→1 轮换 -->
     <string name="intercept_line_1">先歇一会儿吧，别一直刷了，去干点别的也很好。</string>
     <string name="intercept_line_2">已经刷挺久啦，站起来动一动，喝口水再回来。</string>
     <string name="intercept_line_3">今天给自己留点时间，先把该做的事做完吧。</string>
@@ -279,6 +279,29 @@
     <string name="media_delivery_pending">通道地址已配置，媒体包下发接口下轮接</string>
 
     <string name="chevron_desc">进入</string>
+
+    <!-- 权限全要集中页（v0.1.15）：九项一页收口，HyperOS 人话引导 -->
+    <string name="perm_hub_title">权限全要</string>
+    <string name="perm_group_caption">九项权限 · 集中收口</string>
+    <string name="perm_hub_body">九项权限一次开齐：每张卡都写了 REDMI K80（HyperOS）里怎么找，点「去开启」跳对应系统设置页，回来这页自动刷新；全部开齐就整页变绿。开不完也不影响别的功能，安守按缺的权限优雅降级。</string>
+    <string name="perm_summary_done">九项都开齐了，安守能稳稳守住；以后想复查随时回来这页看一眼。</string>
+    <string name="perm_foot_hint">从系统设置页返回会自动刷新每项的已开 / 未开；自启动这类系统不给读的开关，按卡上路径开好后点「我已开好」确认。</string>
+    <string name="perm_foot_done">九项都已开齐，本页保持绿色完成态；系统里改了开关，回来会自动复检。</string>
+    <string name="perm_state_on">已开</string>
+    <string name="perm_state_off">未开</string>
+    <string name="perm_state_confirm">待确认</string>
+    <string name="perm_state_pending">待处理</string>
+    <string name="perm_all_ready">全部开齐</string>
+    <string name="perm_remaining">还差 %1$d 项</string>
+    <string name="perm_go_open">去开启</string>
+    <string name="perm_confirm">我已开好</string>
+    <string name="perm_unconfirm">取消确认</string>
+    <string name="perm_open_failed">没找到对应系统设置页，可按卡上的 REDMI K80 路径进系统设置手动开。</string>
+    <string name="perm_notice_denied">通知授权没通过，可以再去系统设置页开；不开也不影响其他功能。</string>
+    <string name="mine_permissions">权限全要</string>
+    <string name="mine_permission_value">九项权限一页收口，回来自动刷新</string>
+    <string name="mine_permission_summary">%1$d / 9 项已开</string>
+    <string name="mine_permission_all">9 项全部开齐</string>
 
     <!-- 引导与系统设置 -->
     <string name="device_admin_explanation">仅用于自检读取设备管理员激活状态，不启用任何管控策略</string>
