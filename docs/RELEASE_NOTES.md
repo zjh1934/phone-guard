@@ -2,7 +2,13 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R21 收口 / v0.1.29）—— 取完整崩溃堆栈（元宝主开发）
+## 本版变化（R21 收口 / v0.1.30）—— 诊断注解配额修正（元宝主开发）
+
+- 查明 v0.1.29 的全量 logcat 注解被 GitHub「每 step 最多 10 条 error annotation」限制截断，且先输出的栈帧把配额占满，真正的异常头与 crash 层日志一条未出。
+- 本版把诊断合并成单个函数、总输出不超过 10 条：先发 `GuardApp` 写进应用私有目录的 crash 层日志（最后一次崩溃的前 6 行，含异常类型与消息），再发 logcat 里排除 `at ` 栈帧的异常消息行 4 条。应用代码相对 v0.1.27 仍未改动，不做盲改。
+- v0.1.27 / v0.1.28 / v0.1.29 三版 APK 均不建议真机安装；拿到异常头后单点修复再出可用版。
+
+## 上一版变化（R21 收口 / v0.1.29）—— 取完整崩溃堆栈（元宝主开发）
 
 - v0.1.28 的诊断注解已确认崩溃发生在 `setContentView` 的布局 include inflate 期（`LayoutInflater.parseInclude` → `LinearLayout.generateLayoutParams`），但 logcat 尾部窗口把 `FATAL EXCEPTION` 头与 `Caused by` 挤掉，异常类型未知，**不猜根因、不做盲改**。
 - 本版把取证做实：启动前清 logcat，失败时全量转储并过滤 FATAL / Caused by / Binary XML / java.lang. 成注解；另用 `adb root` 读 `GuardApp` 写进应用私有目录的 crash 层完整堆栈成注解。应用代码相对 v0.1.27 仍未改动。

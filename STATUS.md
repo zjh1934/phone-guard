@@ -35,6 +35,11 @@
 - `::error::logcat:` 注解拿到 **10 行堆栈帧**：`LayoutInflater.parseInclude(1146)` → `rInflateChildren/rInflate` 多层 → `LinearLayout.generateLayoutParams(89/1979)`，确认崩溃发生在 **setContentView 的布局 include inflate 期**，不是网络/加密/会话代码；但 `-t 800` 尾部窗口把 `FATAL EXCEPTION` 头与 `Caused by` 挤掉了，**异常类型尚未取证，仍不猜根因**。
 - 第二轮诊断加固（随 v0.1.29 发版）：启动前 `adb logcat -c`、失败时 `adb logcat -d` 全量转储（含 FATAL / Caused by / Binary XML / java.lang.），并 `adb root` 读 `GuardApp` 写进应用私有目录的 crash 层完整堆栈，均转成 annotations。
 
+### 第二轮取证（v0.1.29 诊断版，如实）
+
+- `2e5f584` 出 **v0.1.29**（run 52139423297，debug / release success、截图 job failure）。全量 logcat 注解仍只回来 10 条 `::error::` 注解，且被系统服务的 `java.lang.*` 噪声与堆栈尾部占满；`crash_log_annotations()` 一条未出——**查明 GitHub 每 step 最多 10 条 error annotation**，先输出的栈帧打满配额，异常头与 crash 层日志被丢。
+- 第三轮加固（v0.1.30 发版）：诊断合并为单个函数、总输出 ≤10 条；优先发 `GuardApp` crash 层日志最后一次崩溃的前 6 行（含异常头），再发 logcat 里排除 `at ` 栈帧的异常消息行 4 条。应用代码仍未改动，不做盲改。
+
 ### 卡在哪 / 下一步
 
 - 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包只走仓库 CI。

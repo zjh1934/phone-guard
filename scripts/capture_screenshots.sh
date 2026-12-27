@@ -81,18 +81,20 @@ dismiss_system_dialog() {
 }
 
 # R21 排查：CI 出站策略不可读 job 日志正文时，把启动期崩溃堆栈转成 check-run annotations 供 API 查询
+# GitHub 每 step 最多 10 条 error annotation：只发「异常头 + 关键帧」，不发整段堆栈，
+# 否则先输出的 logcat 栈帧会把配额打满、真正的 FATAL EXCEPTION 与 crash 层日志被丢掉。
 logcat_fatal_annotations() {
-  # 不加 -t 尾部窗口：崩溃头（FATAL EXCEPTION / Caused by / Binary XML）会被后续系统日志挤出窗口
-  adb logcat -d 2>/dev/null \
-    | grep -E "FATAL EXCEPTION|AndroidRuntime|Caused by|InflateException|Resources.NotFoundException|Binary XML|java\.lang\.|UncaughtException|at com\.zjh1934" \
-    | tail -100 | while IFS= read -r line; do echo "::error::logcat: ${line:0:400}"; done || true
-}
-
-# GuardApp 的崩溃处理器把完整堆栈写进应用私有 crash 层日志；google_apis 模拟器可 adb root 读取
-crash_log_annotations() {
   adb root >/dev/null 2>&1 || true
+  # 1) GuardApp 写进应用私有目录的 crash 层日志：一次崩溃 = 1 行异常头 + 30 行栈，取最后一次的前 6 行
   adb shell 'cat /data/data/com.zjh1934.phoneguard/files/logs/crash-*.log 2>/dev/null' 2>/dev/null \
-    | tail -60 | while IFS= read -r line; do echo "::error::crashlog: ${line:0:400}"; done || true
+    | grep -v "^$" | tail -31 | head -6 \
+    | while IFS= read -r line; do echo "::error::diag(crash): ${line:0:400}"; done || true
+  # 2) logcat 里 AndroidRuntime 的异常消息行（排除 at 栈帧），取最后 4 行
+  adb logcat -d 2>/dev/null \
+    | grep "E AndroidRuntime" \
+    | grep -E "FATAL EXCEPTION|Caused by|Binary XML|InflateException|Resources.NotFoundException|java\.lang\.|Exception:" \
+    | grep -v "	at " | tail -4 \
+    | while IFS= read -r line; do echo "::error::diag(logcat): ${line:0:400}"; done || true
 }
 
 wait_home() {
@@ -121,7 +123,6 @@ wait_home() {
   done
   echo "::error::主界面多次探测仍未就绪，保留现场截图供排查"
   logcat_fatal_annotations
-  crash_log_annotations
   mkdir -p diagnostics
   adb shell screencap -p /sdcard/anshou.png
   adb pull /sdcard/anshou.png "diagnostics/home-not-ready.png" >/dev/null || true
