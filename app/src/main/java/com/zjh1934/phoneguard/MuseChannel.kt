@@ -19,10 +19,12 @@ import java.util.Locale
 /**
  * R21：Muse 控制面（元宝主开发）。
  *
- * 借鉴 rootremon/RekanBridge（MIT）的链路骨架，但按安守的边界收紧：
+ * 借鉴 rootremon/RekanBridge（MIT）的链路骨架与执行面：
  * - 中继就是同一个 Cloudflare Worker；命令/结果是 AES-256-GCM 端到端密文，Worker 只看 `{iv, ct}`；
  * - 只有用户在手机上打开「控制会话」时才轮询；熄屏 / 锁屏 / 30 分钟空闲 / 点停止立即结束；
- * - 下发的是**封闭原语程序**（L3Program），不是自由点击脚本、不是可执行代码；每步带守卫、循环检测、步数与时长上限；
+ * - R22 起命令面**开放**：点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放
+ *   由 `MuseExecutor` 执行（承接 RekanBridge 的 Executor / Batch / SkillStore 语义）；
+ *   `program` 仍保留带守卫的编排作为可选用法，不再限制只能用封闭原语；
  * - cmd_id at-most-once（CommandDedup），瞬态拒绝不缓存，执行过的重投只回存结果不再动手机；
  * - 硬阻断（金融/设置/安守/Muse/锁屏）、敏感动作手机上确认、shell 拒绝清单、轨迹与错误码全部可审计；
  * - 全程沿用既有 ChannelConfig 的地址收口；未就绪不降级为明文或免验签通过。
@@ -269,7 +271,7 @@ object MuseChannel {
         return screenOn to locked
     }
 
-    /** 只支持两类命令：状态（只读）与封闭原语程序；其余一律拒绝，不扩面 */
+    /** R22：status 只读、program 走守卫编排，其余全部交给 MuseExecutor 的开放操作面 */
     private fun execute(ctx: Context, type: String, cmd: JSONObject): Map<String, Any?> {
         when (type) {
             "status" -> {
@@ -311,7 +313,17 @@ object MuseChannel {
                     "trajectory" to outcome.trajectory.map { it.toMap() },
                 )
             }
-            else -> throw MuseCmdException("unknown_type", "不支持的命令类型：$type")
+            else -> {
+                // 与 RekanBridge Executor 同序：熄屏/锁屏 → 会话 → 前台硬阻断 → 动作
+                val (screenOn, locked) = deviceState(ctx)
+                if (!screenOn || locked) throw MuseCmdException("screen_off", "屏幕熄灭或已锁屏")
+                MuseSession.requireActive(screenOn, locked)
+                val state = screenState()
+                if (MuseGuard.isBlocked(state.pkg)) {
+                    throw MuseCmdException("blocked_app", "当前前台应用在硬阻断名单：${state.pkg}")
+                }
+                MuseExecutor.execute(ctx, type, cmd.optJSONObject("args") ?: JSONObject())
+            }
         }
     }
 

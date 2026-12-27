@@ -2,10 +2,12 @@
 """安守 R21 · Muse 控制面 CLI（守护方侧）。
 
 借鉴 rootremon/RekanBridge `cli/rb3.py`（MIT）的配对 / 密文信封 / 同 cmd_id 重试口径，
-按安守的 Worker 路由与封闭原语程序收紧：
+按安守的 Worker 路由落地，命令面与 RekanBridge Executor 对齐：
 
     ./tools/muse_ctl.py pair "AM1.<device_id>.<token>" --relay https://...
     ./tools/muse_ctl.py status
+    ./tools/muse_ctl.py act tap '{"x":540,"y":1200}'
+    ./tools/muse_ctl.py act batch @examples/muse-batch.json
     ./tools/muse_ctl.py program examples/muse-program.json
     ./tools/muse_ctl.py raw command.json
 
@@ -140,9 +142,13 @@ def main():
     p.add_argument("--relay", required=True)
     p = sub.add_parser("status", help="读手机会话状态（只读）")
     p.add_argument("--wait", type=int, default=20)
-    p = sub.add_parser("program", help="下发封闭原语程序（JSON 文件含 steps 数组）")
+    p = sub.add_parser("program", help="下发带守卫的编排程序（JSON 文件含 steps 数组）")
     p.add_argument("file")
     p.add_argument("--wait", type=int, default=40)
+    p = sub.add_parser("act", help="直接下发一条操作命令（tap/swipe/set_text/batch/ocr/...）")
+    p.add_argument("type")
+    p.add_argument("args", nargs="?", default="{}", help="JSON 对象，或 @文件路径")
+    p.add_argument("--wait", type=int, default=30)
     p = sub.add_parser("raw", help="下发原始命令 JSON（仅验收用）")
     p.add_argument("file")
     p.add_argument("--wait", type=int, default=30)
@@ -151,6 +157,17 @@ def main():
         return do_pair(args.code, args.relay)
     if args.action == "status":
         return send_and_wait({"type": "status"}, args.wait)
+    if args.action == "act":
+        raw = args.args
+        if raw.startswith("@"):
+            with open(raw[1:], encoding="utf-8") as f:
+                payload = json.load(f)
+        else:
+            payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            sys.exit("act 的 args 必须是 JSON 对象")
+        command = {"type": args.type, "args": payload}
+        return send_and_wait(command, args.wait)
     with open(args.file, encoding="utf-8") as f:
         command = json.load(f)
     command.setdefault("type", "program" if args.action == "program" else "status")

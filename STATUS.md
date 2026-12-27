@@ -1,12 +1,21 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
+当前阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。目标 v0.1.33。**
+上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
 上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
-## 本轮 R21 交付与验证（元宝主开发，2026-12-27）
+## 本轮 R22 交付（元宝主开发，2026-12-28）
+
+- **方向修正如实记**：哥哥指出 R21 没把 RekanBridge 最核心的执行面搬过来，「裸远程控制 / 操作手机」才是核心，适配度高就直接用现成轮子。R21 那个「封闭原语白名单」是我自己加的收紧，已推翻。
+- **代码**：新增 `MuseExecutor.kt`（360 行，命令面 30+ 类型、批次/取消/技能存回放/OCR 行/模板骨架/轨迹落盘）；`GuardAccessibilityService` 补手势同步执行、节点查找/点击/输入、屏幕树、同步截图、全局动作；`MuseChannel.execute` 去掉「其余一律拒绝」，非 status/program 命令过会话/熄屏/硬阻断闸门后交执行面；`tools/muse_ctl.py` 加 `act`；`examples/muse-batch.json`。
+- **文档**：`docs/MUSE_CONTROL.md` §0 补 R22 逐件对照、§5 改为「方向修正」、§6 补完整命令面与验收清单；`docs/RELEASE_NOTES.md` 顶部本版正文；README 里程碑。
+- **验证**：本地静态检查（XML 良构、资源与 R 引用、Python 语法、Kotlin 括号配平）；出包与编译走 CI，结果待回填。
+- **如实未接**：`shell*` 六类过 `MuseShellGuard` 后返回 `shell_disabled`，Shizuku 特权通道（`ShizukuBridge.kt`/`PrivilegedService.kt`/AIDL）下一轮；`ocr` 用无障碍节点文本+坐标，ML Kit 版与 NCC 模板样本库后续可替换；`WsClient.kt`/`Cbor.kt` 双通道未替换现有 Worker 队列。这些不是边界收紧。
+
+## 上轮 R21 交付与验证（元宝主开发，2026-12-27）
 
 ### 做了什么
 

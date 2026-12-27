@@ -21,7 +21,9 @@ RekanBridge 版权与 MIT 许可声明随其仓库 `LICENSE`；本文件记录**
 | `relay/src/index.js`（命令/结果队列、TTL、verifier 鉴权） | `server/worker/src/index.js` 的 `/muse/*` | 用已有 KV + `expirationTtl`，不引入 Durable Object；单用户队列上限 20 |
 | `cli/rb3.py`（配对、密文信封、同 cmd_id 重试） | `tools/muse_ctl.py` | 只保留 pair / status / program / raw，Python + cryptography |
 
-**没有搬过来**：自由点击/滑动/输入脚本、OCR/模板匹配、技能编译回放、WebSocket + CBOR 双通道、Shizuku binder recipe / shell 频道。原因见 §5 边界。
+**R22 补搬（哥哥定案：操作手机就是核心）**：`Executor.kt`（30+ 命令类型）、`Batch.kt`/`BatchParser.kt`（批次与取消）、`SkillStore.kt`/`SkillEngine`（技能存回放）、`OcrEngine.kt`（OCR 行与模板）、`V3Logic.kt`/`Refs.kt`（守卫、ref、屏幕指纹）、`BridgeAccessibilityService` 的手势/节点/截图/树能力 → `MuseExecutor.kt` + `GuardAccessibilityService` 扩展，命令口径对齐 `docs/protocol.md`。详见 §5。
+
+**仍未接**：`ShizukuBridge.kt`/`PrivilegedService.kt`/AIDL 特权 shell 通道、`WsClient.kt`/`Cbor.kt` 的 WebSocket+CBOR 双通道、ML Kit OCR 与模板样本库。原因见 §5，不是产品边界收紧。
 
 ## 1. 链路
 
@@ -88,15 +90,18 @@ Muse / 守护方 CLI (tools/muse_ctl.py)        安守 App (MuseChannel.kt)     
 
 `server/worker/scripts/muse_contract_test.mjs` 用 Node 内置 crypto 跑 9 项断言：注册、verifier 鉴权不符、时钟偏移、KV 只有密文无明文、poll 密文可解、同 id 重投 dedup、结果到达才出队、结果密文可解、队列清空。CI debug job 已接入该自检。
 
-## 5. 边界（本轮明确不做）
+## 5. R22 方向修正：开放操作面（哥哥定案）
 
-- 安守仍**只拦娱乐应用**；Muse 自身与安守自身永不拦、也永不操作；相对锁不锁整机。
-- 界面只做「开关会话 / 看配对码 / 看审计」，不提供任何控制动作；`MuseSessionActivity` 是带返回的独立二级页。
-- 不做自由点击/滑动/文本输入、不做 OCR 与技能回放、不做 WebSocket/CBOR 双通道、不开放 Shizuku shell 频道（`MuseShellGuard` 只作为以后接该频道时的现成闸门）。
-- Worker 的 `/muse/*` 代码在仓，**服务端部署与端到端真机联调由总工另行派单**；本轮只到「CI 契约自检 + APK 编译 + 五页截图」这一层。
+R21 收口时把 RekanBridge 的执行面砍成 9 个封闭原语，是**主开发自己加的收紧**，不是产品要求。哥哥明确：「Muse 操作手机」就是核心，RekanBridge 的现成轮子要直接用。R22 起按此定案：
+
+- **命令面全开**：`MuseExecutor.kt` 承接 `Executor.kt` / `Batch.kt` / `SkillStore.kt` / `SkillEngine` / `OcrEngine` / `V3Logic.kt` 的语义，命令类型与参数口径对齐其 `docs/protocol.md`；`program` 的带守卫编排保留为可选用法，不再是唯一入口。
+- **界面**：「我的 → Muse 控制会话」仍是开关会话 / 看配对码 / 看审计的二级页；操作由守护方 CLI / 上层工具下发，不在手机界面上做遥控器（避免自己拦自己）。
+- **仍保留的闸门**（这些不是"只读限制"）：用户主动开会话、熄屏/锁屏/空闲即停、端到端密文、cmd_id at-most-once、金融/设置/安守/Muse/锁屏硬阻断、敏感动作手机确认、shell 拒绝清单、轨迹与错误码审计。
+- **本轮未接的两件**（如实，不是砍功能）：① `shell*` 六类命令过 `MuseShellGuard` 后返回 `shell_disabled`，`ShizukuBridge.kt` / `PrivilegedService.kt` / AIDL 特权通道下一轮接；② `ocr` 采用无障碍节点文本+坐标（不依赖 ML Kit），RekanBridge 的 ML Kit 版与 NCC 模板样本库可后续替换；③ `WsClient.kt` / `Cbor.kt` 的 WebSocket+CBOR 双通道未替换现有 Worker 队列（现有通道已够用）。
+- Worker 的 `/muse/*` 服务端部署与端到端真机联调**直接跟哥哥对接**，不再等派单。
 - 指令包 v2、root-02 信任根、热更新三类包契约字段一个未改；R20 的 RecyclerView 宫格与白屏修复成果原样保留。
 
-## 6. 使用与验收（拿到服务端部署后）
+## 6. 使用与验收
 
 ```bash
 # 1) 手机：我的 → Muse 控制会话 → 显示配对码 → 打开控制会话
@@ -104,7 +109,14 @@ Muse / 守护方 CLI (tools/muse_ctl.py)        安守 App (MuseChannel.kt)     
 python3 -m pip install cryptography
 ./tools/muse_ctl.py pair "AM1.<device_id>.<token>" --relay https://anshou-relay.1934074843.workers.dev
 ./tools/muse_ctl.py status
+./tools/muse_ctl.py act tap '{"x":540,"y":1200}'
+./tools/muse_ctl.py act swipe '{"x1":540,"y1":1600,"x2":540,"y2":600}'
+./tools/muse_ctl.py act set_text '{"text":"早点休息"}'
+./tools/muse_ctl.py act screen_tree '{}'
+./tools/muse_ctl.py act batch @examples/muse-batch.json
 ./tools/muse_ctl.py program examples/muse-program.json
 ```
 
-真机验收清单：① 会话不开时下发命令拿不到结果（命令 60s 过期）；② 开会话后 `status` 能读到前台包与无障碍状态；③ `program` 返回轨迹与步耗时；④ 守卫失败时动作未执行（`guard_failed`）；⑤ 熄屏/锁屏/点停止后轮询线程退出、不再耗电；⑥ 敏感快捷方式弹确认、超时按拒绝；⑦ 同一 cmd_id 重投只回存结果、动作不重复。
+命令面（与 RekanBridge Executor 对齐）：`tap` `long_press` `swipe` `tap_node` `set_text` `key` `open_app` `wait_text` `screen_tree` `snap` `screenshot` `tap_ref` `act` `set_range` `shortcut` `batch` `batch_cancel` `program` `ocr` `template` `skill_list/put/get/delete/replay` `trajectory_last`；`shell*` 六类待接 Shizuku 通道。
+
+真机验收清单：① 会话不开时下发命令拿不到结果（命令 60s 过期）；② 开会话后 `status` 能读到前台包与无障碍状态；③ `tap`/`swipe`/`set_text` 真在手机上发生；④ `batch` 返回轨迹与步耗时、守卫失败时动作未执行；⑤ 熄屏/锁屏/点停止后轮询线程退出、不再耗电；⑥ 敏感快捷方式弹确认、超时按拒绝；⑦ 同一 cmd_id 重投只回存结果、动作不重复；⑧ `screen_tree`/`screenshot`/`ocr` 能读到屏幕内容。

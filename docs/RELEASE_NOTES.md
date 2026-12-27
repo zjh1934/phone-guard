@@ -2,7 +2,17 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R21 收口 / v0.1.32）—— R21 正式可用版（元宝主开发）
+## 本版变化（R22 / v0.1.33）—— Muse 开放操作面：让轮子真正动起手机（元宝主开发）
+
+- **方向修正**：R21 把 RekanBridge 的执行面收紧成 9 个封闭原语，是主开发自作主张，不是产品要求。哥哥定案：**Muse 操作手机就是核心**，RekanBridge 适配度极高，现成轮子要直接扒。本版按此重做。
+- **命令面全开**：新增 `MuseExecutor.kt`，承接 RekanBridge `Executor.kt` / `Batch.kt` / `SkillStore.kt` / `SkillEngine` / `OcrEngine.kt` / `V3Logic.kt` 的语义，命令类型与参数口径对齐其 `docs/protocol.md`——`tap` `long_press` `swipe` `tap_node` `set_text` `key` `open_app` `wait_text` `screen_tree` `snap` `screenshot` `tap_ref` `act` `set_range` `shortcut` `batch` `batch_cancel` `ocr` `template` `skill_list/put/get/delete/replay` `trajectory_last`。`program` 带守卫编排保留为可选用法，不再是唯一入口。
+- **无障碍执行层**：`GuardAccessibilityService` 补 `dispatchGesture` 同步手势、节点查找/点击/输入、屏幕树、同步截图、全局动作，全部走 Android 官方 API，不依赖 shell/Shizuku。批次顺序执行带取消、200 步 / 120s 上限、轨迹落盘 `muse_trajectory.json`；技能存 `filesDir/muse_skills/`，可回放。
+- **CLI**：`tools/muse_ctl.py` 新增 `act <type> '<json>'` 与 `act <type> @file`，可直接发任意操作命令；示例 `examples/muse-batch.json`。
+- **闸门与边界**：会话闸门、熄屏/锁屏即停、端到端密文、cmd_id at-most-once、硬阻断、敏感动作手机确认、shell 拒绝清单、审计轨迹**全部保留**——这些不是"只读限制"；`shell*` 六类过 `MuseShellGuard` 后返回 `shell_disabled`（Shizuku 特权通道下一轮接），`ocr` 用无障碍节点文本+坐标（ML Kit 版可后续替换），WebSocket/CBOR 双通道未替换现有 Worker 队列。逐件对照见 `docs/MUSE_CONTROL.md` §0 与 §5。
+- **沿用**：R22 之前的所有成果、指令包 v2 / root-02 / 热更新契约字段一字未改。
+- **真机验收清单**：见 `docs/MUSE_CONTROL.md` §6，重点 ③ tap/swipe/set_text 真在手机上发生、④ batch 轨迹、⑧ 屏幕树/截图/OCR。
+
+## 上一版变化（R21 收口 / v0.1.32）—— R21 正式可用版（元宝主开发）
 
 - v0.1.31 证明启动崩溃已修：主界面能就绪、无任何崩溃注解、已截出部分图；但截图 job 仍在逐页截图之后失败，且没有业务 `::error::` 注解，说明是脚本里某条命令在 `set -e` 下非 0 退出。日志正文与 artifact 内容受出站策略限制读不到。
 - 本版给 `scripts/capture_screenshots.sh` 加 `STAGE` 阶段标记与 `EXIT trap`：失败时把「阶段 + 退出码 + 失败命令」发成 `::error::diag(step)` 注解，四个阶段边界各发一条进度 `::notice::`，下一次发版即可一步定位。应用代码相对 v0.1.31 未改动。

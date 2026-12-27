@@ -2,14 +2,24 @@ package com.zjh1934.phoneguard
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -148,6 +158,154 @@ class GuardAccessibilityService : AccessibilityService() {
                 true
             }.getOrDefault(false)
         }
+    }
+
+    // ===== R22 开放操作面：借鉴 rootremon/RekanBridge 的 BridgeAccessibilityService =====
+    // tapAt / longPressAt / swipe / findNode / clickNode / setNodeText / buildTree / screenshotBitmap
+    // 全部走 Android 官方 AccessibilityService API，不依赖 shell、不依赖 Shizuku。
+
+    /** 手势同步执行：dispatchGesture 是异步的，用 latch 等到完成或超时，保证命令结果的时序可审计 */
+    private fun dispatch(path: Path, durMs: Long): Boolean {
+        val service = instance ?: return false
+        val done = CountDownLatch(1)
+        var ok = false
+        val accepted = runCatching {
+            service.dispatchGesture(
+                GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(path, 0, durMs.coerceAtLeast(50)))
+                    .build(),
+                object : GestureResultCallback() {
+                    override fun onCompleted(g: GestureDescription?) { ok = true; done.countDown() }
+                    override fun onCancelled(g: GestureDescription?) { done.countDown() }
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        }.getOrDefault(false)
+        if (!accepted) return false
+        return runCatching { done.await(durMs + 2000, TimeUnit.MILLISECONDS); ok }.getOrDefault(false)
+    }
+
+    fun tapAt(x: Int, y: Int): Boolean {
+        val p = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+        return dispatch(p, 60)
+    }
+
+    fun longPressAt(x: Int, y: Int): Boolean {
+        val p = Path().apply { moveTo(x.toFloat(), y.toFloat()) }
+        return dispatch(p, 600)
+    }
+
+    fun swipe(x1: Int, y1: Int, x2: Int, y2: Int, durMs: Long): Boolean {
+        val p = Path().apply { moveTo(x1.toFloat(), y1.toFloat()); lineTo(x2.toFloat(), y2.toFloat()) }
+        return dispatch(p, durMs.coerceIn(50, 5000))
+    }
+
+    /** 按 text / contentDescription / viewIdResourceName 找节点，nth 取第几个匹配 */
+    fun findNode(text: String?, desc: String?, id: String?, nth: Int = 0): AccessibilityNodeInfo? {
+        val service = instance ?: return null
+        val root = runCatching { service.rootInActiveWindow }.getOrNull() ?: return null
+        var seen = 0
+        fun walk(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (n == null) return null
+            val t = n.text?.toString().orEmpty()
+            val d = n.contentDescription?.toString().orEmpty()
+            val rid = n.viewIdResourceName.orEmpty()
+            val match = (text == null || t.contains(text, true)) &&
+                (desc == null || d.contains(desc, true)) &&
+                (id == null || rid.contains(id, true))
+            if (match && seen++ == nth) return n
+            for (i in 0 until n.childCount) {
+                val hit = walk(runCatching { n.getChild(i) }.getOrNull())
+                if (hit != null) return hit
+            }
+            return null
+        }
+        return walk(root)
+    }
+
+    /** 点节点：自身不可点则向上找 clickable 祖先（RekanBridge tapNodeWithRecovery 的同款口径） */
+    fun clickNode(node: AccessibilityNodeInfo?): Boolean {
+        var n = node
+        while (n != null) {
+            if (n.isClickable) return runCatching { n.performAction(AccessibilityNodeInfo.ACTION_CLICK) }.getOrDefault(false)
+            n = runCatching { n.parent }.getOrNull()
+        }
+        return false
+    }
+
+    fun setNodeText(node: AccessibilityNodeInfo?, text: String): Boolean {
+        val n = node ?: return false
+        return runCatching {
+            n.performAction(
+                AccessibilityNodeInfo.ACTION_SET_TEXT,
+                Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) },
+            )
+        }.getOrDefault(false)
+    }
+
+    fun nodeJson(node: AccessibilityNodeInfo?): JSONObject {
+        val n = node ?: return JSONObject()
+        val r = android.graphics.Rect()
+        runCatching { n.getBoundsInScreen(r) }
+        return JSONObject()
+            .put("text", n.text?.toString().orEmpty())
+            .put("desc", n.contentDescription?.toString().orEmpty())
+            .put("id", n.viewIdResourceName.orEmpty())
+            .put("class", n.className?.toString().orEmpty())
+            .put("clickable", n.isClickable)
+            .put("bounds", JSONArray().put(r.left).put(r.top).put(r.right).put(r.bottom))
+    }
+
+    /** 屏幕树（refs 口径的简版）：给守护方看"屏上有什么、能点哪儿" */
+    fun buildTree(maxNodes: Int = 400): JSONObject {
+        val service = instance ?: return JSONObject().put("nodes", JSONArray())
+        val root = runCatching { service.rootInActiveWindow }.getOrNull()
+        val arr = JSONArray()
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || arr.length() >= maxNodes || depth > 24) return
+            arr.put(nodeJson(n).put("depth", depth))
+            for (i in 0 until n.childCount) walk(runCatching { n.getChild(i) }.getOrNull(), depth + 1)
+        }
+        walk(root, 0)
+        return JSONObject().put("pkg", lastPackage).put("nodes", arr)
+    }
+
+    /** 同步取一张 Bitmap（API 30+ takeScreenshot），供 screenshot / ocr / template 命令 */
+    fun screenshotBitmap(): Bitmap? {
+        val service = instance
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || service == null) return null
+        val latch = CountDownLatch(1)
+        var bmp: Bitmap? = null
+        val exec = Executors.newSingleThreadExecutor()
+        return runCatching {
+            service.takeScreenshot(
+                Display.DEFAULT_DISPLAY, exec,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(r: ScreenshotResult) {
+                        bmp = runCatching { Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }
+                            .getOrNull()
+                        runCatching { r.hardwareBuffer.close() }
+                        exec.shutdown(); latch.countDown()
+                    }
+                    override fun onFailure(code: Int) { exec.shutdown(); latch.countDown() }
+                },
+            )
+            latch.await(8, TimeUnit.SECONDS)
+            bmp
+        }.getOrDefault(null).also { exec.shutdown() }
+    }
+
+    fun globalAction(name: String): Boolean {
+        val a = when (name) {
+            "back" -> GLOBAL_ACTION_BACK
+            "home" -> GLOBAL_ACTION_HOME
+            "recents" -> GLOBAL_ACTION_RECENTS
+            "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
+            "quick_settings" -> GLOBAL_ACTION_QUICK_SETTINGS
+            "lock_screen" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_LOCK_SCREEN else return false
+            else -> return false
+        }
+        return runCatching { instance?.performGlobalAction(a) == true }.getOrDefault(false)
     }
 
     private var lastInterceptPackage: String = ""
