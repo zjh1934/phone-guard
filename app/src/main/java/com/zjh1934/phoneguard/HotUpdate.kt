@@ -268,7 +268,8 @@ object HotUpdate {
                 return stageFail(context, type, StageError.SIGNATURE, "manifest 验签失败，已丢弃")
             }
             if (remote.version <= activeVersion(context, type)) {
-                return stageFail(context, type, StageError.ROLLBACK, "已是最新 v${activeVersion(context, type)}，无需更新")
+                // 已是最新是正常状态，不写错误、不记攻击日志（总工审查修复）
+                return ApplyResult(true, "已是最新 v${activeVersion(context, type)}，无需更新")
             }
             val zipUrl = packageUrl(base, remote.packageSha256)
             // v0.1.15 高优先级修复：包体流式落盘，不再把整个 zip（媒体包可能几十 MB）读进 ByteArray
@@ -473,7 +474,8 @@ object HotUpdate {
             if (failed.exists()) failed.renameTo(active)
             return ApplyResult(false, "上一版恢复失败，已还原现场")
         }
-        setVersion(context, type, target, 0)
+        // 回滚后被换下的版本成为新的 previous，保留回滚链（总工审查修复：原写 0 会丢链）
+        setVersion(context, type, target, current)
         val effect = runCatching { applyEffects(context, type, target) }
             .getOrElse { ApplyResult(false, it.message ?: "回滚生效失败") }
         if (effect.ok) {
