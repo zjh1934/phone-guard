@@ -9,6 +9,7 @@
 - **v0.1.20**（派单目标版本）：Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.20 ，2026-12-27T12:29:37Z，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.20/phone-guard-v0.1.20.apk （3,270,290 字节）。**CI #75 / run 52108283945 三 job 全 success**。但该版模拟器拉起拦截页报「安守 keeps stopping」，截图探测注解实证（详见下）。
 - **v0.1.21**（本轮最终可交付修复版）：Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.21 ，2026-12-27T12:37:18Z，APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.21/phone-guard-v0.1.21.apk （3,269,362 字节）。**最终 CI #78 / run 52109245799 三 job 全 success**：`Build debug APK`（161128140258）、`Signed release APK + GitHub Release`（161128486777）、`Emulator screenshots (four pages + intercept)`（161129385083）。
 - 修复发版提交 `2680054` 带 `[release]`，按既有 tag 补丁位递增机制从 v0.1.20 递增到 v0.1.21；#74（run 52108122945）为 E+G 首发的 debug 编译失败（`ViewPropertyAnimator.setStartOffset` 不存在），由 `1d49750` 改 `setStartDelay` 修复，失败期间未发版未打 tag。
+- 收尾文档提交 `ba5e898` 的提交信息含「no [release]」字样，意外命中 CI 发布条件，触发 **#83 / run 52110446605**；在打 tag 前主动取消（三 job 均 cancelled），未产生 v0.1.22，Release 仍停在 v0.1.21。后续文档提交信息不含该触发词。
 - **五页截图逐张真实 sha256**（v0.1.21 挂 Release 附件，CI annotations 实测、两两不同）：
 
 | 附件 | 字节 | sha256 |
