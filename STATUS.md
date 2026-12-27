@@ -1,8 +1,8 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**v0.2.0 热更新壳（琳琳主开发，施工中）：新信任根 root-02 + 指令包 v2 + 指令通道接通 + Worker 写入面 + 签发工具 —— 待本轮 CI 发版验收**
-上一轮收工：**v0.1.22 已发布**（琳琳亲改拦截页小修：圆钮两字化、深底白描边、去字幕；CI #85 三 job 全绿，Release v0.1.22 已挂出，待哥哥真机覆盖安装验收）。再上一轮 v0.1.21 已发布（M19 最终版，CI #78 三 job 全绿，五页截图哈希已核）。
+当前阶段：**v0.2.1 白屏修复（琳琳主开发）：首帧重活全量移入后台（扫描/图标/时长聚合）+ versionCode 随版本号自动推导 —— 待本轮 CI 发版验收**
+上一轮收工：**v0.2.0 热更新壳已发布**（Release v0.1.23，CI #86 三 job 全绿；新信任根 root-02 + 指令包 v2 + 指令通道接通 + Worker 写入面 + 签发工具）。**哥哥真机反馈点开纯白屏**：根因经独立审查深挖为三层主线程重活叠加——全量应用扫描（GuardApp.onCreate + MainActivity 宫格 renderAppGrid 同步 scan）、宫格逐格 minutesFor 每格重查一遍全天 UsageEvents 事件流、逐格 getApplicationIcon；真机应用多时首帧被堵死，模拟器应用少测不出，CI 五图正常（intercept 图拍到首页属截图触发时机问题、与白屏无关）。v0.2.1 修复：MainActivity 新增 GridData 后台备数据（refresh+scan+图标预加载+AppUsage.todayMinutesByPackage 一次聚合），renderAppGrid/gridCell 只消费现成数据；GuardApp 扫描后台化；InstalledAppCatalog.refresh 加 AtomicBoolean 在跑守卫；CI versionCode 改为 major*10000+minor*100+patch 自动推导。再上一轮 v0.1.22 已发布（琳琳亲改拦截页小修：圆钮两字化、深底白描边、去字幕；CI #85 三 job 全绿）。
 
 ## 本轮发版与 CI（真实结果）
 

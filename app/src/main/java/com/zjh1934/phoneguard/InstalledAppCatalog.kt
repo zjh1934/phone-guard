@@ -130,8 +130,20 @@ object InstalledAppCatalog {
         return clean.size
     }
 
-    /** 应用启动与每次回到界面时刷新；清单变化才写日志，避免刷屏 */
+    /** 刷新在跑标记：多入口（进程启动/界面打开/回到界面）并发触发时只跑一份（v0.2.1） */
+    private val refreshRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** 应用启动与每次回到界面时刷新；清单变化才写日志，避免刷屏。已在跑则直接返回缓存 */
     fun refresh(context: Context): Set<String> {
+        if (!refreshRunning.compareAndSet(false, true)) return cached(context)
+        try {
+            return refreshLocked(context)
+        } finally {
+            refreshRunning.set(false)
+        }
+    }
+
+    private fun refreshLocked(context: Context): Set<String> {
         val entries = scan(context)
         val auto = autoDetected(context, entries)
         val prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)

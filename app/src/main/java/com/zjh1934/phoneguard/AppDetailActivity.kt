@@ -105,6 +105,41 @@ object AppUsage {
         if (minutes == null) context.getString(R.string.app_detail_need_permission)
         else if (minutes <= 0) context.getString(R.string.today_zero)
         else context.getString(R.string.app_detail_minutes, minutes)
+
+    /**
+     * 批量今日时长（v0.2.1 白屏修复）：一次 queryEvents 全量遍历、按包名聚合，
+     * 供管控宫格一次取齐。旧的逐格 minutesFor 每格重查一遍全天事件流，
+     * 数百个应用就是数百遍全量遍历，是首帧主线程负担的大头。
+     * 未授权或查询失败返回 null（调用方按「需权限」展示，与逐格口径一致）。
+     */
+    fun todayMinutesByPackage(context: Context): Map<String, Int>? {
+        if (!SelfCheck.usageStatsGranted(context)) return null
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val begin = cal.timeInMillis
+        val end = System.currentTimeMillis()
+        val mgr = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return null
+        val events = runCatching { mgr.queryEvents(begin, end) }.getOrNull() ?: return null
+        val resumeAt = HashMap<String, Long>()
+        val totals = HashMap<String, Long>()
+        val e = UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            val pkg = e.packageName ?: continue
+            val t = e.timeStamp.coerceIn(begin, end)
+            when (e.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> if (pkg !in resumeAt) resumeAt[pkg] = t
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    val r = resumeAt.remove(pkg)
+                    if (r != null && t >= r) totals[pkg] = (totals[pkg] ?: 0L) + (t - r)
+                }
+            }
+        }
+        resumeAt.forEach { (pkg, r) -> if (end >= r) totals[pkg] = (totals[pkg] ?: 0L) + (end - r) }
+        return totals.mapValues { (it.value / 60000L).toInt() }
+    }
 }
 
 /** 历史被拦次数与最近一次拦截时间：只读守护层日志真文件，抓不到就报暂无记录 */

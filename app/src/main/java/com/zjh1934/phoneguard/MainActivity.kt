@@ -77,7 +77,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         // 管控页：内置表 + 自动识别默认生效，宫格只读展示（名单由琳琳下发）
-        InstalledAppCatalog.refresh(this)
+        // 重活全在后台备数据（v0.2.1 白屏修复），主线程只渲染现成数据。
+        loadGridDataAsync()
         renderAppGrid()
         renderInstructionList()
         refreshTodayUsage()
@@ -99,7 +100,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        InstalledAppCatalog.refresh(this) // 新装/卸载应用后更新自动识别清单
+        loadGridDataAsync() // 新装/卸载应用后更新清单与宫格数据（后台备数据，不堵首帧）
         refresh() // 从系统设置页返回后自动复检
         renderAppGrid()
         renderInstructionList()
@@ -107,6 +108,45 @@ class MainActivity : AppCompatActivity() {
         updateVaultRow()
         updatePermissionRow() // 从权限页 / 系统设置页回来自动复检九项
         refreshUnreadDot() // G 项：回到界面复检琳琳未读留言粉点
+    }
+
+    /**
+     * 管控宫格数据源（v0.2.1 白屏修复）：全部重活在后台线程一次备齐——
+     * 全量扫描 + 自动识别刷新 + 图标逐个加载 + 今日时长一次聚合查询；
+     * 主线程只拿现成数据构建 View。旧实现是宫格在主线程同步扫描、
+     * 每格重查一遍全天事件流、逐格加载图标，真机数百应用时首帧堵死成白屏。
+     */
+    private data class GridData(
+        val entries: List<InstalledAppCatalog.Entry>,
+        val icons: Map<String, android.graphics.drawable.Drawable?>,
+        val minutes: Map<String, Int>?,
+    )
+
+    @Volatile
+    private var gridData: GridData? = null
+
+    private fun loadGridDataAsync() {
+        val appContext = applicationContext
+        val pm = packageManager
+        Thread {
+            runCatching {
+                InstalledAppCatalog.refresh(appContext)
+                val entries = InstalledAppCatalog.scan(appContext)
+                val icons = entries.associate { e ->
+                    e.pkg to runCatching { pm.getApplicationIcon(e.pkg) }.getOrNull()
+                }
+                val minutes = AppUsage.todayMinutesByPackage(appContext)
+                gridData = GridData(entries, icons, minutes)
+            }.onFailure {
+                LocalLog.write(
+                    appContext, LocalLog.Layer.GUARD,
+                    "后台宫格数据加载异常已拦截：${it.javaClass.simpleName}",
+                )
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) renderAppGrid()
+            }
+        }.start()
     }
 
     override fun onDestroy() {
@@ -447,9 +487,9 @@ class MainActivity : AppCompatActivity() {
 
     /** 补充调整弹窗：搜索框 + 卡片化应用行（图标块 + 名称 + 包名小字 + 勾选框） */
     /** 应用图标统一 36dp；加载失败退回单字图标块 */
-    private fun appIconView(pkg: String, label: String): View {
+    private fun appIconView(pkg: String, label: String, preloaded: android.graphics.drawable.Drawable?): View {
         val size = resources.getDimensionPixelSize(R.dimen.icon_block_size)
-        val drawable = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+        val drawable = preloaded
         if (drawable != null) {
             return ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(size, size)
@@ -478,12 +518,13 @@ class MainActivity : AppCompatActivity() {
 
     /** 规则页：一句人话写清当前是否拦截、为什么，以及阈值/时段/开关/权限 */
 
-    /** C 项：管控宫格——InstalledAppCatalog.scan() 真抓图标/名称/今日时长，4 列只读，点格子进应用详情页 */
+    /** C 项：管控宫格——真图标/名称/今日时长，4 列只读，点格子进应用详情页。数据由 loadGridDataAsync 后台备齐，本函数只构建 View（v0.2.1 白屏修复） */
     private fun renderAppGrid() {
         val grid = findViewById<LinearLayout>(R.id.controlAppGrid)
         grid.removeAllViews()
         val managed = EntertainmentApps.effective(this)
-        val entries = InstalledAppCatalog.scan(this)
+        val data = gridData
+        val entries = data?.entries ?: emptyList()
         val shown = entries.filter { e ->
             when (gridFilter) {
                 1 -> e.pkg in managed
@@ -494,7 +535,7 @@ class MainActivity : AppCompatActivity() {
         val empty = findViewById<TextView>(R.id.controlAppsEmpty)
         empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
         empty.text = getString(
-            if (entries.isEmpty()) R.string.control_apps_empty else R.string.control_filter_empty,
+            if (data == null || entries.isEmpty()) R.string.control_apps_empty else R.string.control_filter_empty,
         )
         val dp = resources.displayMetrics.density
         shown.chunked(4).forEach { chunk ->
@@ -505,7 +546,7 @@ class MainActivity : AppCompatActivity() {
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                 )
             }
-            chunk.forEach { e -> row.addView(gridCell(e, e.pkg in managed, dp)) }
+            chunk.forEach { e -> row.addView(gridCell(e, e.pkg in managed, dp, data)) }
             repeat(4 - chunk.size) {
                 row.addView(View(this).apply {
                     layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
@@ -516,7 +557,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 单格：真实图标 + 名称 + 今日时长；受管=红锁角标 + 略降饱和 + 时长标红，放行=原色 */
-    private fun gridCell(e: InstalledAppCatalog.Entry, managed: Boolean, dp: Float): View {
+    private fun gridCell(e: InstalledAppCatalog.Entry, managed: Boolean, dp: Float, data: GridData?): View {
         val cell = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -533,7 +574,7 @@ class MainActivity : AppCompatActivity() {
         val iconBox = android.widget.FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams((48 * dp).toInt(), (48 * dp).toInt())
         }
-        val icon = appIconView(e.pkg, e.label)
+        val icon = appIconView(e.pkg, e.label, data?.icons?.get(e.pkg))
         (icon.layoutParams as? LinearLayout.LayoutParams)?.let { p ->
             p.width = (48 * dp).toInt()
             p.height = (48 * dp).toInt()
@@ -566,7 +607,8 @@ class MainActivity : AppCompatActivity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         })
-        val minutes = AppUsage.minutesFor(this@MainActivity, e.pkg, days = 1)
+        // 时长口径与旧逐格查询对齐：整表为 null=未授权（显示需权限）；包不在表里=今天没用过，按 0 分钟
+        val minutes = data?.minutes?.let { it[e.pkg] ?: 0 }
         cell.addView(TextView(this).apply {
             text = if (minutes == null) {
                 getString(R.string.control_usage_need)

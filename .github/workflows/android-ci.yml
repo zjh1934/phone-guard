@@ -143,12 +143,17 @@ jobs:
           echo "latest=$latest next=$next"
           echo "version=$next" >> "$GITHUB_OUTPUT"
           echo "name=${next#v}" >> "$GITHUB_OUTPUT"
+          # versionCode 随补丁位走（v0.1.24 → 124）：每版自动递增，杜绝同 versionCode 覆盖混装（v0.2.1 白屏修复配套）
+          major=$(echo "${next#v}" | cut -d. -f1)
+          minor=$(echo "${next#v}" | cut -d. -f2)
+          patchnum=$(echo "${next#v}" | cut -d. -f3)
+          echo "code=$((major * 10000 + minor * 100 + patchnum))" >> "$GITHUB_OUTPUT"
 
       - name: Assemble signed release APK
         run: |
           set -o pipefail
           bash ./gradlew --no-daemon --stacktrace \
-            -PreleaseVersionCode=1 -PreleaseVersionName="${{ steps.version.outputs.name }}" \
+            -PreleaseVersionCode=${{ steps.version.outputs.code }} -PreleaseVersionName="${{ steps.version.outputs.name }}" \
             assembleRelease 2>&1 | tee build.log
 
       - name: Verify release signing
@@ -166,7 +171,7 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           cp "$APK" "$RUNNER_TEMP/base.apk"
           bash ./gradlew --no-daemon --stacktrace \
-            -PreleaseVersionCode=2 -PreleaseVersionName="${{ steps.version.outputs.name }}" \
+            -PreleaseVersionCode=$((${{ steps.version.outputs.code }} + 1)) -PreleaseVersionName="${{ steps.version.outputs.name }}" \
             assembleRelease
           cp "$APK" "$RUNNER_TEMP/next.apk"
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner | sort | tail -1)
