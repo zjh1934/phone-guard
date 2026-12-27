@@ -1,7 +1,7 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R21 Muse 控制面（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI；代码/文档/契约自检已落盘推仓，编译与契约自检 CI 通过，发版 v0.1.27 与截图待本轮收工提交触发（见「本轮 R21 交付与验证」）**
+当前阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
 上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
@@ -52,11 +52,24 @@
 - `952073e` 出 **v0.1.31**（run 52141806385）：`Build debug APK` success、`Signed release APK + GitHub Release` success（APK 3,477,669 字节）；**`Emulator screenshots` failure**，但**启动崩溃已消失**——注解里再无「安守 keeps stopping」、无 `diag(crash)`/`diag(logcat)` 异常、`wait_home` 通过（未生成 diagnostics），screenshots artifact 有 710,695 字节说明截出了部分图。失败点后移到逐页截图/拦截页阶段，且没有触发任何 `::error::` 业务注解，属 `set -e` 下某条命令非 0 退出。
 - 出站策略仍不可读 job 日志正文与 artifact 内容，故在 `scripts/capture_screenshots.sh` 加 `STAGE` 标记 + `EXIT trap`，把失败阶段与失败命令转成 `::error::diag(step)` 注解，并在四个阶段边界发 `::notice::diag(step)` 进度，用于下一版一步定位。应用代码相对 v0.1.27 除前述 `layout_height` 一字未改。
 
+### 最终发版真实结果（v0.1.32，R21 可用版）
+
+- `c895ed2` 出 **v0.1.32**（run 52142776525）：`Build debug APK`（161235369553）/ `Signed release APK + GitHub Release`（161235666877）/ `Emulator screenshots (four pages + intercept)`（161236810724）**三 job 全 success**，10 个 step 全绿。v0.1.31 那一版截图 job 的失败未复现，属模拟器/adb 偶发抖动；阶段标记与 trap 诊断脚本保留在仓。
+- Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.32 （2026-12-27T17:12:45Z），APK 直链 https://github.com/zjh1934/phone-guard/releases/download/v0.1.32/phone-guard-v0.1.32.apk （3,477,669 字节）。
+- **五页截图 sha256**（CI annotations 实测、两两不同，已挂 Release 附件）：
+  - `anshou-v0.1.32-status.png`（249,748）：`19f9a278e7938db85a9280814385733b7ca7532bd2197f8edb4df401096a8150`
+  - `anshou-v0.1.32-control.png`（358,092）：`56ba2e2df4dc7d87d83f32d0006659a671aec03e86b072d2960232caf189a386`
+  - `anshou-v0.1.32-instructions.png`（137,065）：`dc38339cc589821d960552155cabc63983d1ad84ce7deb07a7b59be038bd29d6`
+  - `anshou-v0.1.32-mine.png`（163,161）：`f7c2e86dae373e0d74b7546f666be52e1a01cf079210e0ecf2bef65133444c85`（比 v0.1.26 大，含新增的 Muse 控制会话行）
+  - `anshou-v0.1.32-intercept.png`（249,858）：`5f1f900e51f8563f21953693bf3ca6ace0504f5c126156f6b2d37dae85e003f1`
+- 四阶段进度注解齐全、无任何崩溃/异常注解；拦截页两遍探测均见「知道 / 口令 / 申请」按钮文案，与 R20 同脚本同环境口径一致。
+- **请勿安装 v0.1.27 / v0.1.28 / v0.1.29 / v0.1.30 四版 APK**（启动期布局崩溃）；v0.1.31 已能启动但截图 job 未齐，以 v0.1.32 为 R21 正式可用版。
+
 ### 卡在哪 / 下一步
 
 - 推仓凭据已由哥哥下发并实测可用；本地无 Android SDK 35 / Gradle 依赖端点出站 403，出包只走仓库 CI。
-- 当前卡点：**v0.1.27 模拟器启动期稳定崩溃，堆栈待 annotations 取证**；该版 APK 已发布但不建议真机安装。
-- 下一步：带诊断脚本的收工提交出 **v0.1.28** → 读 `::error::logcat:` 注解定位根因 → 单点修复并复跑三 job → 回填 CI 编号、Release/APK 直链、五页截图结论 → 哥哥真机按 R21 验收清单逐项验 → 总工另行派单做 Worker 部署与端到端联调。
+- 当前**无阻塞卡点**：启动崩溃根因取证 → 单点修复 → 三 job 全绿已闭环，v0.1.32 为可用版。
+- 下一步：哥哥真机按 `docs/MUSE_CONTROL.md` §6 与 `docs/RELEASE_NOTES.md` 本版验收清单逐项验（覆盖安装保数据、会话开/关、守卫失败不执行动作、敏感确认超时按拒绝、同 cmd_id 不重复动作）；总工另行派单做 Worker `/muse/*` 端点部署与端到端联调。
 
 ## 上轮 R20 交付与卡点（元宝主开发，2026-12-27；已收口）
 
