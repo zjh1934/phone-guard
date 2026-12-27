@@ -1,5 +1,6 @@
 package com.zjh1934.phoneguard
 
+import android.app.Activity
 import android.app.AlertDialog
 import android.app.admin.DevicePolicyManager
 import android.content.Intent
@@ -23,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import androidx.core.widget.doOnTextChanged
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import rikka.shizuku.Shizuku
 import java.io.File
@@ -41,6 +43,7 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val REQUEST_CODE_SHIZUKU_PERMISSION = 1001
+        private const val REQUEST_CODE_IMPORT_COMMAND = 1002
         private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
         private const val LEVEL_READY = 0
         private const val LEVEL_PENDING = 1
@@ -76,7 +79,9 @@ class MainActivity : AppCompatActivity() {
         // 管控页：内置表 + 自动识别默认生效，勾选页只作补充调整
         InstalledAppCatalog.refresh(this)
         findViewById<Button>(R.id.controlAdd).setOnClickListener { showInstalledAppPicker() }
+        findViewById<EditText>(R.id.controlSearch).doOnTextChanged { _, _, _, _ -> renderAppList() }
         renderAppList()
+        renderRules()
         renderInstructionList()
         refreshTodayUsage()
 
@@ -90,6 +95,7 @@ class MainActivity : AppCompatActivity() {
         InstalledAppCatalog.refresh(this) // 新装/卸载应用后更新自动识别清单
         refresh() // 从系统设置页返回后自动复检
         renderAppList()
+        renderRules()
         renderInstructionList()
         refreshTodayUsage()
     }
@@ -288,6 +294,7 @@ class MainActivity : AppCompatActivity() {
             )
             groupApps.visibility = if (showApps) View.VISIBLE else View.GONE
             groupRules.visibility = if (showApps) View.GONE else View.VISIBLE
+            if (!showApps) renderRules()
         }
         apps.setOnClickListener { select(true) }
         rules.setOnClickListener { select(false) }
@@ -318,6 +325,33 @@ class MainActivity : AppCompatActivity() {
                 Toast.LENGTH_SHORT,
             ).show()
         }
+        findViewById<View>(R.id.mineRowReport).setOnClickListener {
+            ReportExporter.exportAndShare(this)
+            Toast.makeText(this, getString(R.string.report_export_done), Toast.LENGTH_SHORT).show()
+        }
+        findViewById<View>(R.id.mineRowCommand).setOnClickListener { importCommandPacket() }
+        findViewById<View>(R.id.mineRowChannelConfig).setOnClickListener { showChannelConfigDialog() }
+        // 仅验收用：模拟命中，验证安守提示页能从无障碍服务链路弹出
+        findViewById<View>(R.id.mineRowTestIntercept).setOnClickListener {
+            val ok = GuardAccessibilityService.simulateIntercept(this)
+            Toast.makeText(
+                this,
+                getString(if (ok) R.string.test_intercept_done else R.string.test_intercept_failed),
+                Toast.LENGTH_SHORT,
+            ).show()
+        }
+        updateChannelConfigRow()
+    }
+
+    /** 地址只显示「已配置 / 未配置」，绝不回显地址或签名密钥 */
+    private fun updateChannelConfigRow() {
+        findViewById<TextView>(R.id.mineChannelConfigValue).text = getString(
+            if (HttpsUploader.url(this).isBlank()) {
+                R.string.mine_channel_config_value
+            } else {
+                R.string.mine_channel_config_set
+            },
+        )
     }
 
     /** 通用信息底部抽屉 */
@@ -357,30 +391,55 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 从已安装应用列表勾选娱乐应用，保存后本地持久化 */
+    /** 补充调整弹窗：搜索框 + 卡片化应用行（图标块 + 名称 + 包名小字 + 勾选框） */
     private fun showInstalledAppPicker() {
         val apps = EntertainmentApps.installedApps(this)
         val chosen = EntertainmentApps.selected(this).toMutableSet()
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(32, 16, 32, 8)
+        val search = EditText(this).apply {
+            hint = getString(R.string.control_picker_search_hint)
+            setBackgroundResource(R.drawable.bg_search)
+            setTextColor(getColor(R.color.text_primary))
+            setHintTextColor(getColor(R.color.text_caption))
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT
+            maxLines = 1
+            setPadding(36, 26, 36, 26)
         }
-        apps.forEach { app ->
-            val check = CheckBox(this).apply {
-                text = "${app.label}\n${app.pkg}"
-                isChecked = app.pkg in chosen
-                setTextColor(getColor(R.color.text_primary))
-                textSize = 14f
-                setPadding(0, 12, 0, 12)
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) chosen.add(app.pkg) else chosen.remove(app.pkg)
-                }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val empty = TextView(this).apply {
+            text = getString(R.string.control_picker_empty)
+            setTextColor(getColor(R.color.text_caption))
+            textSize = 15f
+            setPadding(8, 24, 8, 24)
+        }
+        fun render(query: String) {
+            box.removeAllViews()
+            val matched = apps.filter {
+                query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true)
             }
-            box.addView(check)
+            if (matched.isEmpty()) {
+                box.addView(empty)
+            } else {
+                matched.forEach { app -> box.addView(pickerRow(app, chosen)) }
+            }
+        }
+        search.doOnTextChanged { text, _, _, _ -> render(text?.toString()?.trim() ?: "") }
+        render("")
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(24, 16, 24, 8)
+            addView(search)
+            addView(
+                ScrollView(this@MainActivity).apply { addView(box) },
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (360 * resources.displayMetrics.density).toInt(),
+                ),
+            )
         }
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.control_picker_title)
-            .setView(ScrollView(this).apply { addView(box) })
+            .setView(content)
             .setPositiveButton(R.string.control_save) { _, _ ->
                 EntertainmentApps.save(this, chosen)
                 renderAppList()
@@ -393,6 +452,71 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    /** 弹窗内一行：应用图标 + 名称 + 包名小字 + 勾选框（UI-SPEC 卡片行） */
+    private fun pickerRow(app: EntertainmentApps.Installed, chosen: MutableSet<String>): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_row_card)
+            setPadding(24, 16, 24, 16)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(0, 0, 0, 8) }
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = (10 * resources.displayMetrics.density).toInt() }
+        }
+        texts.addView(TextView(this).apply {
+            text = app.label
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 15f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        texts.addView(TextView(this).apply {
+            text = app.pkg
+            setTextColor(getColor(R.color.text_caption))
+            textSize = 13f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val check = CheckBox(this).apply {
+            isChecked = app.pkg in chosen
+            setOnCheckedChangeListener { _, checked ->
+                if (checked) chosen.add(app.pkg) else chosen.remove(app.pkg)
+            }
+        }
+        row.addView(appIconView(app.pkg, app.label))
+        row.addView(texts)
+        row.addView(check)
+        return row
+    }
+
+    /** 应用图标统一 36dp；加载失败退回单字图标块 */
+    private fun appIconView(pkg: String, label: String): View {
+        val size = resources.getDimensionPixelSize(R.dimen.icon_block_size)
+        val drawable = runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+        if (drawable != null) {
+            return ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(size, size)
+                setImageDrawable(drawable)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = label
+            }
+        }
+        return TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            setBackgroundResource(R.drawable.bg_icon_block)
+            gravity = Gravity.CENTER
+            text = label.take(1)
+            setTextColor(getColor(R.color.tab_text_selected))
+            textSize = 13f
+        }
+    }
+
     private fun makeBottomSheet(dialog: AlertDialog) {
         dialog.setOnShowListener {
             dialog.window?.setGravity(Gravity.BOTTOM)
@@ -400,57 +524,226 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** 娱乐应用名单渲染：一行应用名 + 包名 + 小移除键，移除即写回本地 */
+    /** 规则页：一句人话写清当前是否拦截、为什么，以及阈值/时段/开关/权限 */
+    private fun renderRules() {
+        val d = GuardRules.evaluate(this)
+        val s = GuardRules.read(this)
+        findViewById<TextView>(R.id.controlRulesState).text = getString(
+            if (d.intercepting) R.string.control_rules_state_on else R.string.control_rules_state_off,
+        )
+        findViewById<TextView>(R.id.controlRulesReason).text = d.reason
+        val pill = findViewById<TextView>(R.id.controlInterceptPill)
+        pill.setText(if (d.intercepting) R.string.control_pill_blocking else R.string.control_pill_not_blocking)
+        pill.setBackgroundResource(
+            if (d.intercepting) R.drawable.bg_status_pill_ready else R.drawable.bg_status_pill_hint,
+        )
+        pill.setTextColor(getColor(if (d.intercepting) R.color.status_ready else R.color.status_hint))
+        findViewById<TextView>(R.id.controlRulesModeValue).text = getString(
+            if (s.mode == GuardRules.MODE_FOCUS) R.string.mode_focus else R.string.mode_daily,
+        )
+        val usageText = if (d.todayMinutes == null) {
+            getString(R.string.today_need_permission)
+        } else {
+            UsageStatsReader.format(d.todayMinutes!!)
+        }
+        findViewById<TextView>(R.id.controlRulesLimitValue).text =
+            getString(R.string.control_rules_limit_value, usageText, s.dailyLimitMinutes)
+        findViewById<TextView>(R.id.controlRulesFocusValue).text =
+            getString(R.string.control_rules_focus_value, s.focusStartHour, s.focusEndHour)
+        findViewById<TextView>(R.id.controlRulesSwitchValue).text = getString(
+            if (s.interceptEnabled) R.string.control_rules_switch_on else R.string.control_rules_switch_off,
+        )
+        val trigger = when {
+            s.mode == GuardRules.MODE_FOCUS -> "专注模式，娱乐应用一打开就拦"
+            d.inFocusWindow -> "当前处在专注时段 ${s.focusStartHour}:00–${s.focusEndHour}:00"
+            d.todayMinutes != null && d.todayMinutes!! >= s.dailyLimitMinutes ->
+                "今日累计已达 ${s.dailyLimitMinutes} 分钟阈值"
+            else -> "今日累计达 ${s.dailyLimitMinutes} 分钟阈值，或进入 ${s.focusStartHour}:00–${s.focusEndHour}:00 专注时段"
+        }
+        findViewById<TextView>(R.id.controlRulesTrigger).text =
+            getString(R.string.control_rules_trigger_text, trigger)
+        findViewById<TextView>(R.id.controlRulesOverlay).text = getString(
+            if (GuardAccessibilityService.canDrawOverlays(this)) {
+                R.string.control_rules_overlay_ok
+            } else {
+                R.string.control_rules_overlay_missing
+            },
+        )
+        findViewById<TextView>(R.id.controlRulesVerified).text = getString(
+            if (SelfCheck.read(this).accessibilityEnabled) {
+                R.string.control_rules_verified_on
+            } else {
+                R.string.control_rules_verified_off
+            },
+        )
+    }
+
+    /** 导入签名指令包：系统文件选择器选 JSON，验签后执行，结果写指令层日志 */
+    private fun importCommandPacket() {
+        val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain"))
+        }
+        Toast.makeText(this, getString(R.string.command_import_title), Toast.LENGTH_SHORT).show()
+        runCatching { startActivityForResult(pick, REQUEST_CODE_IMPORT_COMMAND) }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_CODE_IMPORT_COMMAND || resultCode != Activity.RESULT_OK) return
+        val uri = data?.data ?: return
+        val text = runCatching {
+            contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+        }.getOrNull()
+        val result = if (text == null) {
+            CommandPacket.Result(false, "读取文件失败")
+        } else {
+            CommandPacket.importAndApply(this, text)
+        }
+        Toast.makeText(
+            this,
+            getString(
+                if (result.ok) R.string.command_import_done else R.string.command_import_failed,
+                result.message,
+            ),
+            Toast.LENGTH_LONG,
+        ).show()
+        renderInstructionList()
+        renderRules()
+        renderAppList()
+        refreshTodayUsage()
+    }
+
+    /** 回传地址可配置；签名密钥只写入设备私有配置，已有值不回显 */
+    private fun showChannelConfigDialog() {
+        val urlInput = EditText(this).apply {
+            hint = getString(R.string.channel_config_url_hint)
+            setBackgroundResource(R.drawable.bg_search)
+            setTextColor(getColor(R.color.text_primary))
+            setHintTextColor(getColor(R.color.text_caption))
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            maxLines = 1
+            setPadding(36, 26, 36, 26)
+        }
+        val keyInput = EditText(this).apply {
+            hint = getString(R.string.channel_config_key_hint)
+            setBackgroundResource(R.drawable.bg_search)
+            setTextColor(getColor(R.color.text_primary))
+            setHintTextColor(getColor(R.color.text_caption))
+            textSize = 15f
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            maxLines = 1
+            setPadding(36, 26, 36, 26)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 16, 32, 8)
+            addView(urlInput)
+            addView(keyInput, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = (12 * resources.displayMetrics.density).toInt() })
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.channel_config_title)
+            .setView(content)
+            .setPositiveButton(R.string.channel_config_save) { _, _ ->
+                val url = urlInput.text.toString().trim()
+                if (url.isNotBlank() && !url.startsWith("https://")) {
+                    Toast.makeText(this, getString(R.string.channel_config_invalid), Toast.LENGTH_SHORT).show()
+                    return@setPositiveButton
+                }
+                HttpsUploader.setUrl(this, url)
+                val key = keyInput.text.toString()
+                if (key.isNotBlank()) HttpsUploader.setSignKey(this, key)
+                updateChannelConfigRow()
+                Toast.makeText(this, getString(R.string.channel_config_saved), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        makeBottomSheet(dialog)
+        dialog.show()
+    }
+
+    /** 补充调整列表：卡片行 = 应用图标 + 名称 + 包名小字 + 移除小键，支持搜索框过滤 */
     private fun renderAppList() {
         val list = findViewById<LinearLayout>(R.id.controlAppList)
         list.removeAllViews()
+        val query = findViewById<EditText>(R.id.controlSearch).text?.toString()?.trim() ?: ""
         val packages = EntertainmentApps.selected(this).sorted()
         findViewById<TextView>(R.id.controlAutoSummary).text = getString(
             R.string.control_auto_summary,
             EntertainmentApps.BUILT_IN.size,
             InstalledAppCatalog.cached(this).size,
         )
-        findViewById<View>(R.id.controlAppsEmpty).visibility =
-            if (packages.isEmpty()) View.VISIBLE else View.GONE
-        packages.forEach { pkg ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 8, 0, 8)
-            }
-            val label = TextView(this).apply {
-                text = "${EntertainmentApps.labelOf(this@MainActivity, pkg)}\n$pkg"
-                setTextColor(getColor(R.color.text_primary))
-                textSize = 15f
-                layoutParams = LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f,
-                )
-            }
-            val remove = Button(this).apply {
-                text = getString(R.string.control_remove)
-                setBackgroundResource(R.drawable.bg_small_button)
-                setTextColor(getColor(R.color.tab_text_selected))
-                textSize = 13f
-                setMinWidth(0)
-                setMinimumWidth(0)
-                setMinHeight(0)
-                setMinimumHeight(0)
-                setPadding(24, 12, 24, 12)
-                stateListAnimator = null
-                setOnClickListener {
-                    val next = EntertainmentApps.selected(this@MainActivity).toMutableSet()
-                    next.remove(pkg)
-                    EntertainmentApps.save(this@MainActivity, next)
-                    renderAppList()
-                    refreshTodayUsage()
-                }
-            }
-            row.addView(label)
-            row.addView(remove)
-            list.addView(row)
+        val shown = packages.filter { pkg ->
+            query.isBlank() || EntertainmentApps.labelOf(this, pkg).contains(query, true) ||
+                pkg.contains(query, true)
         }
+        val empty = findViewById<TextView>(R.id.controlAppsEmpty)
+        empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        empty.text = getString(
+            if (packages.isEmpty()) R.string.control_apps_hint else R.string.control_search_empty,
+        )
+        shown.forEach { pkg -> list.addView(managedRow(pkg)) }
+    }
+
+    private fun managedRow(pkg: String): View {
+        val label = EntertainmentApps.labelOf(this, pkg)
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_row_card)
+            setPadding(24, 16, 24, 16)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { setMargins(0, 0, 0, 8) }
+        }
+        val texts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                .apply { marginStart = (10 * resources.displayMetrics.density).toInt() }
+        }
+        texts.addView(TextView(this).apply {
+            text = label
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 15f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        texts.addView(TextView(this).apply {
+            text = pkg
+            setTextColor(getColor(R.color.text_caption))
+            textSize = 13f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        })
+        val remove = Button(this).apply {
+            text = getString(R.string.control_remove)
+            setBackgroundResource(R.drawable.bg_small_button)
+            setTextColor(getColor(R.color.tab_text_selected))
+            textSize = 13f
+            setMinWidth(0)
+            setMinimumWidth(0)
+            setMinHeight(0)
+            setMinimumHeight(0)
+            setPadding(24, 12, 24, 12)
+            stateListAnimator = null
+            setOnClickListener {
+                val next = EntertainmentApps.selected(this@MainActivity).toMutableSet()
+                next.remove(pkg)
+                EntertainmentApps.save(this@MainActivity, next)
+                renderAppList()
+                refreshTodayUsage()
+            }
+        }
+        row.addView(appIconView(pkg, label))
+        row.addView(texts)
+        row.addView(remove)
+        return row
     }
 
     /** 指令页：读取本地指令日志，逐行显示，无记录时人话空状态 */
@@ -547,6 +840,11 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.guideDeviceAdmin).visibility =
             if (s.deviceAdminActive) View.GONE else View.VISIBLE
         refreshTodayUsage()
+        val decision = GuardRules.evaluate(this)
+        findViewById<TextView>(R.id.guardInterceptHint).text = getString(
+            if (decision.intercepting) R.string.guard_intercept_hint_on else R.string.guard_intercept_hint_off,
+            decision.reason,
+        )
     }
 
     /** 守护日志：权限状态变化与应用启动（启动由 GuardApp 记录） */

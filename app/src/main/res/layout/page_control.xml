@@ -111,25 +111,45 @@
                 android:textSize="@dimen/text_caption" />
         </LinearLayout>
 
-        <!-- 内置表 + 自动识别默认管控，用户勾选降为补充调整 -->
+        <!-- 内置表 + 自动识别默认管控摘要 -->
         <TextView
             android:id="@+id/controlAutoSummary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/row_padding"
             android:text=""
             android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_secondary" />
+
+        <!-- 列表搜索框：按应用名或包名过滤 -->
+        <EditText
+            android:id="@+id/controlSearch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:background="@drawable/bg_search"
+            android:hint="@string/control_search_hint"
+            android:imeOptions="actionDone"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingStart="14dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="10dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_caption"
             android:textSize="@dimen/text_secondary" />
 
         <TextView
             android:id="@+id/controlAppsEmpty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/row_padding"
             android:text="@string/control_apps_hint"
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_secondary" />
 
+        <!-- 代码填充：图标块 + 名称 + 包名小字 + 移除小键的卡片行 -->
         <LinearLayout
             android:id="@+id/controlAppList"
             android:layout_width="match_parent"
@@ -137,7 +157,7 @@
             android:orientation="vertical" />
     </LinearLayout>
 
-    <!-- 分组白卡：规则（标题 + 副标题 + 右箭头） -->
+    <!-- 分组白卡：规则（人话写清当前是否拦截、为什么） -->
     <LinearLayout
         android:id="@+id/controlGroupRules"
         android:layout_width="match_parent"
@@ -152,9 +172,133 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/control_chip_rules"
+            android:text="@string/control_rules"
             android:textColor="@color/text_caption"
             android:textSize="@dimen/text_caption" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="拦"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/controlRulesState"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_rules_state_off"
+                    android:textColor="@color/text_primary"
+                    android:textSize="@dimen/text_secondary" />
+
+                <TextView
+                    android:id="@+id/controlRulesReason"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/control_rules_reason_hint"
+                    android:textColor="@color/text_caption"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/controlInterceptPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_status_pill_hint"
+                android:paddingStart="10dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="5dp"
+                android:text="@string/control_pill_not_blocking"
+                android:textColor="@color/status_hint"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
+
+        <!-- 四项规则值：模式 / 阈值 / 专注时段 / 拦截开关 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/card_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="模"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:text="@string/control_rules_mode"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
+
+            <TextView
+                android:id="@+id/controlRulesModeValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/mode_daily"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="@dimen/icon_block_size"
+                android:layout_height="@dimen/icon_block_size"
+                android:background="@drawable/bg_icon_block"
+                android:gravity="center"
+                android:text="量"
+                android:textColor="@color/tab_text_selected"
+                android:textSize="@dimen/text_caption" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/row_padding"
+                android:layout_weight="1"
+                android:text="@string/control_rules_limit"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
+
+            <TextView
+                android:id="@+id/controlRulesLimitValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_caption" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -172,41 +316,28 @@
                 android:textColor="@color/tab_text_selected"
                 android:textSize="@dimen/text_caption" />
 
-            <LinearLayout
+            <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/row_padding"
                 android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/control_rules"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/control_rules_hint"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
+                android:text="@string/control_rules_focus"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
 
             <TextView
+                android:id="@+id/controlRulesFocusValue"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
+                android:text=""
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_caption" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/card_gap"
+            android:layout_marginTop="@dimen/row_padding"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -219,36 +350,44 @@
                 android:textColor="@color/tab_text_selected"
                 android:textSize="@dimen/text_caption" />
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/controlRulesSwitchValue"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="@dimen/row_padding"
                 android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/control_lock_switch"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_secondary" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/control_lock_switch_hint"
-                    android:textColor="@color/text_caption"
-                    android:textSize="@dimen/text_caption" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:contentDescription="@string/chevron_desc"
-                android:text="›"
-                android:textColor="@color/text_caption"
-                android:textSize="@dimen/text_body" />
+                android:text="@string/control_lock_switch"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_secondary" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/controlRulesTrigger"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/card_padding"
+            android:text="@string/control_rules_trigger_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_caption" />
+
+        <TextView
+            android:id="@+id/controlRulesOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:text="@string/control_rules_overlay_hint"
+            android:textColor="@color/text_caption"
+            android:textSize="@dimen/text_caption" />
+
+        <!-- 真机验收结论：链路已通、开发期默认只看不管、当前已关无障碍先不拦 -->
+        <TextView
+            android:id="@+id/controlRulesVerified"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:text="@string/control_rules_verified_off"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_caption" />
     </LinearLayout>
 
 </LinearLayout>

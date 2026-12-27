@@ -10,6 +10,9 @@
     <!-- 显示在其他应用上层：Android 10+ 从无障碍服务后台拉起拦截提示页所需（AppLock/Lockout 同样要求） -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- HTTPS 回传上报接口预留：地址由总工后续下发，本轮只落接口不联网闭环 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- 自动应用清单：枚举已安装应用并分类，无需用户先勾选即默认管控 -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
@@ -83,6 +86,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- 每日定时回传：导出 JSON 到下载目录「安守回传」并尝试 HTTPS 上报 -->
+        <receiver
+            android:name=".ReportReceiver"
+            android:exported="false" />
 
         <!-- 设备管理员接收器：用于自检读取激活状态 -->
         <receiver

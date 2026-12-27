@@ -15,6 +15,8 @@ class InterceptActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PACKAGE = "blocked_package"
+        const val EXTRA_REASON = "blocked_reason"
+        const val EXTRA_TEST = "test_intercept"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -22,6 +24,8 @@ class InterceptActivity : AppCompatActivity() {
         setContentView(R.layout.activity_intercept)
 
         val pkg = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
+        val isTest = intent.getBooleanExtra(EXTRA_TEST, false)
+        val reason = intent.getStringExtra(EXTRA_REASON)
         val label = if (pkg.isEmpty()) "" else EntertainmentApps.labelOf(this, pkg)
         val shown = if (pkg.isEmpty()) {
             getString(R.string.today_guard_no_exempt)
@@ -32,6 +36,16 @@ class InterceptActivity : AppCompatActivity() {
         }
         findViewById<TextView>(R.id.interceptApp).text =
             getString(R.string.intercept_app, shown)
+        findViewById<TextView>(R.id.interceptTitle).text = getString(
+            if (isTest) R.string.intercept_test_title else R.string.intercept_title,
+        )
+        findViewById<TextView>(R.id.interceptReason).text = getString(
+            R.string.intercept_reason,
+            reason ?: GuardRules.evaluate(this).reason,
+        )
+        if (isTest) {
+            LocalLog.write(this, LocalLog.Layer.GUARD, "测试拦截：安守提示页已弹出")
+        }
         refreshRemaining()
 
         findViewById<Button>(R.id.interceptRequest).setOnClickListener {

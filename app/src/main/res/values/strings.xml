@@ -70,6 +70,10 @@
     <string name="today_zero">0 分钟</string>
     <string name="section_mode">当前管控模式</string>
     <string name="mode_daily">日常</string>
+    <string name="mode_focus">专注</string>
+    <string name="guard_intercept_hint_default">当前拦截状态：读取规则中</string>
+    <string name="guard_intercept_hint_on">当前正在拦截：%1$s</string>
+    <string name="guard_intercept_hint_off">当前只统计不拦：%1$s</string>
 
     <!-- 管控页：内置表 + 自动识别默认生效，勾选页为补充调整 -->
     <string name="control_apps">娱乐应用名单</string>
@@ -78,16 +82,39 @@
     <string name="control_add">补充调整</string>
     <string name="control_remove">移除</string>
     <string name="control_picker_title">补充调整娱乐应用</string>
+    <string name="control_picker_search_hint">搜应用名或包名</string>
+    <string name="control_picker_empty">没找到匹配的应用</string>
     <string name="control_save">保存</string>
     <string name="cancel">取消</string>
+    <string name="control_search_hint">搜应用名或包名</string>
+    <string name="control_search_empty">没有匹配的补充调整应用</string>
     <string name="control_rules">时段规则</string>
-    <string name="control_rules_hint">暂无规则</string>
-    <string name="control_lock_switch">锁机开关</string>
-    <string name="control_lock_switch_hint">未开启</string>
     <string name="control_chip_apps">应用</string>
     <string name="control_chip_rules">规则</string>
     <string name="control_group_title">管控设置</string>
     <string name="control_group_subtitle">内置表 + 自动识别（游戏/视频/社交娱乐）默认管控，这里只作补充调整</string>
+
+    <!-- 规则页：人话写清当前是否拦截、为什么 -->
+    <string name="control_rules_state_on">当前：正在拦截娱乐应用</string>
+    <string name="control_rules_state_off">当前：只统计不拦截</string>
+    <string name="control_rules_reason_hint">读取规则中</string>
+    <string name="control_pill_blocking">拦截中</string>
+    <string name="control_pill_not_blocking">未拦截</string>
+    <string name="control_rules_mode">当前模式</string>
+    <string name="control_rules_limit">今日已用 / 阈值</string>
+    <string name="control_rules_limit_value">%1$s / %2$d 分钟</string>
+    <string name="control_rules_focus">专注时段</string>
+    <string name="control_rules_focus_value">%1$d:00–%2$d:00</string>
+    <string name="control_lock_switch">拦截开关</string>
+    <string name="control_rules_switch_on">拦截开关：已开启</string>
+    <string name="control_rules_switch_off">拦截开关：已关闭</string>
+    <string name="control_rules_trigger_hint">日常模式只统计不拦；今日娱乐累计达阈值或进入专注时段才拦，专注模式一打开就拦。</string>
+    <string name="control_rules_trigger_text">触发条件：%1$s</string>
+    <string name="control_rules_overlay_hint">提示：拦截提示页需要「显示在其他应用上层」授权。</string>
+    <string name="control_rules_overlay_missing">还差「显示在其他应用上层」授权：可能回桌面但提示页弹不出，去「我的」页开启无障碍后到系统设置授予。</string>
+    <string name="control_rules_overlay_ok">已具备「显示在其他应用上层」授权，提示页可正常弹出。</string>
+    <string name="control_rules_verified_off">真机验收：抖音已被强制拦截关闭，拦截链路真机已通。开发阶段默认只统计不拦的规则保持；当前已关无障碍服务，先不拦。</string>
+    <string name="control_rules_verified_on">真机验收：抖音已被强制拦截关闭，拦截链路真机已通。开发阶段默认只统计不拦的规则保持；无障碍服务已开启，按上述条件拦截。</string>
 
     <!-- 指令页 -->
     <string name="instructions_recent">最近指令记录</string>
@@ -110,6 +137,15 @@
     <string name="mine_screenshot_value">截一张图存到应用私有目录</string>
     <string name="screenshot_start">正在生成抽查截图</string>
     <string name="screenshot_unavailable">需要 Android 11 及以上并开启无障碍服务</string>
+    <string name="mine_report">回传导出</string>
+    <string name="mine_report_value">清单 + 今日时长 + 日志摘要导出 JSON</string>
+    <string name="mine_command_import">导入指令包</string>
+    <string name="mine_command_import_value">验签后更新名单 / 模式 / 阈值</string>
+    <string name="mine_channel_config">回传地址</string>
+    <string name="mine_channel_config_value">未配置，通道地址待总工下发</string>
+    <string name="mine_channel_config_set">已配置（地址不回显）</string>
+    <string name="mine_test_intercept">测试拦截</string>
+    <string name="mine_test_intercept_value">验收自检：模拟命中验证拦截页</string>
     <string name="mine_about">关于</string>
     <string name="mine_about_value">安守</string>
     <string name="info_channel_body">指令通道未连接，本地功能可正常使用。</string>
@@ -119,10 +155,34 @@
     <string name="export_chooser">分享日志</string>
     <string name="export_done">日志已生成</string>
 
+    <!-- 回传导出 / 系统分享 / 下载目录「安守回传」 -->
+    <string name="report_share_subject">安守回传 JSON</string>
+    <string name="report_share_chooser">分享回传文件</string>
+    <string name="report_export_done">回传 JSON 已生成，并写入下载目录「安守回传」</string>
+
+    <!-- 回传地址配置（签名密钥不回显） -->
+    <string name="channel_config_title">回传地址</string>
+    <string name="channel_config_url_hint">https:// 开头的上报地址（总工下发）</string>
+    <string name="channel_config_key_hint">签名密钥（可选，服务端下发后填）</string>
+    <string name="channel_config_save">保存</string>
+    <string name="channel_config_invalid">地址需以 https:// 开头，或留空清除</string>
+    <string name="channel_config_saved">回传地址已保存</string>
+
+    <!-- 导入签名指令包 -->
+    <string name="command_import_title">导入签名指令包</string>
+    <string name="command_import_done">指令包已执行：%1$s</string>
+    <string name="command_import_failed">指令包被拒绝：%1$s</string>
+
+    <!-- 测试拦截自检 -->
+    <string name="test_intercept_done">已模拟命中，安守提示页正在弹出</string>
+    <string name="test_intercept_failed">提示页拉起失败，请检查「显示在其他应用上层」授权</string>
+
     <!-- 安守提示页（拦截娱乐应用时拉起） -->
     <string name="intercept_title">安守先带你回到这里</string>
+    <string name="intercept_test_title">测试拦截 · 提示页自检</string>
     <string name="intercept_body">刚打开的应用在娱乐名单里，守护先把它挡下。你可以申请解锁，或输入特权口令获得 30 分钟临时豁免。</string>
     <string name="intercept_app">被拦下的应用：%1$s</string>
+    <string name="intercept_reason">拦截原因：%1$s</string>
     <string name="intercept_remaining_none">剩余时长：暂无额度设置</string>
     <string name="intercept_remaining_exempt">剩余时长：临时豁免还剩 %1$d 分钟</string>
     <string name="intercept_request">申请解锁</string>

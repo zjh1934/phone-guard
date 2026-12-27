@@ -57,10 +57,15 @@ object GuardEngine {
         return false
     }
 
-    /** 是否拦截：娱乐名单命中 + 不在白名单 + 未处于临时豁免期 */
+    /**
+     * 是否拦截（v0.1.6 写死）：
+     * 永不拦截白名单 → 特权口令豁免 → 娱乐名单命中 → GuardRules 规则层（日常模式达阈值 / 专注时段 / 专注模式）。
+     * 日常模式默认只统计不拦截，触发条件与原因见 GuardRules.evaluate()。
+     */
     fun shouldIntercept(context: Context, pkg: String): Boolean {
         if (isNeverIntercept(context, pkg)) return false
         if (PrivilegePass.isExempt(context)) return false
-        return pkg in EntertainmentApps.effective(context)
+        if (pkg !in EntertainmentApps.effective(context)) return false
+        return GuardRules.interceptAllowed(context)
     }
 }

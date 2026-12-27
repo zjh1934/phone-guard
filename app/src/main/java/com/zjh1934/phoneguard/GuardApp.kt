@@ -18,6 +18,7 @@ class GuardApp : Application() {
         }.getOrDefault(getString(R.string.app_name))
         LocalLog.write(this, LocalLog.Layer.GUARD, "应用显示名：$label")
         InstalledAppCatalog.refresh(this)
+        ReportScheduler.schedule(this)
     }
 
     /** 未捕获异常写入崩溃层日志，再交回系统默认处理器 */

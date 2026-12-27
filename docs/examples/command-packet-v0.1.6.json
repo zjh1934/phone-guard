@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "nonce": "anshou-example-packet-0001",
+  "timestamp": 1798340820349,
+  "seq": 1,
+  "payload": {
+    "mode": "DAILY",
+    "daily_limit_minutes": 45,
+    "focus_start_hour": 22,
+    "focus_end_hour": 7,
+    "intercept_enabled": true,
+    "entertainment_add": [
+      "com.example.demo"
+    ],
+    "entertainment_remove": []
+  },
+  "signature": "L6taizuBkEWgEB5Wh4pqk/QYBvaa4GZOd8i3YqLMqAnjcps2CxUBFHVdAp8IKecjVSAFhmolmeAgOnfHhFdpDavPVUFvDksspyE1+40jc0rbuviZIc+Nw0UKqcuxpFhahJCHnBH0Q5LJk/bcw18vpq0hZ3TPdMPnqqOzcMkrS62kjS/ziiguJH30Hx0Kx28/U8lM6rtRPW7wfVVVYVkgDY3uVZVGbnxIXw0yIM4y0M7+p57TT2Vz83g1fzfi/+wqBdkYEKG8aHotnJyT9sa2grMn819mNAcUhHFY+I3NaVReTvm9VLe5i3sFsW6NSMzdUNi5MyBFGtFVFO044Add/A=="
+}

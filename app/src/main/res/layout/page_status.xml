@@ -39,6 +39,18 @@
                 android:textSize="@dimen/text_body"
                 android:textStyle="bold" />
 
+            <!-- 一句人话写明当前是否拦截、为什么；完整口径在管控页「规则」 -->
+            <TextView
+                android:id="@+id/guardInterceptHint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:ellipsize="end"
+                android:maxLines="2"
+                android:text="@string/guard_intercept_hint_default"
+                android:textColor="@color/text_caption"
+                android:textSize="@dimen/text_caption" />
+
         </LinearLayout>
 
         <TextView

@@ -52,6 +52,26 @@ object LocalLog {
         }
     }
 
+    data class Summary(val totalLines: Int, val perLayer: Map<String, Int>, val recent: List<String>)
+
+    /** 守护日志摘要：三层行数 + 最近若干条，供回传 JSON 使用 */
+    fun summary(context: Context, recentLimit: Int = 20): Summary {
+        val perLayer = LinkedHashMap<String, Int>()
+        val all = mutableListOf<String>()
+        Layer.values().forEach { layer ->
+            val files = runCatching {
+                dir(context).listFiles()
+                    ?.filter { it.name.startsWith(layer.tag + "-") && it.name.endsWith(".log") }
+                    ?.sortedBy { it.name } ?: emptyList()
+            }.getOrDefault(emptyList())
+            val lines = files.flatMap { f -> runCatching { f.readLines() }.getOrDefault(emptyList()) }
+                .filter { it.isNotBlank() }
+            perLayer[layer.tag] = lines.size
+            all.addAll(lines)
+        }
+        return Summary(all.size, perLayer, all.takeLast(recentLimit))
+    }
+
     /** 指令层全部记录，最新在前 */
     fun instructionLines(context: Context): List<String> {
         val lines = mutableListOf<String>()

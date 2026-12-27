@@ -11,6 +11,9 @@ phone-guard/
 ├── CODEMAP.md                     本文件
 ├── docs/ARCHITECTURE.md           详细架构、签名规范、链路与里程碑
 ├── docs/RELEASE_NOTES.md          CI 发版时使用的 Release 正文（本版变化 + 真机验证清单）
+├── docs/UI_SPEC.md                界面规格：24dp 卡片 / 图标块 / 状态胶囊 / 间距字号 / 禁止项
+├── docs/COMMAND_PACKET.md         签名指令包格式、规范化签名串、端侧处理顺序
+├── docs/examples/command-packet-v0.1.6.json  可导入验收的示例指令包（真实 RSA 签名）
 ├── docs/SIGNING.md                公开证书指纹、Secrets 名称、覆盖安装核验命令
 ├── .gitignore                     Android/Gradle 忽略项 + 签名材料防护
 ├── .github/workflows/android-ci.yml  CI：debug APK + 签名 release APK + 自动 Release + KVM 模拟器四页截图（三个 job）
@@ -30,34 +33,41 @@ app/
 ├── build.gradle.kts               applicationId / SDK 版本 / buildConfig / 条件式发布签名 / 依赖
 └── src/main/
     ├── AndroidManifest.xml         GuardApp + MainActivity(android:label) + InterceptActivity + 自适应图标
-    │                              + ShizukuProvider + FileProvider + 无障碍服务 + 设备管理员接收器
-    │                              + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW / QUERY_ALL_PACKAGES + <queries>
+    │                              + ShizukuProvider + FileProvider + 无障碍服务 + ReportReceiver + 设备管理员接收器
+    │                              + PACKAGE_USAGE_STATS / SYSTEM_ALERT_WINDOW / QUERY_ALL_PACKAGES / INTERNET + <queries>
+    ├── assets/anshou_public_key.pem  指令包 RSA 验签公钥（PEM / X.509 SubjectPublicKeyInfo；私钥不入库）
     ├── java/com/zjh1934/phoneguard/
-    │   ├── GuardApp.kt            应用入口：崩溃日志接管、应用启动守护日志与显示名核对、自动清单刷新、14 天窗口清理
-    │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、蓝球点按/长按上行菜单、
-    │   │                          名单勾选、指令记录列表、日志导出、口令、抽查、我的页各行点击
-    │   ├── GuardAccessibilityService.kt  无障碍前台监测（TYPE_WINDOW_STATE_CHANGED → 拦截
-    │   │                          → 回桌面 → 拉起提示页）+ takeScreenshot 手动抽查截图
-    │   ├── GuardEngine.kt         相对锁判定：娱乐名单命中 + 永不拦截白名单 + 临时豁免
-    │   ├── InterceptActivity.kt   安守提示页：人话说明 + 申请解锁 + 剩余时长 + 特权口令
+    │   ├── GuardApp.kt            应用入口：崩溃日志接管、启动日志与显示名核对、自动清单刷新、定时回传注册、14 天窗口清理
+    │   ├── MainActivity.kt        四页签导航、真实状态刷新、引导、蓝球点按/长按上行菜单、规则页渲染、
+    │   │                          名单图标行与搜索、指令记录列表、日志/回传导出、口令、抽查、指令包导入、我的页各行点击
+    │   ├── GuardAccessibilityService.kt  无障碍前台监测（显式 serviceInfo 收窄事件 → 规则判定 → 回桌面
+    │   │                          → 拉起提示页）+ takeScreenshot 手动抽查 + simulateIntercept 测试拦截
+    │   ├── GuardEngine.kt         相对锁判定：白名单 → 豁免 → 娱乐名单命中 → GuardRules 规则层
+    │   ├── GuardRules.kt          规则层：模式/阈值/专注时段/开关、evaluate 人话决策、指令包更新
+    │   ├── InterceptActivity.kt   安守提示页：人话说明 + 拦截原因 + 申请解锁 + 剩余时长 + 特权口令 + 自检标记
     │   ├── PrivilegePass.kt       特权口令本地规则（格式/有效期字段预留）+ 30 分钟豁免
-    │   ├── LocalLog.kt            本地日志：指令/守护/崩溃三层、按天分文件、14 天环形保留、导出文本
+    │   ├── LocalLog.kt            本地日志：三层按天分文件、14 天环形保留、导出文本、summary() 摘要
     │   ├── EntertainmentApps.kt   内置娱乐包名表 + 补充调整名单持久化 + 已安装应用查询 + effective() 并集
     │   ├── InstalledAppCatalog.kt 自动应用清单：扫描已装应用、分类识别、本地落盘、守护日志、回传预留
     │   │                          （同文件内 CatalogChannel.submit() 为通道回传接口预留）
     │   ├── UsageStatsReader.kt    今日娱乐时长：queryEvents 事件合并、硬窗口 [今日0点, 当前] 与格式化
+    │   ├── ReportExporter.kt      回传 JSON：清单 + 今日时长 + 日志摘要、系统分享、下载目录「安守回传」、定时导出
+    │   ├── ChannelUpload.kt       HttpsUploader（可配置地址 + HMAC 签名头）/ ReportScheduler / ReportReceiver
+    │   ├── CommandPacket.kt       指令包：RSA-SHA256 验签、nonce/seq/时间戳重放防护、更新规则与名单
     │   ├── SelfCheck.kt           四项真实状态读取（Shizuku/无障碍/UsageStats/设备管理员）
     │   └── GuardDeviceAdminReceiver.kt   设备管理员接收器（空实现，仅供状态检测）
     └── res/
         ├── layout/
         │   ├── activity_main.xml  顶部标题 + 右上圆形按钮、SwipeRefreshLayout、底栏同排：
         │   │                      白胶囊（正式图标 + 文字，浅蓝选中）+ 右侧蓝色圆球
-        │   ├── activity_intercept.xml 安守提示页：说明 + 被拦应用 + 剩余时长 + 申请解锁/口令
-        │   ├── page_status.xml     首页高频：守护状态一句人话 + 四项能力行 +
+        │   ├── activity_intercept.xml 安守提示页：说明 + 被拦应用 + 拦截原因 + 剩余时长 + 申请解锁/口令
+        │   ├── page_status.xml     首页高频：守护状态一句人话 + 拦截状态副标题 + 四项能力行 +
         │   │                      今日娱乐时长/当前模式/申请解锁入口（无 chip 组）
-        │   ├── page_control.xml   chip 组 + 分组白卡（自动识别摘要 + 补充调整名单增删）+ 规则分组
+        │   ├── page_control.xml   chip 组 + 应用白卡（自动识别摘要 + 搜索框 + 卡片化名单增删）
+        │   │                      + 规则白卡（当前是否拦截/为什么 + 模式/阈值/时段/开关 + 触发条件/悬浮窗提示）
         │   ├── page_instructions.xml 分组白卡 + 本地指令日志记录列表 + 空状态
-        │   ├── page_mine.xml      分组白卡列表六行（通道/规则包/日志导出/特权口令/守护抽查/关于）
+        │   ├── page_mine.xml      分组白卡列表十行（通道/规则包/日志导出/特权口令/守护抽查/回传导出/
+        │   │                      导入指令包/回传地址/测试拦截/关于）
         │   └── view_action_menu.xml 长按蓝球在上方「上行弹出」的三项选择菜单
         ├── drawable/
         │   ├── ic_launcher_foreground.xml / ic_launcher_background.xml
@@ -73,6 +83,7 @@ app/
         │   ├── bg_chip.xml / bg_chip_selected.xml chip 未选中 / 选中（蓝边浅蓝底）
         │   ├── bg_circle_button.xml / bg_icon_block.xml / bg_sheet.xml
         │   │                      右上圆形按钮 / 行内小圆角图标块 / 抽屉上圆角
+        │   ├── bg_search.xml / bg_row_card.xml  搜索框圆角灰底 / 应用行 12dp 圆角描边卡片
         │   ├── bg_status_pill_ready.xml / bg_status_pill_pending.xml / bg_status_pill_hint.xml
         │   │                      绿=正常 / 橙=待处理 / 灰=提示 状态胶囊
         │   ├── ic_capability.xml / ic_more.xml / ic_chevron.xml  自绘辅助矢量
@@ -126,7 +137,7 @@ app/
 
 `GuardEngine.kt`：
 
-- `shouldIntercept(context, pkg)` = `!isNeverIntercept` ∧ `!PrivilegePass.isExempt` ∧ `pkg in EntertainmentApps.effective(context)`。
+- `shouldIntercept(context, pkg)` = `!isNeverIntercept` ∧ `!PrivilegePass.isExempt` ∧ `pkg in EntertainmentApps.effective(context)` ∧ `GuardRules.interceptAllowed(context)`；**日常模式默认只统计不拦**，达阈值 / 进专注时段 / 专注模式才进入拦截态，完整触发条件见下节与 `STATUS.md`。
 - `isNeverIntercept` 依次判定：安守自身（`context.packageName`）→ Muse 包名前缀（`com.facebook.stella`、`com.facebook.muse` 及 `.子包`，查不到完整名单即由前缀 + 白名单机制兜底；`com.facebook.stella` 为 Meta AI/Muse 的 Android 包名）→ `SYSTEM_WHITELIST`（电话 `com.android.dialer`/`com.google.android.dialer`/`com.android.phone` 等、短信 `com.google.android.apps.messaging`/`com.android.mms` 等、常见桌面、`com.android.systemui`/权限控制器/`com.android.settings`）→ 动态解析的当前默认桌面（`ACTION_MAIN` + `CATEGORY_HOME`）。
 - `GuardAccessibilityService` 只处理 `TYPE_WINDOW_STATE_CHANGED` 取包名，命中后 `performGlobalAction(GLOBAL_ACTION_HOME)` 再以 `FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TOP` 拉起 `InterceptActivity`（传 `EXTRA_PACKAGE`）；同包名 1500ms 节流；拦截事件写守护层日志。
 - `SYSTEM_ALERT_WINDOW` 权限用于 Android 10+ 从无障碍服务后台拉起提示页（AppLock / Lockout 同样要求），需用户在系统设置授予。
@@ -140,6 +151,39 @@ app/
 - `verify()` 本地规则 = 格式 + 末位校验位（前面字符码和 mod 10）+ 有效期字段；「口令正确」本轮即「通过本地规则」，**仓库不落任何口令明文或散列**，不回显。
 - 通过 → `grant()` 写入 `SharedPreferences(privilege_pass)` 的 `exempt_until = now + 30min`，并写守护日志；`isExempt()` / `remainingMinutes()` 供拦截判定、拦截页与「查看今日守护」读取。口令未通过也记守护日志。
 - 输入入口：我的页「特权口令」行、长按蓝球菜单「输入特权口令」、拦截页「输入特权口令」；三处均走同一个 `verify` → `grant` 路径。
+
+## 拦截规则层与测试拦截（v0.1.6）
+
+`GuardRules.kt`：
+
+- `State` = 模式（`DAILY`/`FOCUS`）、`dailyLimitMinutes`（默认 60）、`focusStartHour`/`focusEndHour`（默认 22/7，支持跨夜）、`interceptEnabled`、`source`；存 `SharedPreferences(guard_rules)`，可被验签指令包 `applyCommand()` 按字段白名单更新。
+- `evaluate()` 产出 `Decision(intercepting, reason, mode, todayMinutes, limitMinutes, inFocusWindow, exempt, usageUnknown)`；`explain()` 按开关/豁免/专注模式/专注时段/权限缺失/达阈值/未达阈值逐情况生成**一句人话**，规则页与状态卡副标题直接展示。`todayMinutes()` 复用 `UsageStatsReader` 并做 30 秒缓存。
+- 判定顺序：开关 → 豁免 → 专注模式/专注时段 → 今日累计 ≥ 阈值；`interceptAllowed()` 只做规则层放行，名单与白名单由 `GuardEngine` 负责。
+- 技术侧修复：`GuardAccessibilityService.onServiceConnected` 在 XML 能力基础上显式设置 `serviceInfo.eventTypes=TYPE_WINDOW_STATE_CHANGED`；节流变量只在命中后记录（`lastInterceptPackage`/`lastInterceptAt`）；`startActivity` 失败写守护日志并提示 `SYSTEM_ALERT_WINDOW`；`canDrawOverlays()` 供规则页提示。
+- **测试拦截**：我的页「测试拦截」→ `GuardAccessibilityService.simulateIntercept()` 模拟 `com.ss.android.ugc.aweme` 命中，走「回桌面 → 拉起提示页」同一链路，`InterceptActivity` 读 `EXTRA_TEST` 显示自检标题、`EXTRA_REASON` 显示拦截原因，成功/失败都写守护日志。仅验收用。
+- **真机验收结论行**（规则页 `controlRulesVerified`）：哥哥实测抖音已被强制拦截关闭、拦截链路真机已通；开发阶段默认只统计不拦规则保持；`MainActivity.renderRules()` 按 `SelfCheck.accessibilityEnabled` 在「当前已关无障碍服务，先不拦 / 无障碍服务已开启，按上述条件拦截」间切换人话。
+
+## 回传导出与 HTTPS 上报预留
+
+`ReportExporter.kt` / `ChannelUpload.kt`：
+
+- `buildJson()` 用 Android 平台自带 `org.json` 生成 `anshou.report.v1`：`installed_apps`（包名/应用名/分类/是否默认管控）、`installed_count` / `default_managed_count`、`today_usage_minutes` 与可读文本、`guard_log_summary`（`LocalLog.summary()` 三层行数 + 最近 20 条）、`rules`（模式/阈值/专注/开关/当前是否拦截与原因/豁免到期/规则来源）。
+- `exportAndShare()`（我的页「回传导出」）：写 `cacheDir/export/anshou-report-<时间>.json` → FileProvider `ACTION_SEND` 系统分享；同时 `writeToDownloads()` 写下载目录 **「安守回传」**（API 29+ `MediaStore.Downloads.RELATIVE_PATH`，低版本 `Environment.getExternalStoragePublicDirectory`，失败回退 `getExternalFilesDir`，无需存储权限）。
+- `exportScheduled()` + `ReportScheduler`（`AlarmManager.setInexactRepeating` 每日）+ `ReportReceiver`（`android:exported=false`，后台线程落盘）实现定时导出，`GuardApp.onCreate` 注册；定时路径不弹界面。
+- `HttpsUploader`：地址存 `SharedPreferences(channel_config).upload_url`（我的页「回传地址」配置，只接受 https://，已配置时不回显）；`X-Anshou-Signature` = `HmacSHA256(body, upload_sign_key)` 的 Base64，`X-Anshou-Schema` 标 schema；地址未配置/非 https 固定跳过并记守护日志。签名密钥仅存设备私有配置，不进仓库、不进日志、不回显。
+
+## 指令包下行预留
+
+`CommandPacket.kt` + `docs/COMMAND_PACKET.md`：
+
+- 包格式：`version=1` / `nonce` / `timestamp` / `seq` / `payload` / `signature`；payload 可选字段 `mode` / `daily_limit_minutes` / `focus_start_hour` / `focus_end_hour` / `intercept_enabled` / `entertainment_add` / `entertainment_remove`。
+- 规范化签名串字段顺序写死、与 JSON 排版无关；`SHA256withRSA` 验签内置公钥 `assets/anshou_public_key.pem`；验签通过后才做时间戳窗口（±365 天）、seq 单调、nonce 去重（留 100 条），再 `GuardRules.applyCommand()` 与 `EntertainmentApps.save()`；拒绝不改任何规则，结果写指令层日志。
+- 我的页「导入指令包」用 `ACTION_OPEN_DOCUMENT` + `onActivityResult` 读文件，Toast 反馈并刷新规则页/指令页/名单/今日时长。
+- 示例包 `docs/examples/command-packet-v0.1.6.json` 由沙盒外置私钥真实签名、内置公钥自校验通过；**签名私钥不进入客户端与公开仓**。
+
+## 界面规格
+
+`docs/UI_SPEC.md` 是界面打磨的唯一口径：24dp 圆角白卡、36dp 图标块、状态胶囊、17/15/13sp 字号、16/12/10dp 间距、底部抽屉弹窗、白胶囊底栏 + 同排蓝球；各页落点与禁止项（裸列表裸文字、「立即锁机」字样、孤立浮起圆球）逐条写死。
 
 ## 依赖与借鉴来源（新增依赖逐条注明来源与用途）
 
@@ -165,6 +209,10 @@ app/
 - 无障碍是否开启：AOSP SettingsLib `AccessibilityUtils#getEnabledServicesFromSettings`（读 `Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES`，按 `ComponentName` 匹配）。
 - UsageStats 权限：`AppOpsManager.checkOpNoThrow(OPSTR_GET_USAGE_STATS, ...)` 通行开源写法（对照 AOSP `UsageStatsService#hasPermission` 的 `MODE_DEFAULT` 回落语义）；时长读取用 Android 官方 `UsageStatsManager.queryEvents(long,long)` / `UsageEvents.Event`（`ACTIVITY_RESUMED=1`、`ACTIVITY_PAUSED=2`，与旧 `MOVE_TO_FOREGROUND`/`MOVE_TO_BACKGROUND` 同值）与 `UsageStats`/`queryAppUsageDuration` 官方文档对日历日对齐桶的说明；分类识别用官方 `ApplicationInfo.category` 常量。
 - CI 模拟器截图：GitHub 官方 ubuntu runner 的 `/dev/kvm` udev 放行写法、`reactivecircus/android-emulator-runner` README 的 `api-level: 35 / arch: x86_64 / profile: pixel_5 / disable-animations` 配置，配合 Android 官方 `adb install` / `am start` / `uiautomator dump` / `input tap` / `screencap` / `adb pull` 与 `gh release download|upload` 完成四页截图与附件上传；脚本 `scripts/capture_screenshots.sh` 为本工程手写。
+- 拦截链路加固：Android 官方 `AccessibilityService.getServiceInfo/setServiceInfo`、`AccessibilityServiceInfo.eventTypes/notificationTimeout`、`Settings.canDrawOverlays`（后台启动 Activity 的悬浮窗前提），以及 `TYPE_WINDOW_STATE_CHANGED` 事件包名语义；失败留痕与节流写法借鉴 Lockout / AppLock 的阻断事件日志思路。
+- 回传导出：Android 官方 `MediaStore.Downloads.RELATIVE_PATH` / `IS_PENDING`（分区存储）、`FileProvider` + `ACTION_SEND`、`AlarmManager.setInexactRepeating` + `PendingIntent.FLAG_IMMUTABLE`、`HttpURLConnection`、平台自带 `org.json`；签名头用 JDK `Mac.getInstance("HmacSHA256")` 通行写法。
+- 指令包：JDK `java.security.Signature` / `KeyFactory` / `X509EncodedKeySpec`（`SHA256withRSA`），非对称签名与验签公钥内置、私钥不入库的约束取自 `docs/ARCHITECTURE.md`「信任根与密钥」；`ACTION_OPEN_DOCUMENT` + `onActivityResult` 为 Android 官方 SAF 导入写法。
+- 应用图标与搜索：`PackageManager.getApplicationIcon`、`TextView` 的 `TextUtils.TruncateAt.END` 省略、`androidx.core.widget.doOnTextChanged`（core-ktx）即时过滤；均为平台/AndroidX 现有 API，未引入新依赖。
 - 设备管理员：Android 官方「通过设备管理政策增强安全性」`isAdminActive` + `ACTION_ADD_DEVICE_ADMIN`/`EXTRA_ADD_EXPLANATION`，以及 AOSP `samples/DataWiper/MyAdmin.java`。
 - 文件分享：Android 官方 `FileProvider` + `Intent.createChooser(ACTION_SEND)`；`cache-path` 限定在 `cacheDir/export/`。
 - 崩溃捕获：`Thread.setDefaultUncaughtExceptionHandler` 通行写法，记录后交回系统默认处理器。
