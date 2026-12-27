@@ -5,8 +5,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewOutlineProvider
@@ -19,15 +17,16 @@ import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 
 /**
- * 安守拦截页（M18 E 项重构）：全屏琳琳视频 + 三角圆钮 + 台词字幕浮层。
+ * 安守拦截页：全屏琳琳视频 + 三角圆钮（钮内只有两字，深底白描边，任何画面上都醒目）。
  *
  * 媒体三层沿用 InterceptMedia（固定层预置 / 媒体包热更新 / 个性化音频与视频缓存）。
  * 播放逻辑先落结构：进页完整播一遍带语音的台词视频；播完不停帧切循环垫底；
- * 久留 60 秒后字幕每 30 秒轮换一句；哥哥有任何操作立刻切回带语音版本回应。
+ * 无字幕（哥哥定案）：台词只用语音播报，久留不做文字轮换；
+ * 哥哥有任何操作立刻切回带语音版本回应。
  * 无视频显示固定层图，无音频静默。
  *
- * 圆钮点 / 长按按 IA-DETAIL：左上知道了（长按无动作防误触）、左下口令匣、
- * 右下申请解锁主钮（长按紧急呼叫琳琳，带状态快照即时上报）。
+ * 圆钮点 / 长按按 IA-DETAIL（钮面只写两字：知道 / 口令 / 申请）：
+ * 左上知道（长按无动作防误触）、左下口令匣、右下申请解锁主钮（长按紧急呼叫琳琳，带状态快照即时上报）。
  */
 class InterceptActivity : AppCompatActivity() {
 
@@ -35,27 +34,13 @@ class InterceptActivity : AppCompatActivity() {
         const val EXTRA_PACKAGE = "blocked_package"
         const val EXTRA_REASON = "blocked_reason"
         const val EXTRA_TEST = "test_intercept"
-
-        private const val STAY_BEFORE_SUBTITLE_ROTATE_MS = 60_000L
-        private const val SUBTITLE_ROTATE_MS = 30_000L
     }
 
-    private val handler = Handler(Looper.getMainLooper())
     private var line: InterceptMedia.FixedLine? = null
-    private var subtitleIndex = 0
     private var video: VideoView? = null
     private var portrait: ImageView? = null
     private var stage: InterceptMedia.StageVideo? = null
     private var loopStarted = false
-
-    private val subtitleRotate = object : Runnable {
-        override fun run() {
-            subtitleIndex = (subtitleIndex + 1) % InterceptMedia.FIXED_LINES.size
-            val next = InterceptMedia.FIXED_LINES[subtitleIndex]
-            findViewById<TextView>(R.id.interceptSubtitle).text = InterceptMedia.dialogueText(this@InterceptActivity, next)
-            handler.postDelayed(this, SUBTITLE_ROTATE_MS)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,26 +68,17 @@ class InterceptActivity : AppCompatActivity() {
         val picked = InterceptMedia.selectLine(this)
         line = picked
         stage = InterceptMedia.stageVideo(this)
-        subtitleIndex = InterceptMedia.FIXED_LINES.indexOf(picked)
-        findViewById<TextView>(R.id.interceptSubtitle).text = InterceptMedia.dialogueText(this, picked)
-        findViewById<TextView>(R.id.interceptStageHint).text = getString(
-            R.string.intercept_media_state,
-            InterceptMedia.layerSummary(this, picked, stage),
-        )
 
         bindMediaLayers(picked, stage)
         // 进页先完整播一遍带语音的台词视频；无音频静默
         InterceptMedia.playLineAudio(this, picked)
         bindRoundButtons()
-        // 久留 60 秒后，字幕每 30 秒温和轮换一句，不重复轰炸
-        handler.postDelayed(subtitleRotate, STAY_BEFORE_SUBTITLE_ROTATE_MS)
     }
 
     /** 形象区选层：有视频则铺满播放，播完切循环垫底；媒体缺失回固定层静态图 */
     private fun bindMediaLayers(line: InterceptMedia.FixedLine, stage: InterceptMedia.StageVideo?) {
         portrait = findViewById(R.id.interceptPortrait)
         video = findViewById(R.id.interceptVideo)
-        val hint = findViewById<TextView>(R.id.interceptStageHint)
         InterceptMedia.hotPortraitImage(this)?.let { img ->
             runCatching { decodeSampled(img, portrait!!) }?.getOrNull()?.let { portrait?.setImageBitmap(it) }
         }
@@ -122,7 +98,6 @@ class InterceptActivity : AppCompatActivity() {
                 LocalLog.write(this, LocalLog.Layer.GUARD, "拦截页：播放带语音台词视频 ${stage.file.name}")
             }.onFailure { fallback() }
         } else {
-            hint.setText(R.string.intercept_stage_hint)
             LocalLog.write(this, LocalLog.Layer.GUARD, "拦截页：媒体缺失，显示固定层静态图")
         }
     }
@@ -156,10 +131,8 @@ class InterceptActivity : AppCompatActivity() {
         }
     }
 
-    /** 哥哥有任何操作立刻切回带语音版本回应：停字幕轮换、重播台词音频与视频 */
-    private fun respondWithVoice(text: String? = null) {
-        handler.removeCallbacks(subtitleRotate)
-        if (text != null) findViewById<TextView>(R.id.interceptSubtitle).text = text
+    /** 哥哥有任何操作立刻切回带语音版本回应：重播台词音频与视频（台词只出声、不上字幕） */
+    private fun respondWithVoice() {
         val current = line ?: return
         InterceptMedia.playLineAudio(this, current)
         val s = stage
@@ -217,7 +190,8 @@ class InterceptActivity : AppCompatActivity() {
         findViewById<View>(R.id.interceptRequest).setOnLongClickListener {
             Haptic.key(this)
             StatusSnapshot.emergency(this) // 落本地事件 + 通道即时上报状态快照
-            respondWithVoice(getString(R.string.intercept_emergency_done))
+            Toast.makeText(this, getString(R.string.intercept_emergency_done), Toast.LENGTH_SHORT).show()
+            respondWithVoice()
             true
         }
     }
@@ -277,7 +251,6 @@ class InterceptActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
         InterceptMedia.releasePlayer()
         runCatching { video?.stopPlayback() }
         super.onDestroy()
