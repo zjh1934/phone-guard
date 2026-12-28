@@ -37,6 +37,27 @@ jobs:
         if: env.CLOUDFLARE_API_TOKEN != ''
         run: bash server/worker/deploy.sh
 
+  # R25：从 CI runner（与沙盒不同网络出口）打真实线上 Worker，验证 /muse/* 是否已部署、
+  # 注册/下发密文命令/轮询/结果回传整条链路是否闭合。结果逐行转成 annotations 便于审计。
+  relay-e2e:
+    name: Muse relay end-to-end check
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Live relay e2e
+        run: |
+          set +e
+          node server/worker/scripts/relay_e2e_check.mjs 2>&1 | tee e2e.log
+          code=${PIPESTATUS[0]}
+          while IFS= read -r line; do echo "::notice::$line"; done < e2e.log
+          exit $code
+
   build-debug-apk:
     name: Build debug APK
     runs-on: ubuntu-latest
