@@ -67,7 +67,7 @@ class InterceptActivity : AppCompatActivity() {
 
         val picked = InterceptMedia.selectLine(this)
         line = picked
-        stage = InterceptMedia.stageVideo(this)
+        stage = InterceptMedia.stageVideo(this, picked)
 
         bindMediaLayers(picked, stage)
         // 进页先完整播一遍带语音的台词视频；无音频静默
@@ -109,11 +109,7 @@ class InterceptActivity : AppCompatActivity() {
             return
         }
         loopStarted = true
-        val loop = HotUpdate.activeMediaFile(this, "linlin_loop.mp4")
-            ?: runCatching {
-                InterceptMedia.videoDeliveryDir(this).listFiles()
-                    ?.firstOrNull { it.isFile && it.name.endsWith(".mp4") && it.name.contains("loop") }
-            }.getOrNull()
+        val loop = InterceptMedia.loopVideo(this)
         val target = loop ?: mainStage.file
         runCatching {
             video?.setOnCompletionListener { video?.start() }

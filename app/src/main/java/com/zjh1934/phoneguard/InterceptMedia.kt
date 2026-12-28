@@ -31,6 +31,8 @@ object InterceptMedia {
     private const val ASSET_FIXED_DIR = "media/fixed"
     private const val FIXED_VIDEO_DIR = "media/fixed"
     private const val FIXED_VIDEO_FILE = "linlin_portrait.mp4"
+    /** R27：锁屏《在呢》循环垫底，与台词视频同源入库 */
+    private const val LOOP_VIDEO_FILE = "linlin_loop.mp4"
     private const val PREF_NAME = "intercept_media"
     private const val KEY_LINE_INDEX = "line_index"
 
@@ -104,19 +106,19 @@ object InterceptMedia {
      * 复制到应用私有目录供 VideoView 按路径播放（VideoView 不能直接读 assets）。
      * 已复制且非空则复用，避免每次拦截重复拷贝；素材替换走下发流程，下轮接。
      */
-    private fun fixedVideo(context: Context): File? {
-        if (!fixedAssetExists(context, FIXED_VIDEO_FILE)) return null
-        val target = File(fixedVideoDir(context), FIXED_VIDEO_FILE)
+    private fun fixedVideo(context: Context, name: String = FIXED_VIDEO_FILE): File? {
+        if (!fixedAssetExists(context, name)) return null
+        val target = File(fixedVideoDir(context), name)
         // R27：APK 升级换了预置素材时按大小重拷，否则旧缓存一直盖着新内容（"视频没放上去"的隐蔽成因）
         val assetSize = runCatching {
-            context.assets.open("$ASSET_FIXED_DIR/$FIXED_VIDEO_FILE").use { it.available().toLong() }
+            context.assets.open("$ASSET_FIXED_DIR/$name").use { it.available().toLong() }
         }.getOrDefault(-1L)
         if (target.isFile && target.length() > 0 && (assetSize < 0 || target.length() == assetSize)) return target
         return runCatching {
-            context.assets.open("$ASSET_FIXED_DIR/$FIXED_VIDEO_FILE").use { input ->
+            context.assets.open("$ASSET_FIXED_DIR/$name").use { input ->
                 target.outputStream().use { input.copyTo(it) }
             }
-            LocalLog.write(context, LocalLog.Layer.GUARD, "拦截页：固定层预置视频已复制到私有目录")
+            LocalLog.write(context, LocalLog.Layer.GUARD, "拦截页：固定层预置视频已复制到私有目录（$name）")
             target
         }.onFailure {
             LocalLog.write(
@@ -126,15 +128,33 @@ object InterceptMedia {
         }.getOrNull()?.takeIf { it.isFile && it.length() > 0 }
     }
 
-    /** 形象区选层：媒体包热更新视频 > 个性化视频下发 > 固定层预置视频 > 固定层图（无视频显示图） */
-    fun stageVideo(context: Context): StageVideo? {
-        HotUpdate.activeMediaFile(context, "linlin_portrait.mp4")?.let {
-            return StageVideo(it, LAYER_MEDIA_PACK)
+    /**
+     * 形象区选层（R27 成品）：台词对应的真视频 > 媒体包热更新 > 个性化视频下发 >
+     * 固定层预置视频 > 固定层图。仓库 `media/intercept/` 的五条台词视频按 line_0X.mp4 入库，
+     * 媒体包同名文件可热更新覆盖，不需要发 APK；第 6 条台词回落到第 1 条真视频。
+     */
+    fun stageVideo(context: Context, line: FixedLine? = null): StageVideo? {
+        val named = line?.let { it.audioFile.removeSuffix(".mp3") + ".mp4" }
+        if (named != null) {
+            HotUpdate.activeMediaFile(context, named)?.let { return StageVideo(it, LAYER_MEDIA_PACK) }
+            fixedVideo(context, named)?.let { return StageVideo(it, LAYER_FIXED_VIDEO) }
+            // 第 6 条台词没有独立视频，复用第 1 条真视频，不落回占位图
+            fixedVideo(context, "line_01.mp4")?.let { return StageVideo(it, LAYER_FIXED_VIDEO) }
         }
+        HotUpdate.activeMediaFile(context, FIXED_VIDEO_FILE)?.let { return StageVideo(it, LAYER_MEDIA_PACK) }
         deliveredVideo(context)?.let { return StageVideo(it, LAYER_VIDEO_DELIVERY) }
         fixedVideo(context)?.let { return StageVideo(it, LAYER_FIXED_VIDEO) }
         return null
     }
+
+    /** 循环垫底：媒体包 > 个性化下发含 loop 的视频 > 固定层《在呢》；没有则由主视频循环 */
+    fun loopVideo(context: Context): File? =
+        HotUpdate.activeMediaFile(context, LOOP_VIDEO_FILE)
+            ?: runCatching {
+                videoDeliveryDir(context).listFiles()
+                    ?.firstOrNull { it.isFile && it.name.endsWith(".mp4") && it.name.contains("loop") }
+            }.getOrNull()
+            ?: fixedVideo(context, LOOP_VIDEO_FILE)
 
     fun stageLayer(context: Context, stage: StageVideo? = stageVideo(context)): String =
         stage?.layer ?: LAYER_FIXED
