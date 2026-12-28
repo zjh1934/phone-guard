@@ -1,13 +1,35 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
+当前阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，目标 v0.1.34（见「本轮 R23 交付」）。**
+上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
 上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
 上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
-## 本轮 R22 交付（元宝主开发，2026-12-28）
+## 本轮 R23 交付（元宝主开发，2026-12-28）
+
+### 哥哥定案与真机反馈
+
+- 终极目标：Muse 是伸在手机里动手的一只手，可以随便操控手机、随便拦截娱乐应用，写个脚本过来还能执行自动化任务；RekanBridge 里确实有能搬的现成轮子。以后直接跟哥哥对接。
+- 真机反馈①：第二页受管应用列表上下滑不动。②：很多页面像冻结的、按钮是假按钮点不了，尤其授权/软件授权给不了。
+
+### 做了什么（代码 + 文档，逐文件手写）
+
+- **交互修复**：`MainActivity.setupNavigation` 的下拉刷新只在状态页启用；`setupGrid` 给 RecyclerView 加 `requestDisallowInterceptTouchEvent` 父链请求。`PermissionHubActivity.openSettings` 去掉 `resolveActivity` 硬门槛改逐个直接尝试，`PermissionHub.intentsFor` 扩充带/不带 data、厂商页、系统设置总页多候选；新增 `Key.SHIZUKU` 第十项与 `shizukuGranted`，`onOpen` 服务活着时走 `Shizuku.requestPermission` 真弹系统授权框。权限文案九项→十项、我的页已开数改动态总数。
+- **Muse 规则控制**：`MuseExecutor` 新增 `rules_get`/`rules_set`/`apps_add`/`apps_remove`，复用 `GuardRules.applyCommand` + `EntertainmentApps.save`（指令包 v2 规则段口径），落地写指令层日志。
+- **技能编译回放**：`runBatch` 轨迹带原始参数，新增 `skill_compile` 把轨迹编成技能，`skill_replay` 可回放；`stringList` 参数白名单校验。
+- **Shizuku 特权通道**：`IMusePrivileged.aidl` / `MusePrivilegedService.kt`（借鉴 RekanBridge `PrivilegedService.runShell` 的 ProcessBuilder + 双线程读流 + 超时 + 字节上限）/ `MusePrivileged.kt`（UserService 绑定，复用进程内实例）；`build.gradle.kts` 开 `aidl = true`；`MuseSessionActivity` 加「特权命令」开关 + `MuseShellSwitch`；`MuseExecutor` 的 `shell*` 六类走五道闸门后真执行。
+- **硬阻断收窄**：`MuseGuard.isBlocked` 去掉金融/钱包子串与 `com.android.settings`，只保安守自身 / Muse 自身 / 锁屏界面；`DedupPolicy` 把 `shell_disabled`/`shizuku_not_ready` 列为瞬态（开好后重投重新判定）。
+- **文档**：`docs/MUSE_CONTROL.md` §0 补 R23 逐件对照、§5 再修正、新增 §5.1 终极目标推进、§6 命令面与验收清单；`docs/RELEASE_NOTES.md` 顶部本版正文；README 当前阶段/架构表/里程碑；CODEMAP 结构变化节。
+
+### 验证到哪层
+
+- **CI**：`630ea06` 的 run 52179066729 / `Build debug APK` success（含 AIDL 构建特性、`muse_contract_test.mjs` 9 项断言）；本地静态检查 XML 良构、Python 语法、Kotlin 括号配平通过。
+- **未验证**：Worker `/muse/*` 端点部署、Shizuku 真机授权与特权命令执行、规则/名单改动后真机拦截效果、技能编译回放真机体感；按纪律不写数、如实留待跟哥哥联调。
+
+## 上轮 R22 交付（元宝主开发，2026-12-28）
 
 - **方向修正如实记**：哥哥指出 R21 没把 RekanBridge 最核心的执行面搬过来，「裸远程控制 / 操作手机」才是核心，适配度高就直接用现成轮子。R21 那个「封闭原语白名单」是我自己加的收紧，已推翻。
 - **代码**：新增 `MuseExecutor.kt`（360 行，命令面 30+ 类型、批次/取消/技能存回放/OCR 行/模板骨架/轨迹落盘）；`GuardAccessibilityService` 补手势同步执行、节点查找/点击/输入、屏幕树、同步截图、全局动作；`MuseChannel.execute` 去掉「其余一律拒绝」，非 status/program 命令过会话/熄屏/硬阻断闸门后交执行面；`tools/muse_ctl.py` 加 `act`；`examples/muse-batch.json`。

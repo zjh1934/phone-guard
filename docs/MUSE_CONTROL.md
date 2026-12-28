@@ -23,7 +23,9 @@ RekanBridge 版权与 MIT 许可声明随其仓库 `LICENSE`；本文件记录**
 
 **R22 补搬（哥哥定案：操作手机就是核心）**：`Executor.kt`（30+ 命令类型）、`Batch.kt`/`BatchParser.kt`（批次与取消）、`SkillStore.kt`/`SkillEngine`（技能存回放）、`OcrEngine.kt`（OCR 行与模板）、`V3Logic.kt`/`Refs.kt`（守卫、ref、屏幕指纹）、`BridgeAccessibilityService` 的手势/节点/截图/树能力 → `MuseExecutor.kt` + `GuardAccessibilityService` 扩展，命令口径对齐 `docs/protocol.md`。详见 §5。
 
-**仍未接**：`ShizukuBridge.kt`/`PrivilegedService.kt`/AIDL 特权 shell 通道、`WsClient.kt`/`Cbor.kt` 的 WebSocket+CBOR 双通道、ML Kit OCR 与模板样本库。原因见 §5，不是产品边界收紧。
+**R23 补搬（终极目标：Muse 是伸在手机里动手的一只手）**：`IPrivileged.aidl`/`PrivilegedService.kt`/`ShizukuBridge.kt` → `IMusePrivileged.aidl`/`MusePrivilegedService.kt`/`MusePrivileged.kt`；`SkillStore.saveTrajectory`+`SkillEngine.replay` → `skill_compile`；指令包规则段落地口径 → `rules_*`/`apps_*` 命令；`Executor.executeShell` 闸门顺序照搬。见 §5.1。
+
+**仍未接**：`WsClient.kt`/`Cbor.kt` 的 WebSocket+CBOR 双通道、ML Kit OCR 与模板样本库、`BinderEngine`  recipes。原因见 §5.1，不是产品边界收紧。
 
 ## 1. 链路
 
@@ -96,8 +98,18 @@ R21 收口时把 RekanBridge 的执行面砍成 9 个封闭原语，是**主开�
 
 - **命令面全开**：`MuseExecutor.kt` 承接 `Executor.kt` / `Batch.kt` / `SkillStore.kt` / `SkillEngine` / `OcrEngine` / `V3Logic.kt` 的语义，命令类型与参数口径对齐其 `docs/protocol.md`；`program` 的带守卫编排保留为可选用法，不再是唯一入口。
 - **界面**：「我的 → Muse 控制会话」仍是开关会话 / 看配对码 / 看审计的二级页；操作由守护方 CLI / 上层工具下发，不在手机界面上做遥控器（避免自己拦自己）。
-- **仍保留的闸门**（这些不是"只读限制"）：用户主动开会话、熄屏/锁屏/空闲即停、端到端密文、cmd_id at-most-once、金融/设置/安守/Muse/锁屏硬阻断、敏感动作手机确认、shell 拒绝清单、轨迹与错误码审计。
-- **本轮未接的两件**（如实，不是砍功能）：① `shell*` 六类命令过 `MuseShellGuard` 后返回 `shell_disabled`，`ShizukuBridge.kt` / `PrivilegedService.kt` / AIDL 特权通道下一轮接；② `ocr` 采用无障碍节点文本+坐标（不依赖 ML Kit），RekanBridge 的 ML Kit 版与 NCC 模板样本库可后续替换；③ `WsClient.kt` / `Cbor.kt` 的 WebSocket+CBOR 双通道未替换现有 Worker 队列（现有通道已够用）。
+- **仍保留的闸门**（这些不是"只读限制"）：用户主动开会话、熄屏/锁屏/空闲即停、端到端密文、cmd_id at-most-once、自保硬阻断、敏感动作手机确认、shell 拒绝清单、轨迹与错误码审计。
+- **R23 再修正**：金融/钱包/`com.android.settings` 整类硬阻断也是主开发自作主张的过度收紧，与「随便操控手机」冲突，已收窄为只保自保底线（安守自身、Muse 自身、锁屏界面）；敏感文字仍触发手机确认。
+
+## 5.1 R23 · 终极目标推进（哥哥定案）
+
+> 这软件的终极目标：Muse 是伸在手机里动手的一只手，能随便操控手机、随便拦截娱乐应用，写个脚本过来就能执行自动化任务。
+
+- **① 随便拦截娱乐应用**：`rules_get` / `rules_set` / `apps_add` / `apps_remove`，复用指令包 v2 规则段的落地口径（`GuardRules.applyCommand` + `EntertainmentApps.save`）——模式、阈值、专注时段、拦截开关、娱乐名单增删，Muse 一条命令即刻生效，写指令层日志（内容不记）。
+- **② 写脚本执行自动化任务**：`batch` 轨迹现在带每步原始参数，新增 `skill_compile` 把一次任务编成技能，`skill_replay` 回放；配合 `batch_cancel`、200 步 / 120s 上限、`muse_trajectory.json` 落盘，形成「执行 → 编译 → 回放」闭环。
+- **③ Shizuku 特权通道已接**：`IMusePrivileged.aidl` + `MusePrivilegedService`（借鉴 RekanBridge `PrivilegedService.runShell`）+ `MusePrivileged`（UserService 绑定），`shell*` 六类真能执行。五道闸门：会话页「特权命令」开关 → `MuseShellGuard` 拒绝清单 → Shizuku 就绪 → 手机逐命令确认 → UserService 执行；权限页新增「软件授权（Shizuku）」项给出真实授权入口。
+- **④ 真机交互修复**：管控页 RecyclerView 的垂直手势不再被 `SwipeRefreshLayout`/`ScrollView` 吃掉（下拉刷新只在状态页启用 + 宫格请求父链不拦截）；权限页去掉 `resolveActivity` 硬门槛，国产 ROM 特殊权限页能真正跳过去。
+- **仍未接**（如实，不是边界收紧）：`ocr` 用无障碍节点文本+坐标，ML Kit 版与 NCC 模板样本库可替换；`WsClient.kt`/`Cbor.kt` 的 WebSocket+CBOR 双通道未替换现有 Worker 队列；`BinderEngine` 的 binder recipes 未单独搬（shell 通道已覆盖其用途）。
 - Worker 的 `/muse/*` 服务端部署与端到端真机联调**直接跟哥哥对接**，不再等派单。
 - 指令包 v2、root-02 信任根、热更新三类包契约字段一个未改；R20 的 RecyclerView 宫格与白屏修复成果原样保留。
 
@@ -114,9 +126,15 @@ python3 -m pip install cryptography
 ./tools/muse_ctl.py act set_text '{"text":"早点休息"}'
 ./tools/muse_ctl.py act screen_tree '{}'
 ./tools/muse_ctl.py act batch @examples/muse-batch.json
+./tools/muse_ctl.py act skill_compile '{"name":"睡前那一套"}'
+./tools/muse_ctl.py act skill_replay '{"name":"睡前那一套"}'
+./tools/muse_ctl.py act rules_get '{}'
+./tools/muse_ctl.py act rules_set '{"mode":"FOCUS","daily_limit_minutes":45}'
+./tools/muse_ctl.py act apps_add '{"packages":["com.ss.android.ugc.aweme"]}'
+./tools/muse_ctl.py act shell '{"cmd":"input keyevent 3"}'
 ./tools/muse_ctl.py program examples/muse-program.json
 ```
 
-命令面（与 RekanBridge Executor 对齐）：`tap` `long_press` `swipe` `tap_node` `set_text` `key` `open_app` `wait_text` `screen_tree` `snap` `screenshot` `tap_ref` `act` `set_range` `shortcut` `batch` `batch_cancel` `program` `ocr` `template` `skill_list/put/get/delete/replay` `trajectory_last`；`shell*` 六类待接 Shizuku 通道。
+命令面（与 RekanBridge Executor 对齐）：`tap` `long_press` `swipe` `tap_node` `set_text` `key` `open_app` `wait_text` `screen_tree` `snap` `screenshot` `tap_ref` `act` `set_range` `shortcut` `batch` `batch_cancel` `program` `ocr` `template` `skill_list/put/get/delete/replay/compile` `trajectory_last` `rules_get/rules_set` `apps_add/apps_remove`，以及 `shell` `shell_tap` `shell_swipe` `shell_key` `shell_shot` `shell_dump` 六类特权命令。
 
-真机验收清单：① 会话不开时下发命令拿不到结果（命令 60s 过期）；② 开会话后 `status` 能读到前台包与无障碍状态；③ `tap`/`swipe`/`set_text` 真在手机上发生；④ `batch` 返回轨迹与步耗时、守卫失败时动作未执行；⑤ 熄屏/锁屏/点停止后轮询线程退出、不再耗电；⑥ 敏感快捷方式弹确认、超时按拒绝；⑦ 同一 cmd_id 重投只回存结果、动作不重复；⑧ `screen_tree`/`screenshot`/`ocr` 能读到屏幕内容。
+真机验收清单：① 会话不开时下发命令拿不到结果（命令 60s 过期）；② 开会话后 `status` 能读到前台包与无障碍状态；③ `tap`/`swipe`/`set_text` 真在手机上发生；④ `batch` 返回轨迹与步耗时、`skill_compile`→`skill_replay` 能回放同一套动作；⑤ `rules_set`/`apps_add` 之后娱乐应用真的被拦或放行；⑥ 在「权限全要 → 软件授权」能弹 Shizuku 系统授权框，打开会话页「特权命令」后 `shell` 能执行且每条弹确认；⑦ 熄屏/锁屏/点停止后轮询线程退出；⑧ 同一 cmd_id 重投只回存结果、动作不重复；⑨ 管控页应用列表上下滑得动，权限页「去开启」能跳系统页。

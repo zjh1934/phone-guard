@@ -2,7 +2,23 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R22 / v0.1.33）—— Muse 开放操作面：让轮子真正动起手机（元宝主开发）
+## 本版变化（R23 / v0.1.34）—— 终极目标推进 + 真机交互修复（元宝主开发）
+
+哥哥定案：**Muse 是伸在手机里动手的一只手**，能随便操控手机、随便拦截娱乐应用，写个脚本过来就能执行自动化任务。本版按此把 RekanBridge 剩下的关键轮子搬完，并修掉真机两个卡点。
+
+- **Muse 能随手改拦截策略**：新增 `rules_get` / `rules_set` / `apps_add` / `apps_remove`，复用指令包 v2 规则段落地口径（`GuardRules.applyCommand` + `EntertainmentApps.save`）——模式、阈值、专注时段、拦截开关、娱乐名单增删，一条命令即刻生效。
+- **写脚本执行自动化任务闭环**：`batch` 轨迹现在带每步原始参数，新增 `skill_compile` 把一次任务编成技能、`skill_replay` 回放；`batch_cancel`、200 步 / 120s 上限与轨迹落盘沿用。
+- **Shizuku 特权通道接通**：`IMusePrivileged.aidl` + `MusePrivilegedService` + `MusePrivileged`（UserService 绑定），`shell` / `shell_tap` / `shell_swipe` / `shell_key` / `shell_shot` / `shell_dump` 六类真能执行；闸门顺序：会话页「特权命令」开关 → `MuseShellGuard` 拒绝清单 → Shizuku 就绪 → 手机逐命令确认 → UserService 执行。
+- **硬阻断再收窄**：之前金融/钱包/`com.android.settings` 整类阻断也是主开发自作主张的过度收紧，与「随便操控」冲突；现只保自保底线（安守自身、Muse 自身、锁屏界面），敏感文字仍弹手机确认。
+- **真机卡点①：管控页应用列表上下滑不动**。根因是外层 `SwipeRefreshLayout` 把垂直手势吃掉（管控页内容不足一屏时尤其明显）。改：下拉刷新只在状态页启用；宫格在 `ACTION_DOWN/MOVE` 时请求父链不拦截，固定高度视窗里的 RecyclerView 自己滚，回收性能口径不变。
+- **真机卡点②：授权给不了、很多按钮像假的**。权限页以前用 `resolveActivity` 做硬门槛，HyperOS 上不少特殊权限页 resolve 不到却能启动，结果「去开启」成死键；现改为逐个直接尝试 `startActivity`、扩充多候选 Intent（带/不带 data、厂商页、系统设置总页）、最后兜底应用详情页并给出失败原因。另外新增第十项「软件授权（Shizuku）」：服务活着时点「去开启」直接弹 Shizuku 系统授权框，没运行时给管理器/下载入口。
+- **界面**：「我的 → Muse 控制会话」加「特权命令」开关与说明；权限页文案与「我的」页已开数从九项改十项（动态总数）。
+- **沿用**：R22 开放命令面、指令包 v2 / root-02 / 热更新契约字段一字未改，R20 RecyclerView 宫格与白屏修复成果保留。
+- **验证**：CI 编译（含 AIDL 构建特性）与 Muse 加密中继 9 项契约自检通过；真机联调与 Worker `/muse/*` 部署仍直接跟哥哥对接。
+
+**真机验收清单**：见 `docs/MUSE_CONTROL.md` §6，重点 ③ 手势真发生、④ 技能编译回放、⑤ 规则/名单改动后真拦或真放、⑥ Shizuku 授权与特权命令、⑨ 管控页滑得动且权限页能跳系统页。
+
+## 上一版变化（R22 / v0.1.33）—— Muse 开放操作面：让轮子真正动起手机（元宝主开发）
 
 - **方向修正**：R21 把 RekanBridge 的执行面收紧成 9 个封闭原语，是主开发自作主张，不是产品要求。哥哥定案：**Muse 操作手机就是核心**，RekanBridge 适配度极高，现成轮子要直接扒。本版按此重做。
 - **命令面全开**：新增 `MuseExecutor.kt`，承接 RekanBridge `Executor.kt` / `Batch.kt` / `SkillStore.kt` / `SkillEngine` / `OcrEngine.kt` / `V3Logic.kt` 的语义，命令类型与参数口径对齐其 `docs/protocol.md`——`tap` `long_press` `swipe` `tap_node` `set_text` `key` `open_app` `wait_text` `screen_tree` `snap` `screenshot` `tap_ref` `act` `set_range` `shortcut` `batch` `batch_cancel` `ocr` `template` `skill_list/put/get/delete/replay` `trajectory_last`。`program` 带守卫编排保留为可选用法，不再是唯一入口。

@@ -3,7 +3,7 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-> 当前阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）**——推翻 R21 的「9 个封闭原语」自作主张收紧，按 `rootremon/RekanBridge`（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义开成真正的操作手机命令面：点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可 `act` 直接下发；配对码 + 端到端密文 + 会话闸门 + at-most-once 去重 + 手机确认 + 审计保留，见 `docs/MUSE_CONTROL.md`。Worker 的 Muse 端点部署与真机联调直接跟哥哥对接；邮件兜底与 ntfy 真实接入不在本轮。状态以 `STATUS.md` 为准。
+> 当前阶段：**R23 终极目标推进（元宝主开发，哥哥定案）**——Muse 是伸在手机里动手的一只手：随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。命令面已开放（手势/节点/输入/截图/OCR/批次/技能编译回放），本轮补上规则与名单控制命令、Shizuku 特权 shell 通道（AIDL UserService），并修真机交互（管控页宫格滑不动、权限页授权跳不过去、新增软件授权项）。端到端密文 + 会话闸门 + at-most-once 去重 + 手机确认 + 审计保留，见 `docs/MUSE_CONTROL.md`。Worker 的 Muse 端点部署与真机联调直接跟哥哥对接。状态以 `STATUS.md` 为准。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 >
 > **下载 APK：只从 [Releases](https://github.com/zjh1934/phone-guard/releases) 页取最新版本的 `phone-guard-vX.Y.Z.apk`**，不用 Actions artifact。
@@ -17,7 +17,7 @@
 | 热更新四层与指令包 | L0 冻结壳（APK）/ L1 规则策略 / L2 内容（媒体、台词、留言）/ L3 签名动作编排（白名单小步脚本，不下发可执行代码）；指令包 v2 一包五段（rules / message / passcodes / unlock_decision / actions），RSA-SHA256 验签、逐段落地互不阻塞、落地回执上报 |
 | 邮件兜底 | 中继不可达时以邮件通道承载指令与状态回报 |
 | **ntfy 唤醒** | 端侧休眠/实时通道不可达时经 ntfy 推送拉起 App，唤醒后主动取指令；唤醒报文同样验签，不作为绕过校验的后门 |
-| **Muse 控制面（R22）** | 用户主动开会话才轮询；配对码 HKDF 派生 `encKey` / `verifier`，命令与结果 AES-256-GCM 端到端密文经 Worker `/muse/*` 队列（中继只见 `{iv,ct}`）；端上 `MuseExecutor` 承接 RekanBridge 的开放操作面（手势/节点/输入/截图/OCR/批次/技能回放），`program` 守卫编排可选；cmd_id at-most-once、敏感动作手机确认、硬阻断不可绕过；守护方 CLI `tools/muse_ctl.py act`。详见 `docs/MUSE_CONTROL.md` |
+| **Muse 控制面（R23）** | 用户主动开会话才轮询；配对码 HKDF 派生 `encKey` / `verifier`，命令与结果 AES-256-GCM 端到端密文经 Worker `/muse/*` 队列（中继只见 `{iv,ct}`）；端上 `MuseExecutor` 承接 RekanBridge 的开放操作面（手势/节点/输入/截图/OCR/批次/技能编译回放）+ 规则/名单控制（`rules_*`/`apps_*`）+ Shizuku 特权 shell 通道（AIDL UserService）；cmd_id at-most-once、敏感动作手机确认、自保硬阻断；守护方 CLI `tools/muse_ctl.py act`。详见 `docs/MUSE_CONTROL.md` |
 | 状态归档 | GitHub 私有仓归档运行状态与规则版本，便于审计与复盘 |
 
 详见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。
@@ -77,4 +77,5 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 - **第二十轮（R20）**：设计还原四页对照预览稿（状态页顺序 / 34sp 大数字 / 守护日记时间行 / 居中申请解锁 / 删顶部标题栏 / 蓝球「守」字）+ 管控页卡顿根因修复（4 列 RecyclerView 回收、备数据 10 分钟节流、切页改属性动画）；预览稿补规格表与差异清单（v0.1.26，元宝主开发）。
 - **第二十一轮（R21）**：借鉴 `rootremon/RekanBridge`（MIT）落地 Muse 控制面——会话闸门、端到端加密中继、封闭原语守卫程序、去重与审计、手机确认、无障碍自愈、守护方 CLI，CI 加密中继契约自检 9 项通过；收口期定位并修复「我的」页新增行漏写 `layout_height` 引发的启动崩溃，最终可用版 v0.1.32 三 job 全绿、五页截图齐全（元宝主开发）。
 - **第二十二轮（R22）**：哥哥定案「Muse 操作手机就是核心」，推翻 R21 封闭原语收紧，按 RekanBridge 语义开放命令面（手势/节点/输入/截图/OCR/批次/技能回放）+ CLI `act`，闸门保留（v0.1.33，元宝主开发）。
+- **第二十三轮（R23）**：哥哥定案终极目标「Muse 是伸在手机里动手的一只手」；补规则/名单控制、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；修管控页宫格滑不动与权限页授权死键，新增软件授权项（v0.1.34，元宝主开发）。
 - 后续：Muse Worker 端点部署与真机端到端联调 → 固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与邮件兜底 + ntfy 唤醒 → 私有仓归档。

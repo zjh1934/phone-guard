@@ -416,6 +416,13 @@ app/
 - **文档**：`docs/MUSE_CONTROL.md`（来源与 MIT 归属、链路、会话闸门、L3 程序与错误码、端点、边界、验收清单）、`docs/UI_SPEC.md`（会话页与确认页组件）、`docs/ia-preview.html`（R21 分层与轮子对照表）、`docs/RELEASE_NOTES.md` 本版正文、`README.md` 与 `STATUS.md` 回填。
 - **边界不变**：只拦娱乐应用；安守与 Muse 永不操作；界面只做查看与申请；指令包 v2 / root-02 / 热更新契约字段一字未改；R20 的 RecyclerView 宫格与 v0.2.1 后台备数据成果原样保留。**Worker 服务端部署与端到端真机联调不在本轮**（代码在仓，待总工派单）。
 
+## v0.1.33 / v0.1.34 结构变化（R22 开放操作面 + R23 终极目标推进 / 元宝主开发）
+
+- **R22 新增**：`MuseExecutor.kt`（承接 RekanBridge `Executor`/`Batch`/`SkillStore`/`SkillEngine`/`OcrEngine`/`V3Logic` 语义的开放命令面，30+ 类型）；`GuardAccessibilityService` companion 补 `dispatchGesture` 同步手势、`findNode`/`clickNode`/`setNodeText`、`buildTree`、`screenshotBitmap`、`globalAction`；`MuseChannel.execute` 去掉「其余一律拒绝」，非 status/program 命令过闸门后交执行面；`tools/muse_ctl.py` 加 `act`；`examples/muse-batch.json`。
+- **R23 新增**：`app/src/main/aidl/com/zjh1934/phoneguard/IMusePrivileged.aidl`、`MusePrivilegedService.kt`（`IMusePrivileged.Stub`，ProcessBuilder + 双线程读流 + 超时 + 输出字节上限）、`MusePrivileged.kt`（Shizuku UserService 绑定与复用）、`MuseShellSwitch.kt`（特权命令用户开关）；`app/build.gradle.kts` 开 `aidl = true`。
+- **R23 既有改动**：`MuseExecutor` 加 `rules_get/rules_set/apps_add/apps_remove`（复用 `GuardRules.applyCommand` + `EntertainmentApps.save`）、`skill_compile`（轨迹带原始参数后编成技能）、`stringList` 参数白名单，并把 `shell*` 六类接到 UserService；`MuseSession.kt` 的 `MuseGuard.isBlocked` 收窄为自保底线；`CommandDedup.DedupPolicy` 加瞬态码；`MuseSessionActivity` 加「特权命令」开关（`activity_muse_session.xml` 增 `museShellSwitch`）；`PermissionHub` 加 `Key.SHIZUKU` 与多候选 Intent，`PermissionHubActivity` 去 `resolveActivity` 门槛并接 Shizuku 授权框；`MainActivity` 修管控页滑动（下拉刷新只在状态页 + 宫格请求父链不拦截）。
+- **文档**：`docs/MUSE_CONTROL.md` §5.1 终极目标推进、§6 完整命令面与验收清单，`docs/RELEASE_NOTES.md` 本版正文，`README.md` 架构表与里程碑，`STATUS.md` 收工回填。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。
