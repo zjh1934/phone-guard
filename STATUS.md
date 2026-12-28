@@ -1,7 +1,7 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。目标 v0.1.35（见「本轮 R24 交付」）。**
+当前阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。**v0.1.35 已发布：run 52198177958 四 job 全绿、Release 与五页截图齐全**（见下方发版结果）。**
 上上阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
 上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
 上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
@@ -28,6 +28,13 @@
 - `30a39c9` 编译失败：注释里写 `/muse/*` 触发 Kotlin 嵌套注释，吞掉后续代码（表现为 register/startLoop/probe 全 unresolved）。`c6c003a` 改掉注释措辞后 run 52197885303 `Build debug APK` success（含 `muse_contract_test.mjs` 9 项断言）。
 - **卡点（唯一剩余）**：线上 `anshou-relay.1934074843.workers.dev` 仍是旧版 Worker，`/muse/*` 未部署；沙盒出口对该域名返回 403 `policy_default_denied`（网络策略拒绝，非 Worker 响应），无法从沙盒验证或部署。仓库 Secrets 只有 4 个签名相关项，无 `CLOUDFLARE_API_TOKEN`。**不猜不绕：没有 Cloudflare 凭据就不能声称链路已在真机闭环。**
 - **下一步**：把 `CLOUDFLARE_API_TOKEN`（Workers Scripts 编辑权限）加进仓库 Secrets 或本地跑 `deploy.sh`，CI/脚本自动部署 `/muse/*`；随后手机「打开控制会话」→ CLI `pair` → `act` 端到端联调，按 `docs/MUSE_CONTROL.md` §6 清单验。
+
+### 本轮 R24 发版真实结果
+
+- `f393290` 触发 run **52198177958**：`Build debug APK`（161413548319）/ `Deploy Muse relay endpoints`（161413548601，无 `CLOUDFLARE_API_TOKEN` → step 跳过、job success）/ `Signed release APK + GitHub Release`（161413803692）/ `Emulator screenshots`（161414872746）**四 job 全 success**。
+- Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.35 ，APK https://github.com/zjh1934/phone-guard/releases/download/v0.1.35/phone-guard-v0.1.35.apk （3,506,997 字节）。
+- 五页截图两两哈希不同；`mine` 页截图 210,469 字节（上版 161,107），为新增「守护工具」分组渲染出来的可见证据。
+- **仍未闭合**：线上 Worker `/muse/*` 未部署（无 Cloudflare 凭据），所以真机「注册到中继」与 Muse 控制端到端还没跑通。给 `CLOUDFLARE_API_TOKEN` 后 CI 的 `deploy-worker` job 或本地 `server/worker/deploy.sh` 一次即可部署，链路闭合。
 
 ## 上轮 R23 交付（元宝主开发，2026-12-28）
 
