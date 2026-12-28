@@ -35,6 +35,7 @@ object MuseSession {
 
     fun start() {
         synchronized(allowedPatterns) { allowedPatterns.clear() }
+        MuseConfirmGate.resetForNewSession() // R26：会话级"都准"授权不跨会话残留
         active = true
         lastActivityMs = System.currentTimeMillis()
         stopReason = ""
@@ -46,6 +47,7 @@ object MuseSession {
         active = false
         stopReason = reason
         synchronized(allowedPatterns) { allowedPatterns.clear() }
+        MuseConfirmGate.resetForNewSession()
         if (wasActive) notifyListeners()
     }
 

@@ -29,6 +29,13 @@ object MuseConfirmGate {
     @Volatile private var latch: CountDownLatch? = null
     @Volatile private var choice: Int = DENY
     private val answered = AtomicBoolean(false)
+    /** R26：「这个会话都准」以前只返回码、从没被记录，下一条命令照样弹窗；现由会话生命周期复位 */
+    @Volatile private var sessionWideAllowed = false
+
+    /** 会话开始/结束时由 MuseSession 调用，授权不跨会话残留 */
+    fun resetForNewSession() {
+        sessionWideAllowed = false
+    }
 
     /**
      * R26 关键修复（"点不动 / 后台发烫"根因）：
@@ -39,6 +46,8 @@ object MuseConfirmGate {
      * 只有第一次回答算数，await 不持任何锁。
      */
     fun request(ctx: Context, summary: String): Int {
+        // 用户点过「这个会话都准」：本会话内后续敏感动作直接放行，不再重复弹窗
+        if (sessionWideAllowed) return ALLOW_ONCE
         val l = CountDownLatch(1)
         latch = l
         choice = DENY
@@ -53,7 +62,12 @@ object MuseConfirmGate {
             activity?.let { a -> a.runOnUiThread { a.finish() } }
             return DENY
         }
-        return choice
+        val c = choice
+        if (c == ALLOW_SESSION) {
+            sessionWideAllowed = true
+            LocalLog.write(ctx, LocalLog.Layer.GUARD, "Muse 确认：用户选了「这个会话都准」，本会话内不再逐条弹窗（拒绝清单等闸门不变）")
+        }
+        return c
     }
 
     fun answer(c: Int) {

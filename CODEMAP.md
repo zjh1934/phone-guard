@@ -440,6 +440,15 @@ app/
 - **未改**：`server/worker/src/index.js` 及线上部署版本（无 Cloudflare 凭据，不擅自改线上）；端侧 Kotlin 代码本轮无改动。
 - **文档**：`docs/MUSE_CONTROL.md` §5.3、`docs/RELEASE_NOTES.md` 本版正文、`STATUS.md`、`README.md`。
 
+## v0.1.37 结构变化（R26 真机三修 / 元宝主开发）
+
+- **MuseConfirmActivity.kt**：`MuseConfirmGate` 去掉 `request`/`answer` 的 `@Synchronized`（死锁根因：`await` 不释放 Java 监视器），`latch`/`choice` 改 `@Volatile`，靠 `AtomicBoolean answered` 保证第一次回答算数；`root` 加 `isClickable` + 点击外部 = 拒绝，`card.isClickable=true` 防误触。
+- **MuseChannel.kt**：新增 `POLL_MAX_INTERVAL_MS=30_000` 与 `screenUsable(ctx)`；`startLoop` 改自适应退避（有命令回 4s，无命令逐级 ×2 封顶 30s）、熄屏/锁屏 break 并 `MuseSession.stop("screen_off")`、`A11yKeeper.tick` 60s 一次、末轮间隔写守护日志。
+- **MuseConfirmActivity.kt**：新增 `sessionWideAllowed` + `resetForNewSession()`，`request()` 在会话级授权时直接放行、选中 `ALLOW_SESSION` 时置位并写守护日志；`MuseSession.start()/stop()` 调用复位。
+- **MuseSessionActivity.kt / activity_muse_session.xml**：新增 `museCopyCode` / `museCopyCli` / `museCopyResult` 三按钮与 `ClipboardManager` 复制；`cliPairCommand()` 用 `MusePairing.code()` + `ChannelConfig.url()` 拼 CLI 指令，内容不进日志不回显。
+- **strings.xml**：补复制按钮、已复制/空内容/剪贴板不可用文案；`docs/MUSE_CONTROL.md` §5.4、RELEASE_NOTES、STATUS、README 同步。
+- **未改**：Worker 线上代码、CLI、契约自检与端侧执行面；本轮无需重新部署。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。

@@ -1,7 +1,8 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R25 线上部署验证与链路闭合（元宝主开发）：Muse 完成了 Worker 部署那步。新增真实线上端到端自检 + CI job 实测确认 `/muse/*` 已上线、注册/下发/轮询/结果回传全链路闭合；查出 Cloudflare KV 最终一致性（put→list 约 32s、delete 残留），修掉 CLI 默认等待过短会误报"未见结果"的真问题。**v0.1.36 已发布：run 52201047986 五 job 全绿、`relay-e2e` 对真实线上 Worker 全链路通过、Release 与五页截图齐全**（见下方发版结果）。**
+当前阶段：**R26 真机三修（元宝主开发）：哥哥真机反馈「点不动 / 后台发烫 / 配对指令要能一键复制」。查明确认弹窗 `@Synchronized` + `latch.await` 死锁是真因（UI 线程等锁 60 秒），已修；轮询改 4→8→15→30s 自适应退避 + 熄屏即退线程；会话页加配对码 / CLI 指令 / 自检结果一键复制。目标 v0.1.37（见「本轮 R26 交付」）。**
+上阶段：**R25 线上部署验证与链路闭合（元宝主开发）：Muse 完成了 Worker 部署那步。新增真实线上端到端自检 + CI job 实测确认 `/muse/*` 已上线、注册/下发/轮询/结果回传全链路闭合；查出 Cloudflare KV 最终一致性（put→list 约 32s、delete 残留），修掉 CLI 默认等待过短会误报"未见结果"的真问题。**v0.1.36 已发布：run 52201047986 五 job 全绿、`relay-e2e` 对真实线上 Worker 全链路通过、Release 与五页截图齐全**（见下方发版结果）。**
 上阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。**v0.1.35 已发布：run 52198177958 四 job 全绿、Release 与五页截图齐全**（见下方发版结果）。**
 上上阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
 上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
@@ -10,7 +11,27 @@
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
-## 本轮 R25 交付（元宝主开发，2026-12-28）
+## 本轮 R26 交付（元宝主开发，2026-12-28）
+
+### 哥哥真机反馈
+
+截图：Muse 敏感动作确认弹窗（"想以 shell (UID 2000) 执行：input keyevent 3"）。三句话：「点不动」「后台发烫手机」「配对指令这些东西要能一键复制」。
+
+### 做了什么
+
+- **① 点不动 = 死锁**：`MuseConfirmActivity.kt` 的 `MuseConfirmGate.request()` / `answer()` 都是 `@Synchronized`，`request` 持监视器调 `latch.await(60s)`，`CountDownLatch.await` 不释放 Java 监视器 → UI 线程点按钮后卡在 `answer` 等锁 60 秒。去掉同步，改 `@Volatile` + `AtomicBoolean`；半透明 modal window 点卡片外等价于「不要」，卡片 `isClickable=true` 防误触。
+- **② 发烫 = 高频轮询**：`MuseChannel.startLoop` 改自适应退避（有命令回 4s、无命令 4→8→15→30s，新增 `POLL_MAX_INTERVAL_MS`）；新增 `screenUsable()`（`PowerManager.isInteractive` + `KeyguardManager.isKeyguardLocked`），熄屏/锁屏立即 `MuseSession.stop("screen_off")` 并退线程；`A11yKeeper.tick` 60s 一次；末轮间隔写守护日志。
+- **顺带修**：「这个会话都准」旧版只返回 `ALLOW_SESSION` 码、从未记录，选完下条命令照样弹窗。现由 `MuseConfirmGate.sessionWideAllowed` 承接本会话免确认，`MuseSession.start()/stop()` 复位并写守护日志。
+- **③ 一键复制**：`activity_muse_session.xml` 加三枚按钮，`MuseSessionActivity` 接 `ClipboardManager`：复制配对码、复制 `./tools/muse_ctl.py pair "<配对码>" --relay <ChannelConfig.url()>`、复制自检结果。内容不写日志、不回显，Toast 只说"已复制"。
+- **文档**：`docs/MUSE_CONTROL.md` §5.4、`docs/RELEASE_NOTES.md` 本版正文、README / CODEMAP / 本文件。
+
+### 验证到哪层
+
+- 本地静态：59 个 XML 良构、三个改动 Kotlin 括号配平、复制按钮 id 全部有绑定。
+- CI：`8119052` 触发编译 / e2e / 部署三个 job，结论见下方回填。
+- **真机未验**：弹窗三键响应、熄屏后不再发热、复制的 CLI 指令能否直接配对，都要哥哥装 v0.1.37 实测；不替真机写结论。
+
+## 上轮 R25 交付（元宝主开发，2026-12-28）
 
 ### 哥哥的话
 

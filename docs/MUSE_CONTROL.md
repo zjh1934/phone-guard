@@ -157,6 +157,26 @@ R21 收口时把 RekanBridge 的执行面砍成 9 个封闭原语，是**主开�
 
 **现在可以真跑的链路**：手机「我的 → Muse 控制会话 → 打开控制会话」→ register → 守护方 `./tools/muse_ctl.py pair "AM1.<device_id>.<token>" --relay https://anshou-relay.1934074843.workers.dev` → `act tap '{"x":540,"y":1200}'` → 手机 4s 轮询取密文 → 执行 → 结果密文回队列 → CLI 打印。**下发到执行可能有半分钟级延迟**，属线上 KV 特性，不是命令丢了。
 
+## 5.4 R26 · 真机反馈修复（点不动 / 后台发烫 / 一键复制）
+
+哥哥真机截图：Muse 敏感动作确认弹窗（"想以 shell (UID 2000) 执行：input keyevent 3"），反馈「点不动、后台发烫、配对指令这些东西要能一键复制」。三件都有明确根因，不是玄学。
+
+**① 点不动 = 确认弹窗死锁（真因）**
+`MuseConfirmGate.request()` 与 `answer()` 都标了 `@Synchronized`，而 `request` 在持有 `MuseConfirmGate` 监视器时调 `latch.await(60, SECONDS)`。`CountDownLatch.await` 只 park 线程，**不释放 Java 监视器锁**；用户点按钮 → UI 线程进 `answer()` 等锁 → 弹窗僵死整整 60 秒，看起来就是"按钮点不动"，UI 线程卡死也是发烫/卡顿的一部分。修复：去掉两处 `@Synchronized`，靠 `@Volatile` + `AtomicBoolean` 保证"只有第一次回答算数"，`await` 不持任何锁。另：半透明 window 是 modal，点卡片外以前毫无反应也像卡死，现在点弹窗外等价于「不要」，卡片本身吃掉点击避免误拒绝；60 秒超时同样按拒绝。
+
+**② 后台发烫 = 恒定 4 秒 HTTPS + 熄屏不退线程**
+旧 `startLoop` 无条件 4s 一轮 HTTP，且循环条件只看 `running && MuseSession.active`，熄屏后线程不退、只是命令层拒绝；线上 KV 传播实测 28–32s，4s 轮询也快不了一个数量级，纯唤醒耗电。现在：
+- **自适应退避**：取到命令立刻回 4s 快节奏（连续批次不受影响）；无命令按 4→8→15→30s 退避，上限 `POLL_MAX_INTERVAL_MS=30_000`。
+- **熄屏/锁屏立即结束会话并退出线程**（`screenUsable()` 用 `PowerManager.isInteractive` + `KeyguardManager.isKeyguardLocked`），与"熄屏即停"口径一致。
+- `A11yKeeper.tick` 最多 60s 一次，不再每轮跑；末轮间隔写守护日志可核对。
+
+**顺带查出的同页 bug**：「这个会话都准」以前只返回 `ALLOW_SESSION` 码，调用方只判断"不是 DENY 就放行"，从没把授权记下来，`MuseSession.isPatternAllowed` 也无人调用 —— 点了之后下一条命令照样弹窗。现在由 `MuseConfirmGate.sessionWideAllowed` 承接本会话免确认，`MuseSession.start()/stop()` 复位，授权不跨会话残留，写守护日志留痕；拒绝清单、特权开关、去重等闸门不变。
+
+**③ 一键复制**
+「我的 → Muse 控制会话」配对码卡新增三枚按钮：「复制配对码」「复制 CLI 指令」「复制自检结果」。CLI 指令自动拼成 `./tools/muse_ctl.py pair "<配对码>" --relay <当前通道地址>`，地址取 `ChannelConfig.url()` 不写死域名；自检结果可整段复制贴回来排查。复制内容只进剪贴板，**不写日志、不回显**（沿用配对码口径）。
+
+**验收重点**：弹窗三个按钮点了立刻有反应（含「这个会话都准」后续不再重复弹）、熄屏后轮询线程退出不再发热、复制的 CLI 指令粘到守护方终端能直接配对成功。
+
 ## 6. 使用与验收
 
 ```bash
