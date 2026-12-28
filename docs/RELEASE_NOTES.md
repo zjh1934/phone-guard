@@ -2,7 +2,23 @@
 
 本文件是 CI 自动发布 Release 的说明正文；版本号由 CI 从 `v0.1.0` 起按补丁位递增，与 Release tag 对齐。
 
-## 本版变化（R24 / v0.1.35）—— 链路打通 + 假按钮接通（元宝主开发）
+## 本版变化（R25 / v0.1.36）—— 线上部署验证与链路闭合（元宝主开发）
+
+哥哥说卡住的 Worker 部署由 Muse 做掉了。没有凭话就信，加了真实线上端到端自检从 CI 出口验证了一遍，**结论：线上 `/muse/*` 确实已部署，Muse 控制链路闭合**。
+
+**验证方式**：新增 `server/worker/scripts/relay_e2e_check.mjs`（纯 Node 内置 crypto/fetch，随机 device_id，token 不出进程），CI 新增 `relay-e2e` job 从 GitHub runner 打真实 Worker，逐行结果转 annotations 可审计。沙盒出口对该域名仍是 403 网络策略，验证不在沙盒里做。
+
+**实测（run 52200644164）**：register 200、鉴权不符 401、`/muse/cmd` 200（只传 iv/ct）、`/muse/poll` 第 9 轮约 32s 取到密文且解开与原文一致、同 cmd_id `dedup=true`、结果密文回传并解密一致。
+
+**查出的真问题与修复**：Cloudflare KV 最终一致性——队列 `put→list` 传播约 32s（官方上限 60s），`delete` 传播导致 status pending 短暂残留。手机端 4 秒轮询天然能等到，但守护方 CLI 旧 `--wait` 默认 20/30/40s 会在这 32s 里误报"未见结果"。本轮把 `tools/muse_ctl.py` 四个子命令统一为 `DEFAULT_WAIT = 120`，超时提示补上 KV 传播说明；e2e 自检按手机 4s 节律重试、量化传播轮次、末步 pending 只作观测不判失败。
+
+**沿用**：R24 的注册/自检/守护工具入口、R23 的规则控制与 Shizuku 特权通道全部保留；Worker 线上代码未改（无 Cloudflare 凭据，不擅自改线上），仓库代码与线上部署版本一致。
+
+**已知口径**：当前线上 `MUSE_CMD_TTL=60` 对 32s 传播余量偏小，根治要换 Durable Object 强一致队列或单键队列索引，需下次重新部署 Worker；端侧 `CommandDedup` 已保证 at-most-once，重投安全。下发到执行可能有半分钟级延迟，属线上 KV 特性而非命令丢失。
+
+**现在可真跑**：手机打开控制会话 → CLI `pair`（`--relay https://anshou-relay.1934074843.workers.dev`）→ `act` → 手机执行 → 结果回传 → CLI 打印。
+
+## 上一版变化（R24 / v0.1.35）—— 链路打通 + 假按钮接通（元宝主开发）
 
 哥哥反馈：软件里很多假按钮、Muse 控制手机的链路还没接通、「注册到中继」没接通，要求主要功能接上来、别啥都点不动。本轮针对这两件事收口。
 

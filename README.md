@@ -3,7 +3,8 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
-> 当前阶段：**R24 链路打通与假按钮接通（元宝主开发）**——修掉 Muse 网络动作被无关签名密钥门槛静默跳过的断链根因，注册/链路自检/刷新都有可见回显，「我的 → 守护工具」9 个功能入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与 `server/worker/deploy.sh` 已备好，缺 `CLOUDFLARE_API_TOKEN`。详见 `docs/MUSE_CONTROL.md` §5.2 与 `STATUS.md`。
+> 当前阶段：**R25 线上部署验证与链路闭合（元宝主开发）**——Muse 完成了 Worker 部署那步；新增真实线上端到端自检与 CI job 实测确认 `/muse/*` 已上线、注册→下发密文命令→轮询→结果回传全链路闭合，并修掉 Cloudflare KV 最终一致性（约 32s 传播）导致 CLI 默认等待过短的真问题。现在手机开会话 + CLI `pair`/`act` 即可让 Muse 操作手机，详见 `docs/MUSE_CONTROL.md` §5.3 与 `STATUS.md`。
+> 上阶段：**R24 链路打通与假按钮接通（元宝主开发）**——修掉 Muse 网络动作被无关签名密钥门槛静默跳过的断链根因，注册/链路自检/刷新都有可见回显，「我的 → 守护工具」9 个功能入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与 `server/worker/deploy.sh` 已备好，缺 `CLOUDFLARE_API_TOKEN`。详见 `docs/MUSE_CONTROL.md` §5.2 与 `STATUS.md`。
 > 上阶段：**R23 终极目标推进（元宝主开发，哥哥定案）**——Muse 是伸在手机里动手的一只手：随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。命令面已开放（手势/节点/输入/截图/OCR/批次/技能编译回放），本轮补上规则与名单控制命令、Shizuku 特权 shell 通道（AIDL UserService），并修真机交互（管控页宫格滑不动、权限页授权跳不过去、新增软件授权项）。端到端密文 + 会话闸门 + at-most-once 去重 + 手机确认 + 审计保留，见 `docs/MUSE_CONTROL.md`。Worker 的 Muse 端点部署与真机联调直接跟哥哥对接。状态以 `STATUS.md` 为准。
 > 公众号/外部渠道不参与本工程；状态以仓库内 `STATUS.md` 为准。
 >
@@ -80,4 +81,5 @@ CI 每次 push 到 `main` 自动执行，artifact 名 `phone-guard-debug-apk`。
 - **第二十二轮（R22）**：哥哥定案「Muse 操作手机就是核心」，推翻 R21 封闭原语收紧，按 RekanBridge 语义开放命令面（手势/节点/输入/截图/OCR/批次/技能回放）+ CLI `act`，闸门保留（v0.1.33，元宝主开发）。
 - **第二十三轮（R23）**：哥哥定案终极目标「Muse 是伸在手机里动手的一只手」；补规则/名单控制、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；修管控页宫格滑不动与权限页授权死键，新增软件授权项（v0.1.34，元宝主开发）。
 - **第二十四轮（R24）**：修 Muse 通道断链根因（解绑 `ChannelConfig.configured`）、注册与链路自检可回显、守护工具 9 个入口接通、CI 部署 job 与 Worker 一键部署脚本（v0.1.35，元宝主开发）。
-- 后续：给 `CLOUDFLARE_API_TOKEN` 自动部署 `/muse/*`，Muse 端到端真机联调 → 固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与邮件兜底 + ntfy 唤醒 → 私有仓归档。
+- **第二十五轮（R25）**：Muse 完成线上 Worker 部署；新增真实线上端到端自检与 CI job 验证 `/muse/*` 链路闭合，量化 Cloudflare KV 传播约 32s，CLI 等待窗口统一 120s（v0.1.36，元宝主开发）。
+- 后续：Muse 真机端到端联调；如需消除半分钟级延迟，部署 Durable Object 强一致队列 → 固定签名覆盖安装保数据的真机验证 → 签名体系与规则包验签回滚、服务端口令下发 → 清单/抽查自动回传与邮件兜底 + ntfy 唤醒 → 私有仓归档。

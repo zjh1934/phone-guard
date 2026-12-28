@@ -83,6 +83,11 @@ def call(method: str, url: str, hdrs: dict, body=None):
         return 0, f"{type(e).__name__}: {e}"
 
 
+# R25：线上真实中继实测，Cloudflare KV 队列 put→list 传播约 32s（官方上限 60s），
+# 再叠加手机 4s 轮询、执行与结果回传，旧默认 20/30/40s 会误报"未见结果"。
+DEFAULT_WAIT = 120
+
+
 def cmd_id() -> str:
     return "c" + str(int(time.time() * 1000)) + "-" + base64.b16encode(os.urandom(3)).decode().lower()
 
@@ -130,7 +135,7 @@ def send_and_wait(command: dict, wait: int):
                 print(json.dumps(json.loads(dec), ensure_ascii=False, indent=2))
                 return 0
         time.sleep(1.5)
-    print(f"等待 {wait}s 未见结果（会话可能未开启 / 命令已过期）；同 cmd_id 可安全重试", file=sys.stderr)
+    print(f"等待 {wait}s 未见结果（会话可能未开启 / 命令已过期 / 中继 KV 传播较慢）；同 cmd_id 可安全重试", file=sys.stderr)
     return 2
 
 
@@ -141,17 +146,17 @@ def main():
     p.add_argument("code")
     p.add_argument("--relay", required=True)
     p = sub.add_parser("status", help="读手机会话状态（只读）")
-    p.add_argument("--wait", type=int, default=20)
+    p.add_argument("--wait", type=int, default=DEFAULT_WAIT)
     p = sub.add_parser("program", help="下发带守卫的编排程序（JSON 文件含 steps 数组）")
     p.add_argument("file")
-    p.add_argument("--wait", type=int, default=40)
+    p.add_argument("--wait", type=int, default=DEFAULT_WAIT)
     p = sub.add_parser("act", help="直接下发一条操作命令（tap/swipe/set_text/batch/ocr/...）")
     p.add_argument("type")
     p.add_argument("args", nargs="?", default="{}", help="JSON 对象，或 @文件路径")
-    p.add_argument("--wait", type=int, default=30)
+    p.add_argument("--wait", type=int, default=DEFAULT_WAIT)
     p = sub.add_parser("raw", help="下发原始命令 JSON（仅验收用）")
     p.add_argument("file")
-    p.add_argument("--wait", type=int, default=30)
+    p.add_argument("--wait", type=int, default=DEFAULT_WAIT)
     args = ap.parse_args()
     if args.action == "pair":
         return do_pair(args.code, args.relay)

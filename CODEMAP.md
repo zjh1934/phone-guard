@@ -432,6 +432,14 @@ app/
 - **部署工件**：新增 `server/worker/deploy.sh`；`.github/workflows/android-ci.yml` 新增 `deploy-worker` job（Secrets 有 `CLOUDFLARE_API_TOKEN` 时自动部署 `/muse/*`，无 token 时 step 跳过、不影响出包）。
 - **文档**：`docs/MUSE_CONTROL.md` §5.2、`docs/RELEASE_NOTES.md` 本版正文、`STATUS.md`、`README.md`。
 
+## v0.1.36 结构变化（R25 线上部署验证 + CLI 等待口径 / 元宝主开发）
+
+- **新增** `server/worker/scripts/relay_e2e_check.mjs`：纯 Node 内置 crypto/fetch，对真实线上 Worker 跑「register → 鉴权不符 → cmd 密文 → poll 重试 → dedup → result 回传/读取 → status」，HKDF info、auth HMAC、AES-GCM 口径与 `MuseCrypto.kt` 一致；poll 按手机 4s 节律最多 16 轮并记录第几轮取到。
+- **CI** `.github/workflows/android-ci.yml` 新增 `relay-e2e` job（GitHub runner 出站可达 workers.dev，沙盒出口被网络策略 403 挡住），输出逐行转 annotations。
+- **CLI** `tools/muse_ctl.py` 新增 `DEFAULT_WAIT = 120`，`status`/`program`/`act`/`raw` 四个子命令统一引用；超时提示补「中继 KV 传播较慢」。
+- **未改**：`server/worker/src/index.js` 及线上部署版本（无 Cloudflare 凭据，不擅自改线上）；端侧 Kotlin 代码本轮无改动。
+- **文档**：`docs/MUSE_CONTROL.md` §5.3、`docs/RELEASE_NOTES.md` 本版正文、`STATUS.md`、`README.md`。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。

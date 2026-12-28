@@ -1,7 +1,8 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。**v0.1.35 已发布：run 52198177958 四 job 全绿、Release 与五页截图齐全**（见下方发版结果）。**
+当前阶段：**R25 线上部署验证与链路闭合（元宝主开发）：Muse 完成了 Worker 部署那步。新增真实线上端到端自检 + CI job 实测确认 `/muse/*` 已上线、注册/下发/轮询/结果回传全链路闭合；查出 Cloudflare KV 最终一致性（put→list 约 32s、delete 残留），修掉 CLI 默认等待过短会误报"未见结果"的真问题。目标 v0.1.36（见「本轮 R25 交付」）。**
+上阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。**v0.1.35 已发布：run 52198177958 四 job 全绿、Release 与五页截图齐全**（见下方发版结果）。**
 上上阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
 上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
 上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
@@ -9,7 +10,27 @@
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
-## 本轮 R24 交付（元宝主开发，2026-12-28）
+## 本轮 R25 交付（元宝主开发，2026-12-28）
+
+### 哥哥的话
+
+「你卡住的那一步 Muse 去做了，你接着干吧」——即线上 Worker `/muse/*` 部署已由 Muse 完成。
+
+### 做了什么
+
+- **不凭话就信，做了真实验证**：新增 `server/worker/scripts/relay_e2e_check.mjs`（纯 Node 内置 crypto/fetch，HKDF/AES-GCM/verifier 口径与端侧逐字节一致，随机 device_id、token 不出进程）；CI 新增 `relay-e2e` job 从 GitHub runner 打真实线上 Worker，逐行输出转 annotations。沙盒出口对该域名仍是 403 `policy_default_denied`，验证走 CI 出站。
+- **实测结论（run 52200644164）**：`POST /muse/register` 200、鉴权不符 401、`POST /muse/cmd` 200（只有 iv/ct）、`GET /muse/poll` 第 9 轮（约 32s）取到密文并解开与原文一致、同 cmd_id `dedup=true`、`POST/GET /muse/result` 结果密文可解密一致。**线上 `/muse/*` 已部署，Muse 控制链路闭合。**
+- **查出的真问题**：Cloudflare KV 最终一致性——队列 `put→list` 传播约 32s（官方上限 60s），`delete` 传播使 status `pending_cmds` 短暂残留。首次自检（run 52200453170）一次性 poll 拿到 `{"cmd":null}`，第二次按手机 4s 轮询节律跑全绿到倒数第二步。同进程契约自检用内存 Map，之前没暴露这延迟。
+- **修复（不需重新部署 Worker）**：`tools/muse_ctl.py` 新增 `DEFAULT_WAIT = 120`，`status`/`program`/`act`/`raw` 统一（旧默认 20/30/40s 会误报"未见结果"），超时提示补 KV 传播；e2e 的 poll 最多 16 轮 ×4s 并记录第几轮、结果读取容忍 20s、末步 pending 只作延迟观测不判失败。
+- **未动线上 Worker 代码**：无 Cloudflare 凭据，不擅自改线上；仓库 `server/worker/src/index.js` 与线上部署版本一致。已知 `MUSE_CMD_TTL=60` 对 32s 传播余量偏小，根治需 Durable Object 强一致队列或单键队列索引，留作下次部署优化。
+- **文档**：`docs/MUSE_CONTROL.md` §5.3（含逐步骤实测表、KV 一致性口径、可真跑的链路）、`docs/RELEASE_NOTES.md` 本版正文、README / CODEMAP / 本文件。
+
+### 验证到哪层、下一步
+
+- CI 真实线上 e2e 已跑到 8 项断言全部通过；`Build debug APK` success（含 Muse 契约 9 项自检）；`relay-e2e` 末步在改完观测口径后待本版 CI 复跑确认。
+- **下一步**：装 v0.1.36 真机按 `docs/MUSE_CONTROL.md` §6 联调（会话 → CLI pair → act → 手机真动手 → 结果回传），重点体感"半分钟级延迟"能否接受；若不可接受，给 `CLOUDFLARE_API_TOKEN` 后把队列换成 Durable Object 强一致实现并重新部署。
+
+## 上轮 R24 交付（元宝主开发，2026-12-28）
 
 ### 哥哥反馈
 

@@ -130,6 +130,33 @@ R21 收口时把 RekanBridge 的执行面砍成 9 个封闭原语，是**主开�
 
 部署完成后链路即闭合：手机「打开控制会话」→ register → CLI `pair` → `act` 下发 → 4 秒轮询取密文 → 执行 → 结果密文回队列。App 的「回传地址」设置页可改中继基址，CLI `pair --relay` 可指定同一地址，不写死域名。
 
+## 5.3 R25 · 线上部署已验证，链路闭合（Muse 完成了剩余那步）
+
+哥哥说卡住的 Worker 部署由 Muse 做掉了。没有凭话就信：新增 `server/worker/scripts/relay_e2e_check.mjs`，从 CI runner（与沙盒不同网络出口）用 Node 内置 crypto/fetch 对**真实线上 Worker** 跑完整链路，逐行结果转成 CI annotations 可审计。沙盒出口访问该域名仍是 403 `policy_default_denied`（网络策略），但 CI 出站可达，验证不在沙盒里做。
+
+**实测结论（run 52200644164，随机 device_id，token 不出进程）**
+
+| 步骤 | 结果 |
+|---|---|
+| POST `/muse/register` | 200，verifier 已存，token 未上传 |
+| GET `/muse/status` 鉴权不符 | 401（线上真在验 verifier） |
+| POST `/muse/cmd` | 200，请求体只有 `{iv,ct}` 密文 |
+| GET `/muse/poll` | **第 9 轮（约 32s）**取到密文，端侧同一 encKey 解开与原文一致 |
+| 同 cmd_id 重投 | `dedup=true` |
+| POST `/muse/result` → GET `/muse/result` | 200，结果密文可解密，与原文一致 |
+| GET `/muse/status` | `pending_cmds` 短暂残留（delete 传播中） |
+
+**关键发现：Cloudflare KV 是最终一致，不是逻辑断链。** 队列 `put` 之后 `list` 立刻读看不到新键（官方传播上限 60s），线上实测约 32s；`delete` 同理，结果已能取回但 status 的 pending 还会残留一会儿。同进程契约自检用的是内存 Map，所以之前没暴露这个延迟。手机端 `MuseChannel` 本来就是 4 秒一轮，天然会等到；真正会翻车的是守护方 CLI：旧的 `--wait` 默认 20/30/40s，光等命令可见就用掉 32s，必然误报"未见结果"。
+
+**本轮据此做的适配（都不需要重新部署 Worker）**
+- `tools/muse_ctl.py` 新增 `DEFAULT_WAIT = 120`，`status` / `program` / `act` / `raw` 四个子命令统一；超时提示补上"中继 KV 传播较慢"。
+- `relay_e2e_check.mjs` 的 poll 改按手机 4s 轮询口径最多 16 轮（覆盖 60s 上限）并记录第几轮取到；结果读取容忍 20s 传播；末步 pending 只作延迟观测，不把传播延迟误判为链路断裂。
+- CI 新增 `relay-e2e` job，每次 push 从真实 Worker 跑一遍，结论落 annotations。
+
+**已知风险与后续优化（需下次重新部署 Worker 才能生效，本轮不动线上代码）**：`MUSE_CMD_TTL=60` 对 32s 实测传播余量偏小，建议提到 300；根治延迟要换 Durable Object 强一致队列（RekanBridge 就是这么做的）或单键队列索引替代 `list`。当前端侧 `CommandDedup` 仍保证动作 at-most-once，重投安全。
+
+**现在可以真跑的链路**：手机「我的 → Muse 控制会话 → 打开控制会话」→ register → 守护方 `./tools/muse_ctl.py pair "AM1.<device_id>.<token>" --relay https://anshou-relay.1934074843.workers.dev` → `act tap '{"x":540,"y":1200}'` → 手机 4s 轮询取密文 → 执行 → 结果密文回队列 → CLI 打印。**下发到执行可能有半分钟级延迟**，属线上 KV 特性，不是命令丢了。
+
 ## 6. 使用与验收
 
 ```bash
