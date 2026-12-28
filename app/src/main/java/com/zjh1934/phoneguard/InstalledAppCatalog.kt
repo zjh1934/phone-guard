@@ -83,6 +83,8 @@ object InstalledAppCatalog {
         return entries.filter { entry ->
             if (GuardEngine.isNeverIntercept(context, entry.pkg)) return@filter false
             if (entry.pkg in excluded) return@filter false
+            // R27：用户在应用详情页显式放行的包，刷新清单后不再被自动识别算回娱乐类
+            if (entry.pkg in EntertainmentApps.explicitAllowed(context)) return@filter false
             if (entry.pkg in EntertainmentApps.BUILT_IN) return@filter true
             val text = (entry.pkg + " " + entry.label).lowercase(Locale.ROOT)
             if (EXCLUDE_KEYWORDS.any { text.contains(it) }) return@filter false

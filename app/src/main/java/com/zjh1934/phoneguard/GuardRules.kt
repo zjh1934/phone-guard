@@ -26,6 +26,8 @@ object GuardRules {
     private const val KEY_FOCUS_END = "focus_end_hour"
     private const val KEY_ENABLED = "intercept_enabled"
     private const val KEY_SOURCE = "source"
+    /** R27：覆盖安装时把旧版默认打开的开关一次性收回，绝不静默保留"装上就全锁"的旧状态 */
+    private const val KEY_MIGRATED = "r27_default_off_migrated"
 
     const val DEFAULT_LIMIT_MINUTES = 60L
     const val DEFAULT_FOCUS_START = 22
@@ -61,13 +63,30 @@ object GuardRules {
 
     fun read(context: Context): State {
         val p = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        if (!p.getBoolean(KEY_MIGRATED, false)) {
+            // R27 成品止血：旧版 interceptEnabled 默认 true，配合自动识别的宽泛名单与 60 分钟阈值，
+            // 会出现"装上安守、娱乐应用立刻全打不开"。覆盖安装后统一收回为关，且只做一次，
+            // 之后用户/守护方指令显式开启的状态不再被覆盖。
+            p.edit().putBoolean(KEY_ENABLED, false).putBoolean(KEY_MIGRATED, true).apply()
+            LocalLog.write(context, LocalLog.Layer.GUARD, "规则：拦截总开关已按新默认收回为关（只统计不拦），需显式开启才会拦")
+        }
         return State(
             mode = p.getString(KEY_MODE, MODE_DAILY) ?: MODE_DAILY,
             dailyLimitMinutes = p.getLong(KEY_LIMIT, DEFAULT_LIMIT_MINUTES),
             focusStartHour = p.getInt(KEY_FOCUS_START, DEFAULT_FOCUS_START),
             focusEndHour = p.getInt(KEY_FOCUS_END, DEFAULT_FOCUS_END),
-            interceptEnabled = p.getBoolean(KEY_ENABLED, true),
+            interceptEnabled = p.getBoolean(KEY_ENABLED, false),
             source = p.getString(KEY_SOURCE, "local") ?: "local",
+        )
+    }
+
+    /** 界面上的一键总开关：开/关都走同一份状态并写守护日志，不绕过规则层 */
+    fun setInterceptEnabled(context: Context, enabled: Boolean) {
+        save(context, read(context).copy(interceptEnabled = enabled))
+        LocalLog.write(
+            context, LocalLog.Layer.GUARD,
+            if (enabled) "规则：拦截总开关已显式开启（名单 / 阈值 / 专注时段 / 豁免仍全部生效）"
+            else "规则：拦截总开关已关闭，安守只统计不拦，任何应用都能正常打开",
         )
     }
 

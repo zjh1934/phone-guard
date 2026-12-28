@@ -336,6 +336,11 @@ class GuardAccessibilityService : AccessibilityService() {
         if (event == null || event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg.isEmpty()) return
+        // R27 成品硬闸：安守自己（含拦截页、权限页、主界面）永远不进拦截判定，
+        // 杜绝"打开安守反而冒出拦截页 / 把自己的界面拦掉"。
+        if (pkg == packageName) return
+        // 拦截总开关默认关闭：关着的时候连名单与时长都不查，零副作用、零耗电、零误伤。
+        if (!GuardRules.read(this).interceptEnabled) return
         lastPackage = pkg // R21：事件驱动缓存，控制面守卫的 pkg 来源
         val now = System.currentTimeMillis()
         // 节流只针对「已命中的同一包名」；非命中事件不得占用节流窗口（旧写法会让命中事件被挡掉）

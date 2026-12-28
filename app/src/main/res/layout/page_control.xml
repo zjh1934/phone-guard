@@ -58,6 +58,46 @@
             android:textSize="@dimen/text_caption" />
     </LinearLayout>
 
+    <!-- R27 成品：拦截总开关与名单口径摆到台面上，默认关、随时可关，不让人"一开安守就全锁" -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
+        android:background="@drawable/bg_card"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:padding="@dimen/card_padding">
+
+        <Button
+            android:id="@+id/controlInterceptSwitch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_small_button"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp"
+            android:stateListAnimator="@null"
+            android:textColor="@color/tab_text_selected"
+            android:textSize="@dimen/text_secondary" />
+
+        <TextView
+            android:id="@+id/controlScopeNote"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:textColor="@color/text_caption"
+            android:textSize="@dimen/text_caption" />
+
+        <TextView
+            android:id="@+id/controlScopeSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/row_padding"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_caption" />
+    </LinearLayout>
+
     <!-- 宫格白卡：已装应用真抓（图标 / 名称 / 今日时长），只读，点格子进应用详情页 -->
     <LinearLayout
         android:layout_width="match_parent"

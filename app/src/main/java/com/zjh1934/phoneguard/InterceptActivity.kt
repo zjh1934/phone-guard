@@ -250,6 +250,13 @@ class InterceptActivity : AppCompatActivity() {
         )
     }
 
+    /** R27：用户一离开（按 Home、返回、切去安守）就关掉拦截页。
+     * 旧版拦截页留在任务栈，之后打开安守会先撞见它，体感成了"打开安守就弹拦截"。 */
+    override fun onStop() {
+        super.onStop()
+        finish()
+    }
+
     override fun onDestroy() {
         InterceptMedia.releasePlayer()
         runCatching { video?.stopPlayback() }

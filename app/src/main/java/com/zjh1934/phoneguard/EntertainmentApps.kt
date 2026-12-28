@@ -36,6 +36,8 @@ object EntertainmentApps {
 
     private const val PREF_NAME = "entertainment_apps"
     private const val KEY_SELECTED = "selected_packages"
+    /** R27：用户在应用详情页显式放行的包名；优先级高于内置表 / 自动识别 / 用户勾选，刷新不回弹 */
+    private const val KEY_ALLOWED = "explicit_allowed_packages"
 
     /** 用户勾选并持久化的包名 */
     fun selected(context: Context): Set<String> =
@@ -47,11 +49,35 @@ object EntertainmentApps {
             .edit().putStringSet(KEY_SELECTED, packages).apply()
     }
 
-    /** 默认管控口径：内置表 + 自动识别清单 + 用户补充调整，三者并集，无需用户先勾选 */
+    /** 用户显式放行名单（应用详情页「移出管控」写入） */
+    fun explicitAllowed(context: Context): Set<String> =
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getStringSet(KEY_ALLOWED, emptySet()) ?: emptySet()
+
+    /** R27：一键放行/收回。放行同时进自动识别排除通道，刷新清单后不会又被算回娱乐类 */
+    fun setExplicitAllowed(context: Context, pkg: String, allowed: Boolean) {
+        val p = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+        val next = explicitAllowed(context).toMutableSet()
+        if (allowed) next.add(pkg) else next.remove(pkg)
+        p.edit().putStringSet(KEY_ALLOWED, next).apply()
+        if (allowed) InstalledAppCatalog.addExclusion(context, pkg)
+    }
+
+    /** 这个包为什么被管控：内置表 / 自动识别 / 我加的 / 已放行 / 未管控 */
+    fun sourceOf(context: Context, pkg: String): String = when {
+        pkg in explicitAllowed(context) -> "已放行"
+        pkg in selected(context) -> "我加的"
+        pkg in BUILT_IN -> "内置表"
+        pkg in InstalledAppCatalog.cached(context) -> "自动识别"
+        else -> "未管控"
+    }
+
+    /** 默认管控口径：内置表 + 自动识别清单 + 用户补充调整，三者并集；显式放行最后兜底 */
     fun effective(context: Context): Set<String> =
         BUILT_IN.toMutableSet().apply {
             addAll(InstalledAppCatalog.cached(context))
             addAll(selected(context))
+            removeAll(explicitAllowed(context))
         }
 
     data class Installed(val pkg: String, val label: String)

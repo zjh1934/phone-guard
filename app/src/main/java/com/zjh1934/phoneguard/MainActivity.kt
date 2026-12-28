@@ -73,6 +73,7 @@ class MainActivity : AppCompatActivity() {
         setupNavigation()
         setupMainAction()
         setupControlChips()
+        setupInterceptSwitch()
         setupMineRows()
 
         val swipe = findViewById<SwipeRefreshLayout>(R.id.swipeRefresh)
@@ -109,6 +110,7 @@ class MainActivity : AppCompatActivity() {
         loadGridDataAsync() // 节流后台备数据：仅首次 / 超过 10 分钟 / 下拉刷新才重扫，不堵首帧
         refresh() // 从系统设置页返回后自动复检
         bindGrid() // 名单被热更新改过时只重绑可见格，不重建 View 树
+        refreshInterceptSwitch() // R27：从详情页/指令通道改了开关，回来立刻显示真状态
         renderInstructionList()
         refreshTodayUsage()
         updateVaultRow()
@@ -439,6 +441,37 @@ class MainActivity : AppCompatActivity() {
         select(0)
     }
 
+    /**
+     * R27 成品：拦截总开关与名单口径上台面。
+     * 默认关 → 打开安守绝不锁任何应用；显式开启后仍受名单/阈值/专注时段/豁免/解锁审批约束；
+     * 再点一次立即全放开，这就是"没有退出路径的拦截不许上线"的退出路径。
+     */
+    private fun setupInterceptSwitch() {
+        findViewById<Button>(R.id.controlInterceptSwitch).setOnClickListener {
+            Haptic.tap(this)
+            GuardRules.setInterceptEnabled(this, !GuardRules.read(this).interceptEnabled)
+            refreshInterceptSwitch()
+            bindGrid()
+        }
+        refreshInterceptSwitch()
+    }
+
+    private fun refreshInterceptSwitch() {
+        val on = GuardRules.read(this).interceptEnabled
+        findViewById<Button>(R.id.controlInterceptSwitch).text =
+            getString(if (on) R.string.control_switch_on else R.string.control_switch_off)
+        findViewById<TextView>(R.id.controlScopeNote).text =
+            getString(if (on) R.string.control_scope_note_on else R.string.control_scope_note_off)
+        findViewById<TextView>(R.id.controlScopeSummary).text = getString(
+            R.string.control_scope_summary,
+            EntertainmentApps.effective(this).size,
+            EntertainmentApps.BUILT_IN.size,
+            InstalledAppCatalog.cached(this).size,
+            EntertainmentApps.selected(this).size,
+            EntertainmentApps.explicitAllowed(this).size,
+        )
+    }
+
     /** 我的页两组四行：点击进入独立二级页（带返回），不用底部弹出卡片；运维功能保留在代码与自动流程里，只删界面入口 */
     private fun setupMineRows() {
         val version = "v${BuildConfig.VERSION_NAME}"
@@ -709,6 +742,10 @@ class MainActivity : AppCompatActivity() {
                 ctx.getString(R.string.control_usage_value, mins)
             }
             holder.usage.setTextColor(ctx.getColor(if (blocked) R.color.status_error else R.color.text_caption))
+            // R27：来源上台面，受管/放行/未管控一眼可辨
+            val src = EntertainmentApps.sourceOf(ctx, e.pkg)
+            holder.source.text = if (src == "未管控") "" else src
+            holder.source.visibility = if (src == "未管控") View.GONE else View.VISIBLE
             holder.root.setOnClickListener { onClick(e) }
         }
 
@@ -719,6 +756,7 @@ class MainActivity : AppCompatActivity() {
             val badge: TextView = view.findViewById(R.id.cellLockBadge)
             val label: TextView = view.findViewById(R.id.cellLabel)
             val usage: TextView = view.findViewById(R.id.cellUsage)
+            val source: TextView = view.findViewById(R.id.cellSource)
         }
     }
 

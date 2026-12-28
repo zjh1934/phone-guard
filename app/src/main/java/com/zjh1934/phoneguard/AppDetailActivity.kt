@@ -5,8 +5,10 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import java.io.File
 import java.util.Calendar
@@ -61,6 +63,37 @@ class AppDetailActivity : AppCompatActivity() {
             getString(R.string.app_detail_blocks, count)
         findViewById<TextView>(R.id.appDetailLastBlock).text =
             getString(R.string.app_detail_last_block, last ?: getString(R.string.app_detail_none))
+
+        // R27 成品：来源说清楚、放行改得动。放行优先于内置表/自动识别/我加的，且刷新清单不回弹。
+        val source = findViewById<TextView>(R.id.appDetailSource)
+        val toggle = findViewById<Button>(R.id.appDetailToggle)
+        fun renderScope() {
+            val allowed = pkg in EntertainmentApps.explicitAllowed(this)
+            source.text = getString(R.string.app_detail_source, EntertainmentApps.sourceOf(this, pkg))
+            toggle.text = getString(
+                if (allowed) R.string.app_detail_btn_add else R.string.app_detail_btn_remove,
+            )
+        }
+        renderScope()
+        if (!never) {
+            toggle.setOnClickListener {
+                Haptic.tap(this)
+                val allowed = pkg in EntertainmentApps.explicitAllowed(this)
+                EntertainmentApps.setExplicitAllowed(this, pkg, !allowed)
+                LocalLog.write(
+                    this, LocalLog.Layer.GUARD,
+                    "应用详情：${if (allowed) "收回放行" else "移出管控"} $pkg（来源 ${EntertainmentApps.sourceOf(this, pkg)}）",
+                )
+                Toast.makeText(
+                    this,
+                    getString(if (allowed) R.string.app_detail_changed_back else R.string.app_detail_changed_free),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                renderScope()
+            }
+        } else {
+            toggle.visibility = android.view.View.GONE
+        }
     }
 }
 

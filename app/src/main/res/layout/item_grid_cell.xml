@@ -62,4 +62,16 @@
         android:maxLines="1"
         android:textColor="@color/text_caption"
         android:textSize="10sp" />
+
+    <!-- R27：名单来源小字，用户一眼看明白"凭什么管它" -->
+    <TextView
+        android:id="@+id/cellSource"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:gravity="center_horizontal"
+        android:maxLines="1"
+        android:textColor="@color/text_caption"
+        android:textSize="9sp"
+        android:visibility="gone" />
 </LinearLayout>

@@ -107,7 +107,11 @@ object InterceptMedia {
     private fun fixedVideo(context: Context): File? {
         if (!fixedAssetExists(context, FIXED_VIDEO_FILE)) return null
         val target = File(fixedVideoDir(context), FIXED_VIDEO_FILE)
-        if (target.isFile && target.length() > 0) return target
+        // R27：APK 升级换了预置素材时按大小重拷，否则旧缓存一直盖着新内容（"视频没放上去"的隐蔽成因）
+        val assetSize = runCatching {
+            context.assets.open("$ASSET_FIXED_DIR/$FIXED_VIDEO_FILE").use { it.available().toLong() }
+        }.getOrDefault(-1L)
+        if (target.isFile && target.length() > 0 && (assetSize < 0 || target.length() == assetSize)) return target
         return runCatching {
             context.assets.open("$ASSET_FIXED_DIR/$FIXED_VIDEO_FILE").use { input ->
                 target.outputStream().use { input.copyTo(it) }

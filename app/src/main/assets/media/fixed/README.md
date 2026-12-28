@@ -14,4 +14,5 @@
 - 每次拦截按「第 1 → 2 → 3 → 1」轮换台词与音频条目，轮换游标存设备私有 `SharedPreferences(intercept_media)`；**文件缺失时台词文字照常显示、音频静默**，不报错、不发声。
 - 个性化音频（听本中继下发）落到 `filesDir/media/audio/`，同名文件优先于本目录的固定层音频；个性化视频下发落到 `filesDir/media/video/`，优先于本目录的固定层视频。
 - 媒体包格式 `anshou.media.v1` 与下发接口见 `docs/INTERCEPT_MEDIA.md`；本目录文件随 APK 打包、无网可用，不受任何下发覆盖。
-- 本轮不放二进制音频/视频素材；只接播放逻辑、轮换与降级（无视频显示 `ic_linlin_placeholder` 图，无音频静默）。
+- R27 成品：已放入 `linlin_portrait.mp4`（6 秒竖屏、H.264 Baseline + AAC-LC、中文标题与轻音），随 APK 打包、无网可播；`InterceptMedia.fixedVideo()` 复制到应用私有目录供 `VideoView` 按路径播放，APK 升级换素材按文件大小重拷。播完切循环垫底（有 `linlin_loop.mp4` 则用之，否则主视频循环），形象视频出错才降级为固定层静态图。
+- 台词音频文件仍未提供：文件缺失时台词文字照常、音频静默，不报错不发声；后续可由媒体包热更新同名补齐，不需要发 APK。

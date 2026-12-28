@@ -106,6 +106,18 @@
     <string name="control_group_title">管控设置</string>
     <string name="control_group_subtitle">内置表 + 自动识别（游戏/视频/社交娱乐）默认管控，这里只作补充调整</string>
 
+    <!-- R27 成品：拦截总开关与名单口径 -->
+    <string name="control_switch_off">拦截总开关：关 · 点这里开启</string>
+    <string name="control_switch_on">拦截总开关：开 · 点这里立刻全放开</string>
+    <string name="control_scope_note_off">默认不拦：打开安守不会让任何应用打不开。开启后，也只在你打开受管娱乐应用、且达到阈值或进入专注时段时才拦；随时可以再点一次关掉。</string>
+    <string name="control_scope_note_on">拦截已开：只在你打开受管应用那一刻拦，安守自己、桌面、系统应用永远不拦。口令匣、解锁审批、放行名单都能立刻放得开；再点一次上面的按钮即全部放开。</string>
+    <string name="control_scope_summary">目前受管 %1$d 项 · 内置表 %2$d 项 · 自动识别 %3$d 项 · 我加的 %4$d 项 · 已放行 %5$d 项。点任意应用可看来源并单独放行。</string>
+    <string name="app_detail_source">名单来源：%1$s</string>
+    <string name="app_detail_btn_remove">移出管控（这个应用以后不拦）</string>
+    <string name="app_detail_btn_add">收回放行（回到默认管控口径）</string>
+    <string name="app_detail_changed_free">已放行：这个应用以后都能正常打开</string>
+    <string name="app_detail_changed_back">已收回放行，按默认口径管控</string>
+
     <!-- 规则页：人话写清当前是否拦截、为什么 -->
     <string name="control_rules_state_on">当前：正在拦截娱乐应用</string>
     <string name="control_rules_state_off">当前：只统计不拦截</string>
