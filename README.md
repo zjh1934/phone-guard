@@ -3,6 +3,7 @@
 原生 Kotlin 守护 App（Shizuku + 无障碍 + UsageStats + 设备管理员）+ Cloudflare Workers 实时指令中继 + 邮件兜底 + ntfy 唤醒 + GitHub 私有仓状态归档。
 
 > 中文名：**安守**；包名 `com.zjh1934.phoneguard` 与英文仓名 `phone-guard` 不变。
+> **后续开发计划：`docs/后续开发计划书.md`**——哥哥定案：先止血与验收可信、名单判定透明、拦截与解锁电路闭合、拦截页媒体到位，再回到 Muse 远程控制；只定目标与红线，不规定实现方式。
 > 当前阶段：**R26 真机三修（元宝主开发）**——修掉确认弹窗 `@Synchronized`+`latch.await` 死锁（"点不动"真因）、轮询改自适应退避与熄屏退线程（"后台发烫"）、会话页加配对码/CLI 指令/自检结果一键复制，见 `docs/MUSE_CONTROL.md` §5.4 与 `STATUS.md`。
 > 上阶段：**R25 线上部署验证与链路闭合（元宝主开发）**——Muse 完成了 Worker 部署那步；新增真实线上端到端自检与 CI job 实测确认 `/muse/*` 已上线、注册→下发密文命令→轮询→结果回传全链路闭合，并修掉 Cloudflare KV 最终一致性（约 32s 传播）导致 CLI 默认等待过短的真问题。现在手机开会话 + CLI `pair`/`act` 即可让 Muse 操作手机，详见 `docs/MUSE_CONTROL.md` §5.3 与 `STATUS.md`。
 > 上阶段：**R24 链路打通与假按钮接通（元宝主开发）**——修掉 Muse 网络动作被无关签名密钥门槛静默跳过的断链根因，注册/链路自检/刷新都有可见回显，「我的 → 守护工具」9 个功能入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与 `server/worker/deploy.sh` 已备好，缺 `CLOUDFLARE_API_TOKEN`。详见 `docs/MUSE_CONTROL.md` §5.2 与 `STATUS.md`。
