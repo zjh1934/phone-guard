@@ -449,6 +449,20 @@ app/
 - **strings.xml**：补复制按钮、已复制/空内容/剪贴板不可用文案；`docs/MUSE_CONTROL.md` §5.4、RELEASE_NOTES、STATUS、README 同步。
 - **未改**：Worker 线上代码、CLI、契约自检与端侧执行面；本轮无需重新部署。
 
+## v0.1.38 结构变化（R27 成品：默认不误伤 / 名单可改 / 拦截页真视频 / 元宝主开发）
+
+- **GuardRules.kt**：`interceptEnabled` 默认 `false`，新增 `KEY_MIGRATED` 一次性迁移与 `setInterceptEnabled()`；`read()` 迁移时写守护日志。
+- **EntertainmentApps.kt**：新增 `KEY_ALLOWED` / `explicitAllowed()` / `setExplicitAllowed()` / `sourceOf()`；`effective()` 末尾 `removeAll(explicitAllowed)`，放行优先于内置表/自动识别/我加的。
+- **InstalledAppCatalog.kt**：`autoDetected()` 排除显式放行项，刷新不回弹。
+- **GuardAccessibilityService.kt**：事件层开关关闭短路 + `pkg == packageName` 硬闸。
+- **InterceptActivity.kt**：`onStop()` 离开即 finish，拦截页不留栈。
+- **InterceptMedia.kt**：`fixedVideo()` 按 asset 大小判断重拷，APK 升级换素材不再被私有目录旧缓存盖住。
+- **MainActivity.kt / page_control.xml**：管控页新增 `controlInterceptSwitch` / `controlScopeNote` / `controlScopeSummary` 与 `setupInterceptSwitch()` / `refreshInterceptSwitch()`（onResume 同步）；宫格 `GridAdapter` 绑定 `cellSource`。
+- **AppDetailActivity.kt / activity_app_detail.xml**：新增 `appDetailSource` / `appDetailToggle` 与来源渲染、单独放行切换（永不拦名单隐藏按钮）。
+- **item_grid_cell.xml**：新增 `cellSource` 小字。
+- **新增素材** `app/src/main/assets/media/fixed/linlin_portrait.mp4`；固定层 README 更新现状说明（台词音频仍缺、静默降级、媒体包可补齐）。
+- **未改**：Worker 线上代码、CLI、契约自检、Muse 执行面；无需重新部署 Worker。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。
