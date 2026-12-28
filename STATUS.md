@@ -1,7 +1,7 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，目标 v0.1.34（见「本轮 R23 交付」）。**
+当前阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
 上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
 上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
 上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
@@ -28,6 +28,13 @@
 
 - **CI**：`630ea06` 的 run 52179066729 / `Build debug APK` success（含 AIDL 构建特性、`muse_contract_test.mjs` 9 项断言）；本地静态检查 XML 良构、Python 语法、Kotlin 括号配平通过。
 - **未验证**：Worker `/muse/*` 端点部署、Shizuku 真机授权与特权命令执行、规则/名单改动后真机拦截效果、技能编译回放真机体感；按纪律不写数、如实留待跟哥哥联调。
+
+### 本轮 R23 发版真实结果
+
+- `f5e23a9` 触发 run **52195678102**：`Build debug APK`（161405453584）/ `Signed release APK + GitHub Release`（161405873155）/ `Emulator screenshots`（161406883516）**三 job 全 success**，四阶段进度注解齐全、无崩溃注解。
+- Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.34 ，APK https://github.com/zjh1934/phone-guard/releases/download/v0.1.34/phone-guard-v0.1.34.apk （3,499,841 字节，比 v0.1.33 大约 8.9KB，为 AIDL 特权通道与规则/技能命令代码）。
+- 五页截图两两哈希不同、已挂 Release 附件（status `d12b81f3…` / control `5e23d903…` / instructions `b8495825…` / mine `6f1ad13f…` / intercept `2d5db857…`）。
+- 下一步：Worker `/muse/*` 端点部署 + 真机端到端联调（直接跟哥哥对接），按 `docs/MUSE_CONTROL.md` §6 九项清单验；再视结果接 ML Kit OCR、模板样本库、WS/CBOR 双通道、binder recipes。
 
 ## 上轮 R22 交付（元宝主开发，2026-12-28）
 
