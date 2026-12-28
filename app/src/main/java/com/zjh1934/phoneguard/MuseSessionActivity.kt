@@ -29,8 +29,12 @@ class MuseSessionActivity : AppCompatActivity() {
                 LocalLog.write(this, LocalLog.Layer.GUARD, "Muse 控制会话：用户点了停止")
             } else {
                 MuseSession.start()
+                setResultText(getString(R.string.muse_registering))
                 Thread {
-                    MuseChannel.register(this@MuseSessionActivity)
+                    // R24：注册结果回显到页面，不再静默跳过；注册失败也照常开轮询，
+                    // 服务端稍后恢复时 4 秒一轮会自动接上，用户不必再点一次。
+                    val text = MuseChannel.register(this@MuseSessionActivity)
+                    runOnUiThread { if (!isFinishing && !isDestroyed) setResultText(text) }
                     MuseChannel.startLoop(this@MuseSessionActivity)
                 }.apply { isDaemon = true; name = "anshou-muse-register" }.start()
                 LocalLog.write(this, LocalLog.Layer.GUARD, "Muse 控制会话：用户主动开启")
@@ -59,6 +63,14 @@ class MuseSessionActivity : AppCompatActivity() {
                 val text = MuseChannel.register(this@MuseSessionActivity)
                 runOnUiThread { if (!isFinishing && !isDestroyed) setResultText(text) }
             }.apply { isDaemon = true }.start()
+        }
+        findViewById<View>(R.id.museProbe).setOnClickListener {
+            setResultText(getString(R.string.muse_probe_running))
+            Thread {
+                val text = MuseChannel.diagnose(this@MuseSessionActivity) + "\n\n" +
+                    MuseChannel.probe(this@MuseSessionActivity)
+                runOnUiThread { if (!isFinishing && !isDestroyed) setResultText(text) }
+            }.apply { isDaemon = true; name = "anshou-muse-probe" }.start()
         }
         MuseSession.addListener(stateListener)
         render()

@@ -335,4 +335,30 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- R24：守护工具——以前只有代码没有界面入口，点进去像"冻结页"；
+         这里给真实入口，行由 MainActivity.setupToolRows() 动态生成并逐个绑定 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/card_gap"
+        android:background="@drawable/bg_card"
+        android:elevation="2dp"
+        android:orientation="vertical"
+        android:padding="@dimen/card_padding">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/mine_tools_title"
+            android:textColor="@color/text_group"
+            android:textSize="@dimen/text_secondary"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/mineToolList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+    </LinearLayout>
+
 </LinearLayout>

@@ -475,6 +475,63 @@ class MainActivity : AppCompatActivity() {
         }
         updateVaultRow()
         updatePermissionRow()
+        setupToolRows()
+    }
+
+    /**
+     * R24：把以前只在代码里、界面没入口的守护功能接成真能点的行。
+     * 每行都进 SettingsDetailActivity 的对应动作页（带返回），动作实现早已存在，
+     * 只是用户从「我的」页根本进不去，看起来像"很多页面冻结、按钮是假的"。
+     */
+    private fun setupToolRows() {
+        val list = findViewById<LinearLayout>(R.id.mineToolList)
+        val tools = listOf(
+            Triple("通", R.string.mine_channel, SettingsDetailActivity.KEY_CHANNEL),
+            Triple("规", R.string.mine_rule_version, SettingsDetailActivity.KEY_RULE),
+            Triple("址", R.string.mine_channel_config, SettingsDetailActivity.KEY_CHANNEL_CONFIG),
+            Triple("更", R.string.mine_hot_update, SettingsDetailActivity.KEY_HOT_UPDATE),
+            Triple("令", R.string.mine_command_import, SettingsDetailActivity.KEY_COMMAND),
+            Triple("媒", R.string.mine_media_import, SettingsDetailActivity.KEY_MEDIA_IMPORT),
+            Triple("志", R.string.mine_log_export, SettingsDetailActivity.KEY_LOG),
+            Triple("传", R.string.mine_report, SettingsDetailActivity.KEY_REPORT),
+            Triple("查", R.string.mine_screenshot, SettingsDetailActivity.KEY_SCREENSHOT),
+        )
+        val dp = resources.displayMetrics.density
+        fun px(v: Float): Int = (v * dp).toInt()
+        tools.forEach { (icon, titleRes, key) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = px(12f) }
+                setOnClickListener { Haptic.tap(this@MainActivity); openSetting(key) }
+            }
+            row.addView(TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(px(36f), px(36f))
+                setBackgroundResource(R.drawable.bg_icon_block)
+                gravity = android.view.Gravity.CENTER
+                text = icon
+                setTextColor(getColor(R.color.tab_text_selected))
+                textSize = 13f
+            })
+            row.addView(TextView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { marginStart = px(10f) }
+                text = getString(titleRes)
+                setTextColor(getColor(R.color.text_primary))
+                textSize = 15f
+            })
+            row.addView(TextView(this).apply {
+                text = "›"
+                setTextColor(getColor(R.color.text_caption))
+                textSize = 17f
+            })
+            list.addView(row)
+        }
     }
 
     /** 我的页权限行副标题：直接读九项真实状态，覆盖安装后也不回显任何凭据 */

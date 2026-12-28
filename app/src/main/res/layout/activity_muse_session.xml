@@ -219,6 +219,23 @@
                     android:text="@string/muse_btn_register"
                     android:textColor="@color/tab_text_selected"
                     android:textSize="@dimen/text_caption" />
+
+                <Button
+                    android:id="@+id/museProbe"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_small_button"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="8dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/muse_btn_probe"
+                    android:textColor="@color/tab_text_selected"
+                    android:textSize="@dimen/text_caption" />
             </LinearLayout>
 
             <TextView

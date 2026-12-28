@@ -43,7 +43,7 @@ class SettingsDetailActivity : AppCompatActivity() {
     }
 
     private enum class Kind {
-        INFO, PASSCODE, CHANNEL_CONFIG,
+        INFO, PASSCODE, CHANNEL_CONFIG, ACTION_DIAGNOSE,
         ACTION_LOG, ACTION_REPORT, ACTION_COMMAND, ACTION_SCREENSHOT, ACTION_TEST,
         ACTION_HOT_UPDATE, ACTION_MEDIA_IMPORT,
     }
@@ -83,17 +83,17 @@ class SettingsDetailActivity : AppCompatActivity() {
     private fun specOf(key: String): Spec = when (key) {
         KEY_CHANNEL -> Spec(
             getString(R.string.mine_channel), getString(R.string.info_channel_body), "通",
-            Kind.INFO, null,
+            Kind.ACTION_DIAGNOSE, getString(R.string.detail_action_diagnose),
         )
         KEY_RULE -> Spec(
             getString(R.string.mine_rule_version),
             getString(R.string.info_rule_body) + "\n\n" + HotUpdate.status(this), "规",
-            Kind.INFO, null,
+            Kind.INFO, getString(R.string.detail_action_refresh),
         )
         KEY_ABOUT -> Spec(
             getString(R.string.mine_about),
             getString(R.string.info_about_body, "v${BuildConfig.VERSION_NAME}"), "我",
-            Kind.INFO, null,
+            Kind.INFO, getString(R.string.detail_action_refresh),
         )
         KEY_LOG -> Spec(
             getString(R.string.mine_log_export), getString(R.string.detail_log_body), "志",
@@ -135,7 +135,7 @@ class SettingsDetailActivity : AppCompatActivity() {
         )
         else -> Spec(
             getString(R.string.mine_channel), getString(R.string.info_channel_body), "通",
-            Kind.INFO, null,
+            Kind.INFO, getString(R.string.detail_action_refresh),
         )
     }
 
@@ -253,7 +253,24 @@ class SettingsDetailActivity : AppCompatActivity() {
                     }
                 }.start()
             }
-            Kind.INFO -> Unit
+            Kind.ACTION_DIAGNOSE -> {
+                showResult(getString(R.string.muse_probe_running))
+                val local = ChannelConfig.status(this) + "\n\n" + MuseChannel.diagnose(this)
+                Thread {
+                    val text = local + "\n\n" + MuseChannel.probe(this)
+                    runOnUiThread { if (!isFinishing && !isDestroyed) showResult(text) }
+                }.apply { isDaemon = true; name = "anshou-diagnose" }.start()
+            }
+            Kind.INFO -> {
+                // 刷新：重新取一次真值（规则版本 / 关于页都有可点反馈，不再是冻结页）
+                val s = current ?: return
+                findViewById<TextView>(R.id.detailBody).text = when (s.title) {
+                    getString(R.string.mine_rule_version) ->
+                        getString(R.string.info_rule_body) + "\n\n" + HotUpdate.status(this)
+                    else -> s.body
+                }
+                showResult(getString(R.string.detail_refreshed))
+            }
         }
     }
 

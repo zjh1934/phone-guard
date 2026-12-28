@@ -140,6 +140,7 @@
 
     <!-- 我的页 -->
     <string name="mine_group_title">设置与信息</string>
+    <string name="mine_tools_title">守护工具</string>
     <string name="mine_channel">通道状态</string>
     <string name="mine_channel_value">通道未连接</string>
     <string name="mine_rule_version">规则包版本</string>
@@ -401,6 +402,11 @@
     <string name="muse_btn_register">注册到中继</string>
     <string name="muse_code_regen_done">已换配对码，旧码立刻失效，会话已结束</string>
     <string name="muse_registering">正在注册…</string>
+    <string name="muse_btn_probe">链路自检</string>
+    <string name="muse_probe_running">正在逐项检查链路…</string>
+    <string name="detail_action_diagnose">链路自检</string>
+    <string name="detail_action_refresh">刷新</string>
+    <string name="detail_refreshed">已刷新</string>
     <string name="muse_audit_title">最近几步</string>
     <string name="muse_audit_empty">还没有控制记录</string>
     <string name="muse_footer">这页只管开关与审计；命令面已开放，硬阻断、去重与手机确认仍由端上把关。</string>

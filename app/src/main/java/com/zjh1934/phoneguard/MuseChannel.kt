@@ -87,6 +87,35 @@ object MuseChannel {
 
     private fun base(ctx: Context): String = ChannelConfig.url(ctx).trimEnd('/')
 
+    /**
+     * R24：Muse 通道的就绪判定**独立于** ChannelConfig.configured()。
+     * Muse 鉴权靠配对码派生的 verifier（HMAC），根本不需要 UPLOAD_SIGN_KEY；
+     * 之前所有 Muse 网络动作都误用 configured()，而 CI 未注入该密钥 → register/poll/result
+     * 全部被静默跳过，「注册到中继」点了没反应、会话开着也收不到命令——链路断在这。
+     */
+    fun ready(ctx: Context): Boolean = base(ctx).startsWith("https://")
+
+    /** 供页面显示的人话诊断：地址、鉴权方式、会话/轮询状态 */
+    fun diagnose(ctx: Context): String {
+        val (id, _) = MusePairing.getOrCreate(ctx)
+        val (on, locked) = try {
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+            val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            (pm?.isInteractive ?: true) to (km?.isKeyguardLocked ?: false)
+        } catch (e: Exception) { true to false }
+        return buildString {
+            append("中继：").append(if (ready(ctx)) "https 已就绪" else "地址非 https，未就绪").append('\n')
+            append("鉴权：配对码派生 verifier（不需要通道签名密钥）\n")
+            append("设备：").append(id).append('\n')
+            append("会话：").append(if (MuseSession.active) "进行中" else "未开启")
+            append(" · 轮询：").append(if (running) "运行中" else "已停").append('\n')
+            append("屏幕：").append(if (on && !locked) "亮屏未锁" else "熄屏/锁屏（不执行）").append('\n')
+            append("无障碍：").append(if (GuardAccessibilityService.isAlive()) "已连接" else "未连接").append('\n')
+            append("特权通道：").append(MusePrivileged.state(ctx).name)
+            append(" · 开关：").append(if (MuseShellSwitch.enabled(ctx)) "开" else "关")
+        }
+    }
+
     private fun authHeaders(ctx: Context, deviceId: String): Map<String, String> {
         val ts = (System.currentTimeMillis() / 1000L).toString()
         val v = MusePairing.verifier(ctx)
@@ -117,9 +146,25 @@ object MuseChannel {
         return code to text
     }
 
+    /** R24：真实探测中继是否通、/muse/* 是否已部署，给页面一个看得见的结论 */
+    fun probe(ctx: Context): String {
+        if (!ready(ctx)) return "中继地址非 https，无法探测"
+        val (id, _) = MusePairing.getOrCreate(ctx)
+        val url = base(ctx) + "/muse/status?device_id=" + URLEncoder.encode(id, "UTF-8")
+        return runCatching {
+            val (code, text) = http("GET", url, authHeaders(ctx, id), null)
+            when (code) {
+                in 200..299 -> "中继可达（HTTP $code），/muse/status 已部署：$text"
+                404 -> "中继可达但 /muse/* 未部署（HTTP 404）——需在服务端部署 server/worker/src/index.js"
+                403 -> "中继拒绝（HTTP 403）：$text"
+                else -> "中继返回 HTTP $code：$text"
+            }
+        }.getOrElse { "中继不可达：${it.javaClass.simpleName} ${it.message.orEmpty()}" }
+    }
+
     /** 手机把 verifier 注册给中继；token 本身不出设备，verifier 不能解密任何密文 */
     fun register(ctx: Context): String {
-        if (!ChannelConfig.configured(ctx)) return "通道未就绪，跳过注册（不降级为明文）"
+        if (!ready(ctx)) return "Muse 中继地址非 https，跳过注册（不降级为明文）"
         val (id, _) = MusePairing.getOrCreate(ctx)
         val body = JSONObject()
             .put("device_id", id)
@@ -135,7 +180,7 @@ object MuseChannel {
 
     /** 单轮拉取：最多处理一条命令；没有命令返回 false */
     fun pollOnce(ctx: Context): Boolean {
-        if (!ChannelConfig.configured(ctx) || !MuseSession.active) return false
+        if (!ready(ctx) || !MuseSession.active) return false
         val (id, _) = MusePairing.getOrCreate(ctx)
         val url = base(ctx) + "/muse/poll?device_id=" + URLEncoder.encode(id, "UTF-8")
         val (code, text) = http("GET", url, authHeaders(ctx, id), null)
@@ -228,6 +273,7 @@ object MuseChannel {
     }
 
     private fun postResult(ctx: Context, cmdId: String, resultJson: String) {
+        if (!ready(ctx)) return
         val (id, _) = MusePairing.getOrCreate(ctx)
         val (iv, ct) = MuseCrypto.encrypt(MusePairing.encKey(ctx), resultJson.toByteArray(Charsets.UTF_8))
         val body = JSONObject()
