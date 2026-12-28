@@ -1,7 +1,7 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R25 线上部署验证与链路闭合（元宝主开发）：Muse 完成了 Worker 部署那步。新增真实线上端到端自检 + CI job 实测确认 `/muse/*` 已上线、注册/下发/轮询/结果回传全链路闭合；查出 Cloudflare KV 最终一致性（put→list 约 32s、delete 残留），修掉 CLI 默认等待过短会误报"未见结果"的真问题。目标 v0.1.36（见「本轮 R25 交付」）。**
+当前阶段：**R25 线上部署验证与链路闭合（元宝主开发）：Muse 完成了 Worker 部署那步。新增真实线上端到端自检 + CI job 实测确认 `/muse/*` 已上线、注册/下发/轮询/结果回传全链路闭合；查出 Cloudflare KV 最终一致性（put→list 约 32s、delete 残留），修掉 CLI 默认等待过短会误报"未见结果"的真问题。**v0.1.36 已发布：run 52201047986 五 job 全绿、`relay-e2e` 对真实线上 Worker 全链路通过、Release 与五页截图齐全**（见下方发版结果）。**
 上阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。**v0.1.35 已发布：run 52198177958 四 job 全绿、Release 与五页截图齐全**（见下方发版结果）。**
 上上阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
 上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
@@ -27,8 +27,15 @@
 
 ### 验证到哪层、下一步
 
-- CI 真实线上 e2e 已跑到 8 项断言全部通过；`Build debug APK` success（含 Muse 契约 9 项自检）；`relay-e2e` 末步在改完观测口径后待本版 CI 复跑确认。
+- 本版 CI 复跑确认：`relay-e2e` **success**，8 项断言全过（第 8 轮约 28s 取到密文命令；末步 `NOTE pending_cmds=1` 属 KV delete 传播，按最终一致性口径不判失败）；`Build debug APK` success（含 Muse 契约 9 项自检）。
 - **下一步**：装 v0.1.36 真机按 `docs/MUSE_CONTROL.md` §6 联调（会话 → CLI pair → act → 手机真动手 → 结果回传），重点体感"半分钟级延迟"能否接受；若不可接受，给 `CLOUDFLARE_API_TOKEN` 后把队列换成 Durable Object 强一致实现并重新部署。
+
+### 本轮 R25 发版真实结果
+
+- `b17e22e` 触发 run **52201047986**：`Deploy Muse relay endpoints` / `Build debug APK` / `Muse relay end-to-end check` / `Signed release APK + GitHub Release` / `Emulator screenshots` **五 job 全 success**。
+- Release https://github.com/zjh1934/phone-guard/releases/tag/v0.1.36 ，APK https://github.com/zjh1934/phone-guard/releases/download/v0.1.36/phone-guard-v0.1.36.apk （3,506,997 字节）。
+- 五页截图两两哈希不同、已挂 Release 附件（status `386d2a73…` / control `3b88b88d…` / instructions `42aae215…` / mine `3739f831…` / intercept `33c401be…`）。
+- 本轮端侧 Kotlin 未改，APK 体积与上版一致；变化在 CLI 等待口径、CI e2e job 与文档，所以**真机体验的改善来自"链路已上线 + CLI 不再误报超时"**，不是新界面。
 
 ## 上轮 R24 交付（元宝主开发，2026-12-28）
 
