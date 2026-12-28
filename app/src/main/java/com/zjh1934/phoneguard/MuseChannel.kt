@@ -146,7 +146,7 @@ object MuseChannel {
         return code to text
     }
 
-    /** R24：真实探测中继是否通、/muse/* 是否已部署，给页面一个看得见的结论 */
+    /** R24：真实探测中继是否通、muse 系列端点是否已部署，给页面一个看得见的结论 */
     fun probe(ctx: Context): String {
         if (!ready(ctx)) return "中继地址非 https，无法探测"
         val (id, _) = MusePairing.getOrCreate(ctx)
