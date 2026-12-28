@@ -357,3 +357,9 @@ jobs:
         run: |
           gh release upload "$VERSION" screenshots/*.png --repo "$GITHUB_REPOSITORY" --clobber
           gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
+
+      - name: Surface screenshot pixels for human review
+        # R27 红线：截图必须被人真的看过。把缩略图 base64 转成 annotations，
+        # 附件下载被网络策略挡住时，开发方仍可解码逐张打开核对画面内容。
+        if: always()
+        run: bash scripts/surface_screenshots.sh
