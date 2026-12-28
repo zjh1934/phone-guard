@@ -102,13 +102,23 @@ async function main() {
   if (r.status !== 200) { fail(`POST /muse/cmd → HTTP ${r.status}：${r.text.slice(0, 300)}`); return }
   ok(`POST /muse/cmd → 200，cmd_id=${CMD_ID}（请求体只有 iv/ct 密文）`)
 
-  // 4) 模拟手机轮询，用同一把 encKey 解开，证明端到端加密成立
-  r = await call('GET', `/muse/poll?device_id=${DEVICE_ID}`)
-  if (r.status !== 200 || !r.json?.cmd?.iv || !r.json?.cmd?.ct) {
-    fail(`GET /muse/poll → HTTP ${r.status}：${r.text.slice(0, 300)}`); return
+  // 4) 模拟手机轮询，用同一把 encKey 解开，证明端到端加密成立。
+  //    Cloudflare KV 是最终一致：put 之后 list 立刻读可能看不到新键（官方传播上限 60s）。
+  //    真实手机 MuseChannel 本来就是 4 秒一轮，这里按同口径重试并记录第几轮取到，
+  //    既验证链路，也量出线上 KV 的实际传播耗时。
+  const POLL_INTERVAL_MS = 4000
+  const MAX_ROUNDS = 16 // 64s，覆盖 KV 60s 传播上限
+  let polled = null
+  let round = 0
+  for (; round < MAX_ROUNDS; round++) {
+    r = await call('GET', `/muse/poll?device_id=${DEVICE_ID}`)
+    if (r.status === 200 && r.json?.cmd?.iv && r.json?.cmd?.ct) { polled = r.json.cmd; break }
+    if (r.status !== 200) break
+    await new Promise((res) => setTimeout(res, POLL_INTERVAL_MS))
   }
-  if (decrypt(r.json.cmd.iv, r.json.cmd.ct) !== plain) { fail('poll 密文解开与原文不一致'); return }
-  ok('GET /muse/poll → 取到密文命令，端侧同一 encKey 解开与原文一致')
+  if (!polled) { fail(`GET /muse/poll → ${round + 1} 轮（4s/轮）仍 cmd:null：${r.text.slice(0, 300)}`); return }
+  if (decrypt(polled.iv, polled.ct) !== plain) { fail('poll 密文解开与原文不一致'); return }
+  ok(`GET /muse/poll → 第 ${round + 1} 轮（约 ${round * 4}s）取到密文命令，端侧同一 encKey 解开与原文一致`)
 
   // 5) 同 cmd_id 重投应 dedup
   r = await call('POST', '/muse/cmd', { device_id: DEVICE_ID, cmd_id: CMD_ID, iv: enc.iv, ct: enc.ct })
@@ -122,10 +132,15 @@ async function main() {
   if (r.status !== 200) { fail(`POST /muse/result → HTTP ${r.status}：${r.text.slice(0, 300)}`); return }
   ok('POST /muse/result → 200，命令出队、结果密文暂存 120s')
 
-  // 7) 守护方 CLI 取结果并解密
-  r = await call('GET', `/muse/result?device_id=${DEVICE_ID}&cmd_id=${CMD_ID}`)
-  if (r.status !== 200 || !r.json?.result?.iv) { fail(`GET /muse/result → HTTP ${r.status}：${r.text.slice(0, 300)}`); return }
-  if (decrypt(r.json.result.iv, r.json.result.ct) !== resultPlain) { fail('结果密文解开与原文不一致'); return }
+  // 7) 守护方 CLI 取结果并解密（同样容忍 KV 传播延迟；CLI send_and_wait 默认等 30s）
+  let resultObj = null
+  for (let i = 0; i < 10; i++) {
+    r = await call('GET', `/muse/result?device_id=${DEVICE_ID}&cmd_id=${CMD_ID}`)
+    if (r.status === 200 && r.json?.result?.iv) { resultObj = r.json.result; break }
+    await new Promise((res) => setTimeout(res, 2000))
+  }
+  if (!resultObj) { fail(`GET /muse/result → 20s 内无结果：${r.text.slice(0, 300)}`); return }
+  if (decrypt(resultObj.iv, resultObj.ct) !== resultPlain) { fail('结果密文解开与原文不一致'); return }
   ok('GET /muse/result → 密文结果，CLI 解开与原文一致')
 
   // 8) 队列已清空
