@@ -423,6 +423,15 @@ app/
 - **R23 既有改动**：`MuseExecutor` 加 `rules_get/rules_set/apps_add/apps_remove`（复用 `GuardRules.applyCommand` + `EntertainmentApps.save`）、`skill_compile`（轨迹带原始参数后编成技能）、`stringList` 参数白名单，并把 `shell*` 六类接到 UserService；`MuseSession.kt` 的 `MuseGuard.isBlocked` 收窄为自保底线；`CommandDedup.DedupPolicy` 加瞬态码；`MuseSessionActivity` 加「特权命令」开关（`activity_muse_session.xml` 增 `museShellSwitch`）；`PermissionHub` 加 `Key.SHIZUKU` 与多候选 Intent，`PermissionHubActivity` 去 `resolveActivity` 门槛并接 Shizuku 授权框；`MainActivity` 修管控页滑动（下拉刷新只在状态页 + 宫格请求父链不拦截）。
 - **文档**：`docs/MUSE_CONTROL.md` §5.1 终极目标推进、§6 完整命令面与验收清单，`docs/RELEASE_NOTES.md` 本版正文，`README.md` 架构表与里程碑，`STATUS.md` 收工回填。
 
+## v0.1.35 结构变化（R24 链路打通 + 界面入口接通 / 元宝主开发）
+
+- **MuseChannel.kt**：新增 `ready(ctx)`（独立于 `ChannelConfig.configured()`，Muse 鉴权靠 verifier，不需 `UPLOAD_SIGN_KEY`）、`probe(ctx)`（真实 GET `/muse/status` 并区分已部署/404/403/不可达）、`diagnose(ctx)`（人话链路状态）；`register` / `pollOnce` / `postResult` 三处门槛全部改用 `ready`。
+- **MuseSessionActivity.kt / activity_muse_session.xml**：新增 `museProbe` 按钮与监听；开会话时注册结果回显 `museResult`，注册失败仍启轮询。
+- **MainActivity.kt / page_mine.xml**：新增 `mineToolList` 容器与 `setupToolRows()`，动态生成 9 行「守护工具」并逐行 `setOnClickListener` → `SettingsDetailActivity` 对应 KEY。
+- **SettingsDetailActivity.kt**：新增 `Kind.ACTION_DIAGNOSE`（`ChannelConfig.status` + `MuseChannel.diagnose/probe`），`KEY_CHANNEL` 改诊断页；INFO 项加「刷新」动作并有结果回显。
+- **部署工件**：新增 `server/worker/deploy.sh`；`.github/workflows/android-ci.yml` 新增 `deploy-worker` job（Secrets 有 `CLOUDFLARE_API_TOKEN` 时自动部署 `/muse/*`，无 token 时 step 跳过、不影响出包）。
+- **文档**：`docs/MUSE_CONTROL.md` §5.2、`docs/RELEASE_NOTES.md` 本版正文、`STATUS.md`、`README.md`。
+
 ## 后续结构预留（尚未建立，建立时更新本文件）
 
 `core/signing`、`core/rules`、`guard/shizuku`、`guard/accessibility`、`guard/usagestats`、`guard/deviceadmin`、`relay/workers`、`fallback/mail`、`wake/ntfy`、`archive/github`、`docs/adr/`。

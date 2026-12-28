@@ -1,14 +1,35 @@
 # STATUS · 工程状态
 
 更新时间：2026-12-27（Asia/Shanghai）
-当前阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
+当前阶段：**R24 链路打通与假按钮接通（元宝主开发）：哥哥反馈很多假按钮、Muse 控制手机链路与「注册到中继」没接通。已定位端侧断链根因（Muse 网络动作误用需未注入密钥的 `ChannelConfig.configured`）并修好，注册/自检/刷新全部有回显，「我的 → 守护工具」9 个入口接通；线上 Worker 的 `/muse/*` 部署是唯一剩余缺口，CI 部署 job 与一键脚本已备好，缺 `CLOUDFLARE_API_TOKEN`。目标 v0.1.35（见「本轮 R24 交付」）。**
+上上阶段：**R23 终极目标推进（元宝主开发，哥哥定案）：Muse 是伸在手机里动手的一只手——随便操控手机、随便拦截娱乐应用、写脚本执行自动化任务。本轮搬完 RekanBridge 剩余关键轮子：规则/名单控制命令、技能编译回放、Shizuku 特权 shell 通道（AIDL UserService），硬阻断收窄到自保底线；同时修真机两个卡点（管控页宫格滑不动、权限页授权跳不过去）。编译与契约自检 CI 已过，**v0.1.34 已发布：run 52195678102 三 job 全绿、Release 与五页截图齐全**（见「本轮 R23 发版真实结果」）。**
 上上阶段：**R22 Muse 开放操作面（元宝主开发，哥哥定案）：推翻 R21 自作主张的「9 个封闭原语」收紧，按 rootremon/RekanBridge（MIT）的 `Executor`/`Batch`/`SkillStore`/`OcrEngine`/`V3Logic` 语义把命令面开成真正的「操作手机」——点击/长按/滑动/输入/全局键/打开应用/屏幕树/截图/OCR/批次/技能回放，CLI 可直接 `act`。闸门（会话/密文/去重/硬阻断/确认/审计）保留；`shell*` 特权通道、ML Kit OCR、WS/CBOR 双通道如实列为下一轮。**v0.1.33 已发布：run 52175761728 三 job 全绿、Release 与五页截图齐全**（见「本轮 R22 发版真实结果」）。**
 上阶段：**R21 Muse 控制面已收口（元宝主开发）：从 rootremon/RekanBridge（MIT）扒可用轮子做「Muse 能按守卫程序控制这台手机」——配对码 + HKDF + AES-256-GCM 端到端密文、同一 Worker 的 `/muse/*` 加密队列、用户主动开的会话闸门、封闭原语程序 + 守卫 + 循环检测、at-most-once 去重、手机确认、无障碍自愈、守护方 CLI。启动期布局崩溃已定位并单点修复，最终可用版 v0.1.32 三 job 全绿、Release 与五页截图齐全（见「本轮 R21 交付与验证」与「最终发版真实结果」）**
 上一阶段：**R20 / v0.1.26 已发布**（设计还原预览稿 + 管控页卡顿根因修复，CI 三 job 全绿、Release 与五页截图齐全，详见「本轮发版与 CI」节上方的 R20 小节与 `docs/R20-DESIGN-DIFF.md` §3 回执）。
 上上阶段：**v0.2.2 已发布**（Release v0.1.25，CI #88 三 job 全绿）。哥哥真机反馈：首页与预览稿出入大、切管控页仍卡——总工两轮自研修复未达预期，哥哥定案代码主开发交回元宝，总工转备料/派单/验收。v0.2.1 白屏修复经真机验证已闭环。
 上一轮收工：**v0.2.1 白屏修复已发布并经哥哥真机验证打开不再白屏**（Release v0.1.24，CI #87 三 job 全绿）。哥哥真机新反馈两点，本轮 v0.2.2 修：①首页守护卡文案自相矛盾（guard_intercept_hint_on/off 前缀错绑 accessibilityReady 而非 decision.intercepting——「休息中」却说正在拦截时段）；已改绑真实决策。②切到管控页明显卡顿（宫格数百格每次渲染全量重建 View 树 + GONE 页首显集中测量布局）；已加 gridBuilt 复用：数据/筛选不变不重建。再往前：v0.2.0 热更新壳已发布（Release v0.1.23，CI #86 全绿；root-02 + 指令包 v2 + 通道接通 + Worker 写入面）；白屏根因与 v0.2.1 修复细节见 RELEASE_NOTES v0.2.1 条目。**另记哥哥反馈：真机首页与设计预览稿出入大、像早期版本——属设计还原专项，待哥哥拍板后单开一轮（不与本轮修复混发）。**
 
-## 本轮 R23 交付（元宝主开发，2026-12-28）
+## 本轮 R24 交付（元宝主开发，2026-12-28）
+
+### 哥哥反馈
+
+很多假按钮、点不动；Muse 控制手机的链路还没接通；「注册到中继」没接通；要求主要功能接上来、出下一个版本。
+
+### 做了什么
+
+- **断链根因**：`MuseChannel.register/pollOnce/postResult` 误用 `ChannelConfig.configured()`，该函数要求 `UPLOAD_SIGN_KEY`（CI 未注入），Muse 全部网络动作被静默跳过。新增 `ready(ctx)`（只认 https，鉴权靠 verifier）、`probe(ctx)`（真实探测 `/muse/status`，区分已部署/404/403/不可达）、`diagnose(ctx)`（人话链路状态）。
+- **会话页**：新增「链路自检」按钮；开会话时注册结果回显到页面，注册失败也照常开 4 秒轮询，服务端恢复后自动接上。
+- **守护工具入口**：「我的」页新增分组容器 + `MainActivity.setupToolRows()` 动态生成 9 行，逐行绑定进 `SettingsDetailActivity` 对应动作页；「通道状态」页改「链路自检」页，信息页加「刷新」，都有可见结果。
+- **服务端部署工件**：`server/worker/deploy.sh`（查/建 KV namespace、生成临时 wrangler 配置、wrangler deploy、自检端点非 404）；CI 新增 `deploy-worker` job（Secrets 有 `CLOUDFLARE_API_TOKEN` 就自动部署，无则跳过）。
+- **文档**：`docs/MUSE_CONTROL.md` §5.2、`docs/RELEASE_NOTES.md` 本版正文、README / CODEMAP / 本文件。
+
+### 验证到哪层、卡在哪
+
+- `30a39c9` 编译失败：注释里写 `/muse/*` 触发 Kotlin 嵌套注释，吞掉后续代码（表现为 register/startLoop/probe 全 unresolved）。`c6c003a` 改掉注释措辞后 run 52197885303 `Build debug APK` success（含 `muse_contract_test.mjs` 9 项断言）。
+- **卡点（唯一剩余）**：线上 `anshou-relay.1934074843.workers.dev` 仍是旧版 Worker，`/muse/*` 未部署；沙盒出口对该域名返回 403 `policy_default_denied`（网络策略拒绝，非 Worker 响应），无法从沙盒验证或部署。仓库 Secrets 只有 4 个签名相关项，无 `CLOUDFLARE_API_TOKEN`。**不猜不绕：没有 Cloudflare 凭据就不能声称链路已在真机闭环。**
+- **下一步**：把 `CLOUDFLARE_API_TOKEN`（Workers Scripts 编辑权限）加进仓库 Secrets 或本地跑 `deploy.sh`，CI/脚本自动部署 `/muse/*`；随后手机「打开控制会话」→ CLI `pair` → `act` 端到端联调，按 `docs/MUSE_CONTROL.md` §6 清单验。
+
+## 上轮 R23 交付（元宝主开发，2026-12-28）
 
 ### 哥哥定案与真机反馈
 

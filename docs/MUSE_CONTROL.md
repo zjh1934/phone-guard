@@ -113,6 +113,23 @@ R21 收口时把 RekanBridge 的执行面砍成 9 个封闭原语，是**主开�
 - Worker 的 `/muse/*` 服务端部署与端到端真机联调**直接跟哥哥对接**，不再等派单。
 - 指令包 v2、root-02 信任根、热更新三类包契约字段一个未改；R20 的 RecyclerView 宫格与白屏修复成果原样保留。
 
+## 5.2 R24 · 链路打通与假按钮接通（哥哥反馈：点不动、注册没接通）
+
+**端侧断链根因（已修）**：`MuseChannel` 的 `register` / `pollOnce` / `postResult` 全部误用 `ChannelConfig.configured()` 做门槛，而该函数要求构建注入 `UPLOAD_SIGN_KEY`；CI 上没有该密钥，于是**所有 Muse 网络动作被静默跳过**——点「注册到中继」只显示"通道未就绪"，会话开着也永远收不到命令。Muse 的鉴权靠配对码派生的 verifier（HMAC），与通道签名密钥毫无关系。现改为独立的 `ready(ctx)`（只认 https 地址），并补：
+
+- `probe(ctx)`：真实 GET `/muse/status`，明确区分「中继可达且端点已部署 / 404 未部署 / 403 拒绝 / 网络不可达」。
+- `diagnose(ctx)`：人话列出中继、鉴权方式、设备 ID、会话/轮询、屏幕、无障碍、特权通道状态。
+- 会话页新增「链路自检」按钮；点「打开控制会话」时注册结果**回显到页面**，不再静默；注册失败也照常开 4 秒轮询，服务端恢复后自动接上。
+- 「我的 → 守护工具」新增 9 个真实入口（通道状态 / 规则包版本 / 回传地址 / 热更新检查 / 导入指令包 / 导入媒体包 / 日志导出 / 回传导出 / 守护抽查），这些动作实现早已存在，以前界面没入口，看起来像"冻结页 / 假按钮"。
+- 「通道状态」页改为可点的「链路自检」页，其余信息页加「刷新」按钮。
+
+**服务端缺口（唯一剩余，需凭据）**：线上 `https://anshou-relay.1934074843.workers.dev` 仍是旧版 Worker，`/muse/*` 代码一直在仓库 `server/worker/src/index.js` 但没部署上线，所以真机注册与命令队列仍不通。沙盒出口对该域名返回 403 `policy_default_denied`（网络策略拒绝，非 Worker 响应），因此**无法从沙盒验证或部署**。已备好两条一键通路：
+
+1. `server/worker/deploy.sh`：给 `CLOUDFLARE_API_TOKEN` 即自动查/建 KV namespace、生成临时部署配置、`wrangler deploy`、自检 `/muse/status` 不再是 404。
+2. CI 新增 `deploy-worker` job：仓库 Secrets 里加同名 `CLOUDFLARE_API_TOKEN`，push 到 main 自动部署；没有 token 时 job 跳过，不影响出包。
+
+部署完成后链路即闭合：手机「打开控制会话」→ register → CLI `pair` → `act` 下发 → 4 秒轮询取密文 → 执行 → 结果密文回队列。App 的「回传地址」设置页可改中继基址，CLI `pair --relay` 可指定同一地址，不写死域名。
+
 ## 6. 使用与验收
 
 ```bash
