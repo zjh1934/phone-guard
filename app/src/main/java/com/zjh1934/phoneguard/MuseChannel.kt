@@ -80,6 +80,8 @@ object MuseChannel {
     private const val HEADER_AUTH = "X-Anshou-Muse-Auth"
     private const val HEADER_TS = "X-Anshou-Muse-Ts"
     private const val POLL_INTERVAL_MS = 4_000L
+    /** R26：无命令时的退避上限，覆盖线上 KV 约 30s 传播又不恒定高频唤醒 */
+    private const val POLL_MAX_INTERVAL_MS = 30_000L
     private const val TIMEOUT_MS = 10_000
 
     @Volatile private var running = false
@@ -195,21 +197,43 @@ object MuseChannel {
         return true
     }
 
-    /** 只在会话活跃期间轮询；会话结束立刻停线程，不常驻后台、不额外耗电 */
+    /**
+     * R26 省电修复（"后台发烫"）：旧版无条件 4 秒一次 HTTPS，且熄屏后线程不退，
+     * 会话开着就是恒定高频唤醒。线上 KV 传播实测 28–32s，4s 也快不了一个数量级。
+     * 现在：① 取到命令立刻回到 4s 快节奏（便于连续批次）；无命令按 4→8→15→30s 退避；
+     * ② 熄屏/锁屏立即结束会话并退出线程（与"熄屏即停"口径一致，不再靠命令层拒绝）；
+     * ③ A11yKeeper 自愈最多 60s 一次，不再每轮都跑。
+     */
+    private fun screenUsable(ctx: Context): Boolean = try {
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        (pm?.isInteractive ?: true) && (km?.isKeyguardLocked != true)
+    } catch (e: Exception) { true }
+
     fun startLoop(ctx: Context) {
         if (running) return
         val app = ctx.applicationContext
         running = true
         loopThread = Thread {
+            var interval = POLL_INTERVAL_MS
+            var lastA11yTick = 0L
+            var stopReason = "会话结束"
             while (running && MuseSession.active) {
-                A11yKeeper.tick(app, GuardAccessibilityService.isAlive(), true)
-                runCatching { pollOnce(app) }.onFailure {
-                    LocalLog.write(app, LocalLog.Layer.GUARD, "Muse 拉取异常已拦截：${it.javaClass.simpleName}")
+                if (!screenUsable(app)) { stopReason = "熄屏或锁屏"; break }
+                val now = SystemClock.elapsedRealtime()
+                if (now - lastA11yTick >= 60_000L) {
+                    A11yKeeper.tick(app, GuardAccessibilityService.isAlive(), true)
+                    lastA11yTick = now
                 }
-                SystemClock.sleep(POLL_INTERVAL_MS)
+                val got = runCatching { pollOnce(app) }.onFailure {
+                    LocalLog.write(app, LocalLog.Layer.GUARD, "Muse 拉取异常已拦截：${it.javaClass.simpleName}")
+                }.getOrDefault(false)
+                interval = if (got) POLL_INTERVAL_MS else minOf(interval * 2, POLL_MAX_INTERVAL_MS)
+                SystemClock.sleep(interval)
             }
             running = false
-            LocalLog.write(app, LocalLog.Layer.GUARD, "Muse 控制轮询已停止（会话结束）")
+            if (stopReason != "会话结束") MuseSession.stop("screen_off")
+            LocalLog.write(app, LocalLog.Layer.GUARD, "Muse 控制轮询已停止（$stopReason）· 末轮间隔 ${interval}ms")
         }.apply { isDaemon = true; name = "anshou-muse-poll" }
         loopThread?.start()
     }

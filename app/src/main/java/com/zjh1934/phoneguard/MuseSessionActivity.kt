@@ -1,9 +1,13 @@
 package com.zjh1934.phoneguard
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 
 /**
@@ -72,6 +76,19 @@ class MuseSessionActivity : AppCompatActivity() {
                 runOnUiThread { if (!isFinishing && !isDestroyed) setResultText(text) }
             }.apply { isDaemon = true; name = "anshou-muse-probe" }.start()
         }
+        // R26：配对码 / CLI 配对指令 / 自检结果一键复制。内容只进剪贴板，不进日志、不回显。
+        findViewById<View>(R.id.museCopyCode).setOnClickListener {
+            copyText(MusePairing.code(this))
+        }
+        findViewById<View>(R.id.museCopyCli).setOnClickListener {
+            copyText(cliPairCommand())
+        }
+        findViewById<View>(R.id.museCopyResult).setOnClickListener {
+            val text = findViewById<TextView>(R.id.museResult).text?.toString().orEmpty()
+            if (text.isBlank() || text == getString(R.string.muse_probe_running)) {
+                Toast.makeText(this, getString(R.string.muse_copy_empty), Toast.LENGTH_SHORT).show()
+            } else copyText(text)
+        }
         MuseSession.addListener(stateListener)
         render()
     }
@@ -83,6 +100,22 @@ class MuseSessionActivity : AppCompatActivity() {
 
     private fun setResultText(text: String) {
         findViewById<TextView>(R.id.museResult).text = text
+    }
+
+    /** CLI 配对指令：粘贴到守护方终端即可，relay 与端上当前通道地址一致，不写死域名 */
+    private fun cliPairCommand(): String {
+        val relay = ChannelConfig.url(this).trimEnd('/')
+        return "./tools/muse_ctl.py pair \"${MusePairing.code(this)}\" --relay $relay"
+    }
+
+    private fun copyText(text: String) {
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (cm == null) {
+            Toast.makeText(this, getString(R.string.muse_copy_failed), Toast.LENGTH_SHORT).show()
+            return
+        }
+        cm.setPrimaryClip(ClipData.newPlainText("anshou-muse", text))
+        Toast.makeText(this, getString(R.string.muse_copied), Toast.LENGTH_SHORT).show()
     }
 
     private fun render() {

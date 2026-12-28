@@ -404,6 +404,12 @@
     <string name="muse_registering">正在注册…</string>
     <string name="muse_btn_probe">链路自检</string>
     <string name="muse_probe_running">正在逐项检查链路…</string>
+    <string name="muse_btn_copy_code">复制配对码</string>
+    <string name="muse_btn_copy_cli">复制 CLI 指令</string>
+    <string name="muse_btn_copy_result">复制自检结果</string>
+    <string name="muse_copied">已复制，粘贴即可（内容不回显）</string>
+    <string name="muse_copy_empty">先点「链路自检」或开一次会话，再复制</string>
+    <string name="muse_copy_failed">剪贴板不可用，可长按文本手动复制</string>
     <string name="detail_action_diagnose">链路自检</string>
     <string name="detail_action_refresh">刷新</string>
     <string name="detail_refreshed">已刷新</string>

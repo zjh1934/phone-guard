@@ -26,11 +26,18 @@ object MuseConfirmGate {
     const val ALLOW_SESSION = 2
 
     @Volatile var activity: MuseConfirmActivity? = null
-    private var latch: CountDownLatch? = null
+    @Volatile private var latch: CountDownLatch? = null
     @Volatile private var choice: Int = DENY
     private val answered = AtomicBoolean(false)
 
-    @Synchronized
+    /**
+     * R26 关键修复（"点不动 / 后台发烫"根因）：
+     * 旧版 request/answer 都标 @Synchronized，而 request 在持有 MuseConfirmGate 监视器时
+     * 调 latch.await(60s) —— CountDownLatch.await 只 park 线程，**不释放 Java 监视器**。
+     * 用户点按钮 → UI 线程进 answer → 永远等锁 → 整个弹窗 ANR 般僵死 60 秒，
+     * 看起来就是"按钮点不动"。现去掉两处 @Synchronized，靠 @Volatile + AtomicBoolean 保证
+     * 只有第一次回答算数，await 不持任何锁。
+     */
     fun request(ctx: Context, summary: String): Int {
         val l = CountDownLatch(1)
         latch = l
@@ -49,7 +56,6 @@ object MuseConfirmGate {
         return choice
     }
 
-    @Synchronized
     fun answer(c: Int) {
         if (answered.compareAndSet(false, true)) {
             choice = c
@@ -65,8 +71,15 @@ class MuseConfirmActivity : Activity() {
         MuseConfirmGate.activity = this
         val summary = intent.getStringExtra("summary") ?: "Muse 想做一个敏感动作"
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#66000000")) }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor("#66000000"))
+            isClickable = true
+            // R26：半透明 window 是 modal，点弹窗外以前毫无反应，容易被当成"点不动/卡死"；
+            // 现在点卡片外任意处等价于「不要」，60 秒超时也按拒绝，语义一致。
+            setOnClickListener { MuseConfirmGate.answer(MuseConfirmGate.DENY); finish() }
+        }
         val card = LinearLayout(this).apply {
+            isClickable = true // 卡片内点击不外泄到 root，避免误触「不要」
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(20), dp(20), dp(16))
             background = GradientDrawable().apply {

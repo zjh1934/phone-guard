@@ -238,6 +238,64 @@
                     android:textSize="@dimen/text_caption" />
             </LinearLayout>
 
+            <!-- R26：配对码 / CLI 配对指令 / 自检结果一键复制，别让用户手抄 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/row_padding"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/museCopyCode"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_small_button"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="8dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/muse_btn_copy_code"
+                    android:textColor="@color/tab_text_selected"
+                    android:textSize="@dimen/text_caption" />
+
+                <Button
+                    android:id="@+id/museCopyCli"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_small_button"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="8dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/muse_btn_copy_cli"
+                    android:textColor="@color/tab_text_selected"
+                    android:textSize="@dimen/text_caption" />
+
+                <Button
+                    android:id="@+id/museCopyResult"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_small_button"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="8dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/muse_btn_copy_result"
+                    android:textColor="@color/tab_text_selected"
+                    android:textSize="@dimen/text_caption" />
+            </LinearLayout>
+
             <TextView
                 android:id="@+id/museResult"
                 android:layout_width="match_parent"
