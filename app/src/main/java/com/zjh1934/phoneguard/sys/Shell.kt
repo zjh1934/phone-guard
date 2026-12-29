@@ -1,0 +1,64 @@
+package com.zjh1934.phoneguard.sys
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.ServiceConnection
+import android.content.pm.PackageManager
+import android.os.IBinder
+import com.zjh1934.phoneguard.BuildConfig
+import rikka.shizuku.Shizuku
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/** Shizuku 提权通道。run() 会阻塞，只能在后台线程调用。 */
+object Shell {
+    const val REQUEST_CODE = 4021
+
+    @Volatile private var service: IShell? = null
+    @Volatile private var ready: CountDownLatch? = null
+
+    private val connection = object : ServiceConnection {
+        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
+            service = if (binder != null && binder.pingBinder()) IShell.Stub.asInterface(binder) else null
+            ready?.countDown()
+        }
+
+        override fun onServiceDisconnected(name: ComponentName?) {
+            service = null
+        }
+    }
+
+    fun running(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+
+    fun granted(): Boolean = running() && runCatching {
+        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    }.getOrDefault(false)
+
+    fun requestPermission() {
+        runCatching { Shizuku.requestPermission(REQUEST_CODE) }
+    }
+
+    @Synchronized
+    private fun connect(context: Context): IShell? {
+        service?.takeIf { it.asBinder().pingBinder() }?.let { return it }
+        if (!granted()) return null
+        val latch = CountDownLatch(1)
+        ready = latch
+        val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, ShellService::class.java.name))
+            .daemon(false)
+            .processNameSuffix("shell")
+            .debuggable(BuildConfig.DEBUG)
+            .version(BuildConfig.VERSION_CODE)
+        val bound = runCatching { Shizuku.bindUserService(args, connection) }.isSuccess
+        if (!bound) return null
+        latch.await(8, TimeUnit.SECONDS)
+        return service
+    }
+
+    /** 以 shell 身份执行，返回 (退出码, 输出)；Shizuku 不可用返回 null */
+    fun run(context: Context, command: String): Pair<Int, String>? {
+        val shell = connect(context) ?: return null
+        val raw = runCatching { shell.exec(command) }.getOrNull() ?: return null
+        return (raw.substringBefore('\n').toIntOrNull() ?: -1) to raw.substringAfter('\n', "")
+    }
+}

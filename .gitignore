@@ -17,7 +17,8 @@ release-signing*
 __pycache__/
 *.pyc
 *.pem
+!app/src/main/assets/trust/root.pem
 .command_private_key.pem
-server/worker/node_modules/
-server/worker/.wrangler/
-server/worker/.dev.vars
+relay/.wrangler/
+/shots/
+/e2e.log

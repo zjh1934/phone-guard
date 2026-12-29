@@ -1,31 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="page_bg">#F5F7FA</color>
-    <color name="card_bg">#FFFFFFFF</color>
-    <color name="text_primary">#1F2329</color>
-    <color name="text_secondary">#5B6472</color>
-    <color name="text_caption">#8A94A2</color>
-
-    <!-- 设计师定稿色板 v2.2（Gemini Helium 三批审改，总工验收）：#F5F7FA 底 / #2563EB 主蓝 / #EFF6FF 浅蓝 -->
-    <color name="primary_blue">#2563EB</color>
-    <color name="blue_tint">#EFF6FF</color>
-    <color name="blue_tint_deep">#DBEAFE</color>
-    <color name="tab_selected_bg">#EFF6FF</color>
-    <color name="tab_text_selected">#2563EB</color>
-    <color name="tab_text_normal">#8A94A2</color>
-
-    <!-- 状态色：绿=正常 / 橙=待处理 / 红=异常 / 灰=提示 -->
-    <color name="status_ready">#22A06B</color>
-    <color name="status_ready_bg">#E6F6EC</color>
-    <color name="status_pending">#E8912A</color>
-    <color name="status_pending_bg">#FFF2E0</color>
-    <color name="status_error">#D64545</color>
-    <color name="status_hint">#8A94A2</color>
-    <color name="status_hint_bg">#F0F2F5</color>
-
-    <color name="small_button_bg">#EFF6FF</color>
-    <color name="icon_block_bg">#EFF6FF</color>
-    <color name="divider">#EBEEF2</color>
-    <color name="search_bg">#F0F3F8</color>
-    <color name="text_group">#111827</color>
+    <color name="accent">#D4861C</color>
+    <color name="icon_bg">#173B39</color>
 </resources>

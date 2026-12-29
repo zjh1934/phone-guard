@@ -1,9 +1,0 @@
-{
-  "max_ms": 30000,
-  "steps": [
-    { "op": "assert_text", "text": "安守" },
-    { "op": "tap_text", "text": "管控" },
-    { "op": "sleep_ms", "ms": 800 },
-    { "op": "snap" }
-  ]
-}

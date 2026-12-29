@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- 空策略集：仅供自检读取激活状态，后续接入管控策略时再逐项补齐 -->
-<device-admin xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-policies />
-</device-admin>

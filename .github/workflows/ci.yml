@@ -1,0 +1,145 @@
+name: build
+
+# 推到 main：单元测试 + 调试包 + 模拟器端到端自测（截图传到 ci-preview 预发布里）。
+# 提交说明带 [release]：自测全过后，用正式签名出包，建 v<VERSION> 发布。
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.meta.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+
+      - id: meta
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [[ "$MESSAGE" == *"[release]"* ]]; then echo release=true >> "$GITHUB_OUTPUT"; else echo release=false >> "$GITHUB_OUTPUT"; fi
+
+      - name: 单元测试和调试包
+        shell: bash
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug 2>&1 | tee build.log
+
+      - name: 正式包
+        if: steps.meta.outputs.release == 'true'
+        shell: bash
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          ANSHOU_RELAY_URL: ${{ secrets.ANSHOU_RELAY_URL }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          RELEASE_KEYSTORE_FILE="$RUNNER_TEMP/release.jks" ./gradlew --no-daemon assembleRelease 2>&1 | tee build.log
+          apk=app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          new=$("$tools/apksigner" verify --print-certs "$apk" | grep -m1 'SHA-256' | awk '{print $NF}')
+          # 必须和已经发出去的版本同一把签名，否则覆盖安装会失败
+          gh release download v0.1.39 -p '*.apk' -D "$RUNNER_TEMP/old"
+          old=$("$tools/apksigner" verify --print-certs "$RUNNER_TEMP"/old/*.apk | grep -m1 'SHA-256' | awk '{print $NF}')
+          echo "::notice::签名 新=$new 旧=$old"
+          [ -n "$new" ] && [ "$new" = "$old" ]
+          "$tools/aapt2" dump badging "$apk" | grep -m1 '^package:'
+          mkdir -p out && cp "$apk" "out/anshou-$(cat VERSION).apk"
+
+      - name: 构建出错时列出原因
+        if: failure()
+        run: |
+          grep -E '^e:|error:|FAILED|What went wrong|Exception:' -A2 build.log | head -40 | while IFS= read -r line; do echo "::error::$line"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        if: steps.meta.outputs.release == 'true'
+        with:
+          name: release-apk
+          path: out/*.apk
+
+  e2e:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-apk
+      - name: 准备
+        run: |
+          pip install -q cryptography
+          npm i -g wrangler@4.172.1 >/dev/null
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: 模拟器端到端
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash scripts/e2e.sh
+
+      - name: 截图传到 ci-preview
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view ci-preview >/dev/null 2>&1 || gh release create ci-preview --prerelease --title "CI 自测截图" --notes "每次构建覆盖更新"
+          for a in $(gh release view ci-preview --json assets -q '.assets[].name'); do gh release delete-asset ci-preview "$a" -y; done
+          gh release upload ci-preview shots/*.* e2e.log --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/*.png
+
+  release:
+    needs: [apk, e2e]
+    if: needs.apk.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-apk
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: shots
+          path: shots
+      - name: 发布
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          gh release create "v$version" out/*.apk shots/*.png --title "安守 $version" --notes-file docs/RELEASE_NOTES.md --latest
