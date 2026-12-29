@@ -51,6 +51,9 @@ check "本机中继起来了" wait_for 'curl -s -m 2 http://127.0.0.1:8787/ | gr
 
 echo "== 安装与授权"
 adb wait-for-device
+# boot_completed 之后用户可能还没解锁完，这时开无障碍会被系统悄悄丢掉
+wait_for '[ "$(adb shell getprop sys.user.0.ce_available | tr -d "\r")" = true ]' 90
+sleep 20
 adb shell svc power stayon true
 adb shell wm dismiss-keyguard
 adb install -r -g "$APK" || exit 1
@@ -60,9 +63,15 @@ adb logcat -c
 # 先打开一次应用（新装的应用处于「已停止」状态），再开守护
 adb shell am start -W -n $PKG/.MainActivity --es relay http://10.0.2.2:8787 --es e2e pair --es page home >/dev/null
 sleep 3
-adb shell settings put secure enabled_accessibility_services "$SVC"
-adb shell settings put secure accessibility_enabled 1
-wait_for 'e2elog | grep -q guard:connected' 40 || stop "守护服务没起来"
+for try in 1 2 3; do
+  adb shell settings put secure enabled_accessibility_services "$SVC"
+  adb shell settings put secure accessibility_enabled 1
+  wait_for 'e2elog | grep -q guard:connected' 25 && break
+  echo "第 $try 次没起来，关掉重开"
+  adb shell settings delete secure enabled_accessibility_services
+  sleep 8
+done
+e2elog | grep -q guard:connected || stop "守护服务没起来"
 ok "守护服务起来了"
 adb shell am start -W -n $PKG/.MainActivity --es e2e pair --es page home >/dev/null
 wait_for 'e2elog | grep -q link:registered' 60 || stop "手机没连上中继"
