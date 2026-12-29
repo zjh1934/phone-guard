@@ -106,7 +106,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash scripts/e2e.sh
+          script: timeout 1100 bash scripts/e2e.sh
 
       - name: 截图传到 ci-preview
         if: always()
@@ -114,8 +114,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view ci-preview >/dev/null 2>&1 || gh release create ci-preview --prerelease --title "CI 自测截图" --notes "每次构建覆盖更新"
-          for a in $(gh release view ci-preview --json assets -q '.assets[].name'); do gh release delete-asset ci-preview "$a" -y; done
-          gh release upload ci-preview shots/*.* e2e.log --clobber
+          for a in $(gh release view ci-preview --json assets -q '.assets[].name'); do gh release delete-asset ci-preview "$a" -y || true; done
+          for f in shots/*; do gh release upload ci-preview "$f" --clobber || echo "::warning::没传上 $f"; done
 
       - uses: actions/upload-artifact@v4
         if: always()

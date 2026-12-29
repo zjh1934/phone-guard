@@ -54,7 +54,8 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
                 else if (!power.isInteractive && !Session.active) pause(4 * 60_000L)
             } catch (e: InterruptedException) {
                 // 守护关闭
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // 任何异常都只记下来退避重试，不能把守护进程带崩
                 Store.linkError = e.message ?: e.javaClass.simpleName
                 if (e is Relay.Error && e.status == 404) registeredAs = ""
                 runCatching { pause(backoff) }

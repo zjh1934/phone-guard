@@ -16,6 +16,7 @@ import android.view.accessibility.AccessibilityEvent
 import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.data.Store
 import com.zjh1934.phoneguard.guard.Apps
+import com.zjh1934.phoneguard.guard.E2E
 import com.zjh1934.phoneguard.guard.Guard
 import com.zjh1934.phoneguard.guard.Overlay
 import com.zjh1934.phoneguard.guard.Session
@@ -100,6 +101,7 @@ class GuardAccessibilityService : AccessibilityService() {
         Store.everOn = true
         EventLog.add("sys", "守护开启")
         Store.changed()
+        E2E.log("guard:connected")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {

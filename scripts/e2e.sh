@@ -7,7 +7,7 @@ PKG=com.zjh1934.phoneguard
 SVC="$PKG/$PKG.GuardAccessibilityService"
 APK=${APK:-app-debug.apk}
 WORK=${RUNNER_TEMP:-/tmp}
-CLI=(python3 tools/anshou.py --home "$WORK/anshou" --wait 60)
+CLI=(python3 tools/anshou.py --home "$WORK/anshou" --wait 45)
 mkdir -p shots
 exec > >(tee e2e.log) 2>&1
 FAILED=0
@@ -29,6 +29,24 @@ press() {
 }
 count_shown() { e2elog | grep -c "overlay:shown" || true; }
 
+# 无论怎么退出都把系统日志带出来
+finish() {
+  adb logcat -d -v time > "$WORK/logcat-full.txt" 2>/dev/null
+  grep -E "AndroidRuntime|FATAL|phoneguard|ANSHOU|Accessibility" "$WORK/logcat-full.txt" | tail -800 > shots/logcat.txt
+  adb shell dumpsys accessibility > shots/a11y.txt 2>/dev/null
+  cp "$WORK/relay.log" shots/relay.log 2>/dev/null
+  cp e2e.log shots/e2e-log.txt 2>/dev/null
+}
+trap finish EXIT
+# 关键步骤失败就停：打印诊断，别让后面的步骤一个个超时
+stop() {
+  bad "$1"
+  echo "::notice::enabled=$(adb shell settings get secure enabled_accessibility_services)"
+  adb logcat -d -v brief | grep -E "FATAL|AndroidRuntime|Exception|phoneguard" | grep -vE "chatty" | head -60 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
+  adb shell dumpsys accessibility | grep -iE "Bound|Crashed|Binding|Enabled services" | head -8 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
+  exit 1
+}
+
 echo "== 中继"
 (cd relay && CI=true WRANGLER_SEND_METRICS=false nohup wrangler dev --port 8787 --ip 0.0.0.0 > "$WORK/relay.log" 2>&1 &)
 check "本机中继起来了" wait_for 'curl -s -m 2 http://127.0.0.1:8787/ | grep -q rekanbridge' 90
@@ -40,13 +58,20 @@ adb shell wm dismiss-keyguard
 adb install -r -g "$APK" || exit 1
 adb shell appops set $PKG GET_USAGE_STATS allow
 adb shell pm grant $PKG android.permission.WRITE_SECURE_SETTINGS
+adb logcat -c
+# 先打开一次应用（新装的应用处于「已停止」状态），再开守护
+adb shell am start -W -n $PKG/.MainActivity --es relay http://10.0.2.2:8787 --es e2e pair --es page home >/dev/null
+sleep 3
 adb shell settings put secure enabled_accessibility_services "$SVC"
 adb shell settings put secure accessibility_enabled 1
-adb logcat -c
-adb shell am start -W -n $PKG/.MainActivity --es relay http://10.0.2.2:8787 --es e2e pair --es page home >/dev/null
-check "守护服务连上中继" wait_for 'e2elog | grep -q link:registered' 60
+wait_for 'e2elog | grep -q guard:connected' 40 || stop "守护服务没起来"
+ok "守护服务起来了"
+adb shell am start -W -n $PKG/.MainActivity --es e2e pair --es page home >/dev/null
+wait_for 'e2elog | grep -q link:registered' 60 || stop "手机没连上中继"
+ok "手机连上中继"
 CODE=$(e2elog | grep -o 'pair:AS2\.[A-Za-z0-9_.-]*' | tail -1 | cut -c6-)
-check "配对" "${CLI[@]}" pair "$CODE" --relay http://127.0.0.1:8787
+"${CLI[@]}" pair "$CODE" --relay http://127.0.0.1:8787 || stop "配对失败"
+ok "配对"
 shot 01-home 3
 
 echo "== 拦截"
@@ -125,8 +150,11 @@ adb shell cmd uimode night no
 
 echo "== 崩溃检查"
 adb logcat -d -b crash > "$WORK/crash.log"
-if grep -q "$PKG" "$WORK/crash.log"; then bad "应用崩溃过"; grep -A20 "FATAL" "$WORK/crash.log" | head -40; else ok "没有崩溃"; fi
+if grep -q "$PKG" "$WORK/crash.log"; then
+  bad "应用崩溃过"
+  grep -A20 "FATAL" "$WORK/crash.log" | head -40 | while IFS= read -r l; do echo "::notice::${l:0:300}"; done
+else
+  ok "没有崩溃"
+fi
 e2elog | tail -40
-cp "$WORK/relay.log" shots/relay.log 2>/dev/null
-cp "$WORK/crash.log" shots/crash.log 2>/dev/null
 exit $FAILED
