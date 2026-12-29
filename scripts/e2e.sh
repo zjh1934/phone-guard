@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 模拟器端到端自测：装调试包 → 开守护 → 配对 → 拦截 → 口令放行 → 遥控会话 → 各页面截图
-# 在 CI 里由 android-emulator-runner 调起；需要 wrangler、python3 + cryptography。
+# 在 CI 里由 android-emulator-runner 调起；本机 8787 端口要先有中继（wrangler dev），还要 python3 + cryptography。
 set -uo pipefail
 
 PKG=com.zjh1934.phoneguard
@@ -9,7 +9,6 @@ APK=${APK:-app-debug.apk}
 WORK=${RUNNER_TEMP:-/tmp}
 CLI=(python3 tools/anshou.py --home "$WORK/anshou" --wait 45)
 mkdir -p shots
-exec > >(tee e2e.log) 2>&1
 FAILED=0
 
 ok()   { echo "✅ $1"; }
@@ -47,8 +46,7 @@ stop() {
   exit 1
 }
 
-echo "== 中继"
-(cd relay && CI=true WRANGLER_SEND_METRICS=false nohup wrangler dev --port 8787 --ip 0.0.0.0 > "$WORK/relay.log" 2>&1 &)
+echo "== 中继（由 CI 在上一步启动）"
 check "本机中继起来了" wait_for 'curl -s -m 2 http://127.0.0.1:8787/ | grep -q rekanbridge' 90
 
 echo "== 安装与授权"

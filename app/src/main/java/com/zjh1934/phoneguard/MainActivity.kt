@@ -1,6 +1,7 @@
 package com.zjh1934.phoneguard
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -26,6 +27,7 @@ import com.zjh1934.phoneguard.ui.Kit
 import com.zjh1934.phoneguard.ui.appsPage
 import com.zjh1934.phoneguard.ui.herPage
 import com.zjh1934.phoneguard.ui.homePage
+import com.zjh1934.phoneguard.ui.isXiaomi
 import com.zjh1934.phoneguard.ui.passPage
 import rikka.shizuku.Shizuku
 import kotlin.concurrent.thread
@@ -178,7 +180,11 @@ class MainActivity : Activity() {
                 if (selected) background = kit.shape(kit.p.line, 15f)
             }
             item.addView(image, LinearLayout.LayoutParams(kit.dp(58), kit.dp(30)))
-            item.addView(kit.text(label, 12f, if (selected) kit.p.ink else kit.p.muted, selected))
+            item.addView(
+                kit.text(label, 12f, if (selected) kit.p.ink else kit.p.muted, selected)
+                    .apply { gravity = Gravity.CENTER_HORIZONTAL },
+                LinearLayout.LayoutParams(-1, -2),
+            )
             nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
     }
@@ -188,7 +194,16 @@ class MainActivity : Activity() {
         thread(name = "anshou-onetap") {
             val missing = Setup.oneTap(applicationContext)
             runOnUiThread {
-                toast(if (missing.isEmpty()) "都开好了" else "还差：${missing.joinToString("、")}")
+                if (missing.isEmpty()) {
+                    toast("都开好了")
+                } else {
+                    val tip = if (isXiaomi()) "\n\n小米/澎湃：开发者选项里打开「USB 调试（安全设置）」后再点一次一键开通。" else ""
+                    AlertDialog.Builder(this)
+                        .setTitle("还差几项")
+                        .setMessage(missing.joinToString("、") + "，可以在首页逐项点「去开」。" + tip)
+                        .setPositiveButton("好", null)
+                        .show()
+                }
                 render()
             }
         }

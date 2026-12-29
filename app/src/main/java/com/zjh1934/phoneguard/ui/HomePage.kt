@@ -186,15 +186,23 @@ private fun MainActivity.setupBlock(col: LinearLayout) {
     missing.forEach { need ->
         box.addView(k.item(need.title, need.note, k.chip("去开", k.p.onBrand, k.p.brand)) { need.go() })
     }
-    box.addView(
-        k.muted("开无障碍时如果提示「受限设置」：点下面打开应用信息，右上角 ⋮ 里允许受限设置；澎湃系统顺手打开「自启动」。", 12f),
-    )
-    box.addView(
-        k.button("打开安守的应用信息", Tone.PLAIN) {
-            openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-        },
-    )
+    val hints = buildString {
+        if (missing.any { it.title == "无障碍" }) append("开无障碍时如果提示「受限设置」：打开应用信息，右上角 ⋮ 里允许受限设置。")
+        if (isXiaomi()) append("澎湃系统在应用信息里把「自启动」打开，省电策略选「无限制」。")
+    }
+    if (hints.isNotEmpty()) {
+        box.addView(k.muted(hints, 12f))
+        box.addView(
+            k.button("打开安守的应用信息", Tone.PLAIN) {
+                openSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            },
+        )
+    }
     col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(8) })
+}
+
+internal fun isXiaomi() = listOf(Build.MANUFACTURER, Build.BRAND).any {
+    it.equals("Xiaomi", true) || it.equals("Redmi", true) || it.equals("POCO", true)
 }
 
 /** 圆形头像 */

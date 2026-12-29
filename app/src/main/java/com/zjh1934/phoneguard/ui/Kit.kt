@@ -103,11 +103,11 @@ class Kit(val context: Context) {
         isEnabled = enabled
         thumbTintList = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(p.accent, if (p.dark) p.muted else Color.WHITE),
+            intArrayOf(p.accent, p.muted),
         )
         trackTintList = ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(p.accentSoft, p.line),
+            intArrayOf(p.accent, p.muted),
         )
         setOnCheckedChangeListener { _, value -> onChange(value) }
     }
