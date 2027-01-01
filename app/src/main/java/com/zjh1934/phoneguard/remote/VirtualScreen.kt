@@ -1,6 +1,8 @@
 package com.zjh1934.phoneguard.remote
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
 import android.content.Context
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
@@ -12,6 +14,8 @@ import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.sys.Shell
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -103,22 +107,65 @@ object VirtualScreen {
         return bytes
     }
 
-    private fun input(context: Context, args: String) {
+    /** 调试包自测用：强制走无障碍手势，模拟小米上 shell 点不了的情况 */
+    @Volatile var forceGesture = false
+
+    private const val BLOCKED = "系统不让在后台屏点按：小米/澎湃要在开发者选项里打开「USB 调试（安全设置）」"
+
+    /** 用 shell 注入；返回 false 表示系统拦住了注入（小米常见） */
+    private fun shellInput(context: Context, args: String): Boolean {
         requireOpen()
+        if (forceGesture) return false
         val out = Shell.run(context, "input -d $displayId $args")
             ?: throw Commands.Fail("no_shizuku", "连不上 Shizuku 服务")
+        if (out.second.contains("INJECT_EVENTS")) return false
         if (out.first != 0 || out.second.contains("Error")) {
             throw Commands.Fail("input_failed", out.second.trim().take(200))
         }
         touch()
+        return true
     }
 
-    fun tap(context: Context, x: Int, y: Int) = input(context, "tap $x $y")
+    /** 备用路：无障碍手势直接打到后台屏上，不需要注入权限 */
+    private fun gesture(service: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, ms: Long) {
+        val path = Path().apply {
+            moveTo(x1.toFloat(), y1.toFloat())
+            if (x1 != x2 || y1 != y2) lineTo(x2.toFloat(), y2.toFloat())
+        }
+        val description = GestureDescription.Builder()
+            .setDisplayId(displayId)
+            .addStroke(GestureDescription.StrokeDescription(path, 0, ms.coerceIn(30, 5000)))
+            .build()
+        val latch = CountDownLatch(1)
+        var done = false
+        val accepted = service.dispatchGesture(
+            description,
+            object : AccessibilityService.GestureResultCallback() {
+                override fun onCompleted(gestureDescription: GestureDescription?) {
+                    done = true
+                    latch.countDown()
+                }
 
-    fun swipe(context: Context, x1: Int, y1: Int, x2: Int, y2: Int, ms: Long) =
-        input(context, "swipe $x1 $y1 $x2 $y2 ${ms.coerceIn(30, 5000)}")
+                override fun onCancelled(gestureDescription: GestureDescription?) = latch.countDown()
+            },
+            null,
+        )
+        if (accepted) latch.await(ms + 3000, TimeUnit.MILLISECONDS)
+        if (!done) throw Commands.Fail("input_blocked", BLOCKED)
+        touch()
+    }
 
-    fun key(context: Context, code: Int) = input(context, "keyevent $code")
+    fun tap(service: AccessibilityService, x: Int, y: Int) {
+        if (!shellInput(service, "tap $x $y")) gesture(service, x, y, x, y, 60)
+    }
+
+    fun swipe(service: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, ms: Long) {
+        if (!shellInput(service, "swipe $x1 $y1 $x2 $y2 ${ms.coerceIn(30, 5000)}")) gesture(service, x1, y1, x2, y2, ms)
+    }
+
+    fun key(context: Context, code: Int) {
+        if (!shellInput(context, "keyevent $code")) throw Commands.Fail("input_blocked", BLOCKED)
+    }
 
     // ---- 界面内容（无障碍跨屏读取） ----
 

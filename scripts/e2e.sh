@@ -2,7 +2,7 @@
 # 模拟器端到端自测：装安守和 Shizuku → 开守护 → 配对 → 拦截 → 兑换码卡券 → 授权
 # → 看屏幕 → 后台屏操作（含填字和「发送」确认）→ 悬浮形象和停止 → 各页面和日志导出。
 # 由 android-emulator-runner 调起；8787 端口先起好本机中继，当前目录有 shizuku.apk。
-set -uo pipefail
+set -u  # 不开 pipefail：有些检查正是要看控制端报的拒绝原因
 
 PKG=com.zjh1934.phoneguard
 SVC="$PKG/$PKG.GuardAccessibilityService"
@@ -177,6 +177,13 @@ check "确认后点得了" "${CLI[@]}" tap --text 发送
 sleep 1
 check "发出去了" says 已发送 tree
 check "后台屏截图2" "${CLI[@]}" screen -o shots/11-background-debug.jpg
+
+echo "== 系统不让注入时改走无障碍手势（模拟小米）"
+adb shell am start --display "$ID" -n $PKG/.DebugActivity --es gesture 1 >/dev/null
+sleep 3
+check "手势点后台屏" "${CLI[@]}" tap --text 普通按钮
+sleep 1
+check "手势点到了" says 点了普通按钮 tree
 
 echo "== 悬浮形象与停止"
 python3 - <<'PY'

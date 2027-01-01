@@ -6,11 +6,13 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.zjh1934.phoneguard.remote.VirtualScreen
 
 /** 只在调试包里：模拟器自测在后台屏上打开它，试点按、填字和「发送」确认。 */
 class DebugActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        VirtualScreen.forceGesture = intent.getStringExtra("gesture") == "1"
         val status = TextView(this).apply {
             text = "还没发送"
             textSize = 20f
