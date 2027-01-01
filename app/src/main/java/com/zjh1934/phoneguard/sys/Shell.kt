@@ -61,4 +61,14 @@ object Shell {
         val raw = runCatching { shell.exec(command) }.getOrNull() ?: return null
         return (raw.substringBefore('\n').toIntOrNull() ?: -1) to raw.substringAfter('\n', "")
     }
+
+    fun createDisplay(context: Context, width: Int, height: Int, dpi: Int): String? =
+        connect(context)?.let { runCatching { it.vCreate(width, height, dpi) }.getOrNull() }
+
+    fun frame(context: Context, width: Int, quality: Int): ByteArray? =
+        connect(context)?.let { runCatching { it.vFrame(width, quality) }.getOrNull() }
+
+    fun destroyDisplay(context: Context) {
+        connect(context)?.let { runCatching { it.vDestroy() } }
+    }
 }

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""安守控制端。给在电脑/云端跑的 AI（或人）用：看状态、下规则、发口令，
-以及在机主同意的会话里看屏幕和操作。
+"""安守控制端。给在电脑/云端跑的 AI（或人）用：看状态、下规则、发卡券，
+以及在机主授权下看当前屏幕、在后台屏里操作应用。
 
 依赖：pip install cryptography
-用法：python3 anshou.py pair "<手机上复制的配对码>" 之后直接用子命令，详见 docs/CONTROLLER.md
+用法：python3 anshou.py pair "<手机上复制的配对码>"，之后用子命令，详见 docs/CONTROLLER.md
 
-协议与中继参考 rootremon/RekanBridge（MIT）。所有内容端到端加密，中继只见密文。
+坐标只有一套：画面宽 540、高按屏幕比例。截图、tree、tap、swipe 都按它来。
+协议与中继参考 rootremon/RekanBridge（MIT）。内容端到端加密，中继只见密文。
 """
 from __future__ import annotations
 
@@ -13,10 +14,13 @@ import argparse
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import re
 import secrets
+import socket
+import ssl
 import sys
 import time
 import urllib.error
@@ -28,6 +32,9 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 CODE_RE = re.compile(r"AS2\.([0-9a-f]{8,64})\.([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)")
+SHORT_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+NETWORK_ERRORS = (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError,
+                  socket.timeout, ssl.SSLError, OSError)
 
 
 def b64(b: bytes) -> str:
@@ -56,7 +63,7 @@ class Phone:
         self.home = home
         self.path = home / "pair.json"
         if not self.path.exists():
-            raise Problem("还没配对。让机主在安守里点「复制配对码」，然后：anshou.py pair \"配对码\"")
+            raise Problem("还没配对。让机主在安守的 AI 页点「复制配对码」，然后：anshou.py pair \"配对码\"")
         self.cfg = json.loads(self.path.read_text())
         token = base64.b64decode(self.cfg["token"])
         self.device = self.cfg["device"]
@@ -68,7 +75,9 @@ class Phone:
         self.path.write_text(json.dumps(self.cfg, indent=1))
         os.chmod(self.path, 0o600)
 
-    def http(self, method: str, path: str, body: dict | None = None) -> dict:
+    # ---------- 传输 ----------
+
+    def _once(self, method: str, path: str, body: dict | None) -> dict:
         ts = int(time.time())
         req = urllib.request.Request(
             self.relay + path,
@@ -81,20 +90,32 @@ class Phone:
                 "X-RB-Auth": hmac.new(self.verifier, f"{self.device}.{ts}".encode(), hashlib.sha256).hexdigest(),
             },
         )
-        try:
-            with urllib.request.urlopen(req, timeout=40) as res:
-                return json.loads(res.read() or b"{}")
-        except urllib.error.HTTPError as e:
-            text = e.read().decode(errors="replace")[:200]
-            if "not_paired" in text:
-                raise Problem("手机还没在中继上登记：让机主打开安守的守护，并复制过一次配对码") from None
-            raise Problem(f"中继返回 {e.code}: {text}") from None
-        except urllib.error.URLError as e:
-            raise Problem(f"连不上中继：{e.reason}") from None
+        with urllib.request.urlopen(req, timeout=40) as res:
+            return json.loads(res.read() or b"{}")
+
+    def http(self, method: str, path: str, body: dict | None = None, tries: int = 6) -> dict:
+        """网络断、下载到一半断、中继 5xx 都重试；4xx 直接报错。"""
+        last = ""
+        for attempt in range(tries):
+            try:
+                return self._once(method, path, body)
+            except urllib.error.HTTPError as e:
+                text = e.read().decode(errors="replace")[:200]
+                if "not_paired" in text:
+                    raise Problem("手机还没在中继上登记：让机主打开安守的守护，并复制过一次配对码") from None
+                if e.code < 500:
+                    raise Problem(f"中继返回 {e.code}: {text}") from None
+                last = f"中继返回 {e.code}"
+            except NETWORK_ERRORS as e:
+                last = str(getattr(e, "reason", e)) or type(e).__name__
+            except json.JSONDecodeError:
+                last = "回来的内容不完整"
+            time.sleep(min(1 + attempt, 4))
+        raise Problem(f"网络一直不通：{last}")
 
     def last_seen(self) -> str:
         try:
-            seen = self.http("GET", f"/v1/status?device_id={self.device}").get("last_seen")
+            seen = self.http("GET", f"/v1/status?device_id={self.device}", tries=2).get("last_seen")
         except Problem:
             return "不知道"
         if not seen:
@@ -104,36 +125,77 @@ class Phone:
             seen /= 1000
         return f"{int(time.time() - seen)} 秒前"
 
-    def send(self, kind: str, args: dict | None = None, wait: float = 90) -> dict:
-        """发一条指令并等回执；熄屏时手机几分钟才看一次，超时前会每 45 秒重发同一条（手机端去重）。"""
-        cmd_id = "c" + secrets.token_hex(10)
+    def _open(self, wire: dict) -> bytes | None:
+        got = self.http("GET", f"/v1/result?device_id={self.device}&cmd_id={wire['cmd_id']}").get("result")
+        return None if not got else self._decrypt(got)
+
+    def _decrypt(self, got: dict) -> bytes:
+        try:
+            return AESGCM(self.key).decrypt(base64.b64decode(got["iv"]), base64.b64decode(got["ct"]), None)
+        except Exception:
+            raise Problem("回执解不开：配对码可能换过了，重新配对") from None
+
+    def _chunks(self, cmd_id: str, index: dict) -> bytes | None:
+        """大回执分块取。某块过期了返回 None（重发指令让手机再送一次）。"""
+        parts = []
+        for i in range(index["chunks"]):
+            piece = None
+            for _ in range(3):
+                got = self.http("GET", f"/v1/result?device_id={self.device}&cmd_id={cmd_id}.{i}").get("result")
+                if got:
+                    piece = self._decrypt(got)
+                    break
+            if piece is None:
+                return None
+            parts.append(piece)
+        data = b"".join(parts)
+        return data if hashlib.sha256(data).hexdigest() == index["sha256"] else None
+
+    def wire(self, kind: str, args: dict | None, cmd_id: str | None = None) -> dict:
+        cmd_id = cmd_id or "c" + secrets.token_hex(10)
         body = {"id": cmd_id, "ts": int(time.time()), "type": kind, "args": args or {}}
         iv = os.urandom(12)
         ct = AESGCM(self.key).encrypt(iv, json.dumps(body, ensure_ascii=False).encode(), None)
-        wire = {"device_id": self.device, "cmd_id": cmd_id, "iv": b64(iv), "ct": b64(ct)}
+        return {"device_id": self.device, "cmd_id": cmd_id, "iv": b64(iv), "ct": b64(ct)}
+
+    def send(self, kind: str, args: dict | None = None, wait: float = 180) -> dict:
+        wire = self.wire(kind, args)
+        (self.home / "last.json").write_text(json.dumps(wire))
+        return self.deliver(wire, wait)
+
+    def deliver(self, wire: dict, wait: float) -> dict:
+        """发出去并等回执。超时前每 40 秒重发同一条（手机按 id 去重，不会执行两次）。"""
         deadline = time.time() + wait
         posted = 0.0
         while True:
-            if time.time() - posted > 45:
+            if time.time() - posted > 40:
                 self.http("POST", "/v1/cmd", wire)
                 posted = time.time()
-            got = self.http("GET", f"/v1/result?device_id={self.device}&cmd_id={cmd_id}").get("result")
-            if got:
-                try:
-                    plain = AESGCM(self.key).decrypt(base64.b64decode(got["iv"]), base64.b64decode(got["ct"]), None)
-                except Exception:
-                    raise Problem("回执解不开：配对码可能换过了，重新配对") from None
+            plain = self._open(wire)
+            if plain is not None:
                 res = json.loads(plain)
+                if "chunks" in res:
+                    data = self._chunks(wire["cmd_id"], res)
+                    if data is None:
+                        posted = 0.0  # 某块没取到：重发，手机会把缓存的回执再送一遍
+                        time.sleep(1)
+                        if time.time() > deadline:
+                            raise Problem("回执太大、一直没取全；网络好点再试：anshou.py retry")
+                        continue
+                    res = json.loads(data)
                 if not res.get("ok"):
                     err = res.get("error", {})
                     raise Problem(f"手机拒绝了（{err.get('code')}）：{err.get('msg')}")
                 return res.get("data", {})
             if time.time() > deadline:
-                raise Problem(f"{int(wait)} 秒没应答：手机可能熄屏、断网或守护被关了；上次上线 {self.last_seen()}")
-            time.sleep(0.3)
+                raise Problem(
+                    f"{int(wait)} 秒没应答：手机可能断网或守护被关了；上次上线 {self.last_seen()}。"
+                    "指令可能晚点才执行，用 anshou.py retry 取同一条的结果"
+                )
+            time.sleep(0.2)
 
 
-# ---------- 签发口令 ----------
+# ---------- 签发长口令（中继不通时用聊天发） ----------
 
 def signing_key(home: Path, explicit: str | None):
     path = Path(explicit) if explicit else home / "sign.pem"
@@ -153,14 +215,8 @@ def public_b64(key) -> str:
 
 
 def make_pass(key, minutes: int, title: str, scope: str, hours: float, reason: str) -> str:
-    payload = {
-        "id": "p" + secrets.token_hex(8),
-        "s": scope,
-        "m": minutes,
-        "exp": int(time.time() + hours * 3600),
-        "t": title,
-        "r": reason,
-    }
+    payload = {"id": "p" + secrets.token_hex(8), "s": scope, "m": minutes,
+               "exp": int(time.time() + hours * 3600), "t": title, "r": reason}
     head = "AS1." + b64u(json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode())
     if isinstance(key, rsa.RSAPrivateKey):
         sig = key.sign(head.encode(), padding.PKCS1v15(), hashes.SHA256())
@@ -169,6 +225,11 @@ def make_pass(key, minutes: int, title: str, scope: str, hours: float, reason: s
     else:
         raise Problem("只支持 RSA 或 EC 私钥")
     return head + "." + b64u(sig)
+
+
+def short_code() -> tuple[str, str]:
+    code = "".join(secrets.choice(SHORT_ALPHABET) for _ in range(8))
+    return code, hashlib.sha256(f"anshou-code:{code}".encode()).hexdigest()
 
 
 # ---------- 命令行 ----------
@@ -198,22 +259,25 @@ def save_jpg(b64text: str, path: Path) -> str:
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="anshou.py", description="安守控制端")
     p.add_argument("--home", default=os.environ.get("ANSHOU_HOME", "~/.anshou"), help="配对信息和钥匙放哪")
-    p.add_argument("--wait", type=float, default=90, help="最多等手机多少秒")
-    p.add_argument("--key", help="签发口令用的私钥（默认 <home>/sign.pem，没有就生成）")
+    p.add_argument("--wait", type=float, default=180, help="最多等手机多少秒")
+    p.add_argument("--key", help="签长口令用的私钥（默认 <home>/sign.pem，没有就生成）")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     pa = sub.add_parser("pair", help="配对")
     pa.add_argument("code")
     pa.add_argument("--relay", help="不用配对码里的中继地址，改用这个")
     sub.add_parser("status", help="手机现在什么情况")
-    r = sub.add_parser("report", help="拉记录：事件、今日使用、抽查截图")
-    r.add_argument("--since", type=int, help="从第几条事件之后（默认接着上次）")
+    r = sub.add_parser("report", help="拉记录：事件、今日使用、申请、券")
+    r.add_argument("--since", type=int)
+    lg = sub.add_parser("logs", help="完整日志，存成 Markdown")
+    lg.add_argument("--since", type=int, default=0)
+    lg.add_argument("-o", "--out")
     sub.add_parser("apps", help="装了哪些应用、哪些受管")
     m = sub.add_parser("manage", help="改受管名单（应用名或包名）")
     m.add_argument("--add", nargs="+", default=[])
     m.add_argument("--remove", nargs="+", default=[])
     m.add_argument("--set", nargs="+", dest="replace")
-    ru = sub.add_parser("rules", help="下发时段和每日时长（替换她定的那部分）")
+    ru = sub.add_parser("rules", help="下发时段和每日时长（替换你定的那部分）")
     ru.add_argument("--schedule", action="append", help="名字=开始-结束[@星期]，如 睡觉=23:00-07:00 或 上午=09:00-11:30@12345")
     ru.add_argument("--clear-schedules", action="store_true")
     ru.add_argument("--limit", type=int, help="受管应用每天合计分钟数，0 取消")
@@ -222,39 +286,48 @@ def parser() -> argparse.ArgumentParser:
     u = sub.add_parser("unblock", help="直接放行（回应申请）")
     u.add_argument("minutes", type=int)
     u.add_argument("--app")
-    ps = sub.add_parser("pass", help="签发放行口令")
+    c = sub.add_parser("coupon", help="发卡券。默认给 8 位兑换码（他输了才到手），--direct 直接进卡包")
+    c.add_argument("--minutes", type=int, default=30)
+    c.add_argument("--title", default="放行券")
+    c.add_argument("--reason", default="")
+    c.add_argument("--app")
+    c.add_argument("--hours", type=float, default=48)
+    c.add_argument("--direct", action="store_true")
+    ps = sub.add_parser("pass", help="签一段长口令（中继不通时直接发给他粘贴）")
     ps.add_argument("--minutes", type=int, default=30)
-    ps.add_argument("--title", default="放行口令")
+    ps.add_argument("--title", default="放行券")
     ps.add_argument("--reason", default="")
-    ps.add_argument("--app", help="只放行这个应用（应用名或包名）")
-    ps.add_argument("--hours", type=float, default=48, help="多少小时内有效")
-    ps.add_argument("--send", action="store_true", help="直接放进手机口令匣")
+    ps.add_argument("--app")
+    ps.add_argument("--hours", type=float, default=48)
+    ps.add_argument("--send", action="store_true", help="同时直接放进手机")
     sub.add_parser("say", help="给他发一句话").add_argument("text")
-    s = sub.add_parser("session", help="请求或结束遥控会话")
-    s.add_argument("action", choices=["request", "stop"])
-    sc = sub.add_parser("screen", help="截屏（需要会话）")
+    sub.add_parser("authorize", help="请他授权（看屏幕、后台操作）")
+    pk = sub.add_parser("peek", help="看他当前屏幕（只看不动，需授权）")
+    pk.add_argument("-o", "--out")
+    o = sub.add_parser("open", help="在后台屏打开应用（默认用分身）")
+    o.add_argument("app")
+    o.add_argument("--main", action="store_true", help="用主应用而不是分身")
+    sc = sub.add_parser("screen", help="后台屏截图")
     sc.add_argument("-o", "--out")
-    sc.add_argument("--width", type=int, default=540)
-    sub.add_parser("tree", help="屏幕上的文字和可点的东西（需要会话）")
+    sub.add_parser("tree", help="后台屏上的文字和可点的东西")
     for name in ("tap", "long-press"):
-        t = sub.add_parser(name, help="点（需要会话）。坐标按最近一次截图的尺寸给")
+        t = sub.add_parser(name, help="点后台屏（坐标按 540 宽的画面）")
         t.add_argument("xy", nargs="*", type=int)
         t.add_argument("--text")
-    sw = sub.add_parser("swipe", help="滑（需要会话），坐标按截图尺寸")
-    sw.add_argument("x1", type=int)
-    sw.add_argument("y1", type=int)
-    sw.add_argument("x2", type=int)
-    sw.add_argument("y2", type=int)
+    sw = sub.add_parser("swipe", help="滑后台屏")
+    for n in ("x1", "y1", "x2", "y2"):
+        sw.add_argument(n, type=int)
     sw.add_argument("--ms", type=int, default=350)
-    sub.add_parser("type", help="往输入框填字（需要会话）").add_argument("text")
-    sub.add_parser("key", help="back / home / recents / notifications").add_argument("name")
-    sub.add_parser("open", help="打开应用（需要会话）").add_argument("app")
-    sub.add_parser("name", help="改手机上对你的称呼").add_argument("value")
-    md = sub.add_parser("media", help="换拦截页视频：https 链接 + idle 或 line_xxx")
-    md.add_argument("url")
+    sub.add_parser("type", help="往后台屏当前输入框填字").add_argument("text")
+    sub.add_parser("back", help="后台屏返回")
+    sub.add_parser("enter", help="后台屏回车（发送类，需他确认）")
+    sub.add_parser("close", help="关掉后台屏")
+    md = sub.add_parser("media", help="换素材：文件或 https 链接 + presence / idle / line_xxx")
+    md.add_argument("source")
     md.add_argument("name")
-    md.add_argument("--sha256", default="")
+    md.add_argument("--ext", help="链接时指定：mp4 / webp / gif / png")
     sub.add_parser("update", help="让手机检查并安装新版本")
+    sub.add_parser("retry", help="取上一条指令的结果（没收到回执时用）")
     return p
 
 
@@ -265,9 +338,33 @@ def schedules(items: list[str]) -> list[dict]:
         if not m:
             raise Problem(f"时段写法不对：{item}")
         name, start, end, days = m.groups()
-        out.append({"id": f"her-{i}-{name}", "name": name, "start": start, "end": end,
+        out.append({"id": f"ai-{i}-{name}", "name": name, "start": start, "end": end,
                     "days": [int(d) for d in days] if days else [1, 2, 3, 4, 5, 6, 7]})
     return out
+
+
+def scope_of(phone: Phone, app: str | None, wait: float) -> str:
+    if not app:
+        return ""
+    return app if "." in app else resolve(phone, [app], wait)[0]
+
+
+def send_media(phone: Phone, source: str, name: str, ext: str | None, wait: float) -> dict:
+    if source.startswith("https://"):
+        ext = ext or source.split("?")[0].rsplit(".", 1)[-1].lower()
+        return phone.send("media", {"url": source, "name": name, "ext": ext}, wait=max(wait, 240))
+    data = Path(source).read_bytes()
+    ext = ext or Path(source).suffix.lstrip(".").lower()
+    size = 150 * 1024
+    parts = max(1, (len(data) + size - 1) // size)
+    result = {}
+    for i in range(parts):
+        args = {"name": name, "ext": ext, "part": i, "parts": parts, "data": b64(data[i * size:(i + 1) * size])}
+        if i == parts - 1:
+            args["sha256"] = hashlib.sha256(data).hexdigest()
+        result = phone.send("media", args, wait=wait)
+        print(f"  已传 {i + 1}/{parts}", file=sys.stderr)
+    return result
 
 
 def run(a: argparse.Namespace) -> None:
@@ -286,7 +383,7 @@ def run(a: argparse.Namespace) -> None:
         phone = Phone(home)
         print("配对信息已保存，正在找手机…")
         status = phone.send("status", wait=a.wait)
-        print(f"连上了：安守 {status.get('version')}，屏幕{'亮着' if status.get('screen_on') else '熄着'}")
+        print(f"连上了：安守 {status.get('version')}，{'已授权' if status.get('authorized') else '还没授权'}")
         try:
             phone.send("trust", {"key": public_b64(signing_key(home, a.key))}, wait=a.wait)
             print("手机认下了你的口令钥匙")
@@ -298,7 +395,7 @@ def run(a: argparse.Namespace) -> None:
         key = signing_key(home, a.key)
         scope = "all"
         if a.app:
-            scope = a.app if "." in a.app else resolve(Phone(home), [a.app], a.wait)[0]
+            scope = scope_of(Phone(home), a.app, a.wait)
         token = make_pass(key, a.minutes, a.title, scope, a.hours, a.reason)
         if a.send:
             show(Phone(home).send("pass", {"code": token}, wait=a.wait))
@@ -306,15 +403,28 @@ def run(a: argparse.Namespace) -> None:
         return
 
     phone = Phone(home)
-    if a.cmd in ("status", "apps", "tree", "update"):
+    if a.cmd in ("status", "apps", "tree", "update", "authorize", "back", "enter", "close"):
         show(phone.send(a.cmd, wait=a.wait))
+    elif a.cmd == "retry":
+        last = home / "last.json"
+        if not last.exists():
+            raise Problem("还没发过指令")
+        show(phone.deliver(json.loads(last.read_text()), a.wait))
     elif a.cmd == "report":
         since = a.since if a.since is not None else phone.cfg.get("since", 0)
         data = phone.send("report", {"since": since}, wait=a.wait)
         phone.cfg["since"] = data.get("next_since", since)
         phone.save()
-        data["shots"] = [save_jpg(s["jpg"], home / "shots" / f"{s['at']}.jpg") for s in data.get("shots", [])]
         show(data)
+    elif a.cmd == "logs":
+        data = phone.send("logs", {"since": a.since}, wait=a.wait)
+        lines = ["# 安守日志", ""]
+        for e in data.get("events", []):
+            at = time.strftime("%m-%d %H:%M:%S", time.localtime(e["t"] / 1000))
+            lines.append(f"- {at} [{e['k']}] {e['m']}")
+        out = Path(a.out) if a.out else home / f"log-{int(time.time())}.md"
+        out.write_text("\n".join(lines) + "\n")
+        print(f"{len(data.get('events', []))} 条，存到 {out}；下次用 --since {data.get('next_since')}")
     elif a.cmd == "manage":
         args = {}
         if a.replace is not None:
@@ -338,42 +448,40 @@ def run(a: argparse.Namespace) -> None:
     elif a.cmd == "unblock":
         args = {"minutes": a.minutes}
         if a.app:
-            args["app"] = resolve(phone, [a.app], a.wait)[0]
+            args["app"] = scope_of(phone, a.app, a.wait)
         show(phone.send("unblock", args, wait=a.wait))
+    elif a.cmd == "coupon":
+        args = {"minutes": a.minutes, "title": a.title, "reason": a.reason, "hours": a.hours,
+                "app": scope_of(phone, a.app, a.wait)}
+        code = ""
+        if not a.direct:
+            code, args["code_hash"] = short_code()
+        show(phone.send("coupon", args, wait=a.wait))
+        if code:
+            print(f"兑换码：{code[:4]}-{code[4:]}（发给他，在「卡券」页输入）")
     elif a.cmd == "say":
         show(phone.send("say", {"text": a.text}, wait=a.wait))
-    elif a.cmd == "session":
-        show(phone.send("session", {"action": a.action}, wait=a.wait))
-    elif a.cmd == "screen":
-        data = phone.send("screen", {"width": a.width}, wait=a.wait)
-        out = Path(a.out) if a.out else home / "screen.jpg"
+    elif a.cmd in ("peek", "screen"):
+        data = phone.send(a.cmd, wait=a.wait)
+        out = Path(a.out) if a.out else home / f"{a.cmd}.jpg"
         data["jpg"] = save_jpg(data["jpg"], out)
-        phone.cfg["scale"] = data.get("scale", 1)
-        phone.save()
         show(data)
+    elif a.cmd == "open":
+        show(phone.send("open", {"app": a.app, "main": a.main}, wait=a.wait))
     elif a.cmd in ("tap", "long-press"):
         kind = "tap" if a.cmd == "tap" else "long_press"
         if a.text:
             show(phone.send(kind, {"text": a.text}, wait=a.wait))
         elif len(a.xy) == 2:
-            k = phone.cfg.get("scale", 1)
-            show(phone.send(kind, {"x": round(a.xy[0] * k), "y": round(a.xy[1] * k)}, wait=a.wait))
+            show(phone.send(kind, {"x": a.xy[0], "y": a.xy[1]}, wait=a.wait))
         else:
             raise Problem("给坐标 X Y，或者 --text 文字")
     elif a.cmd == "swipe":
-        k = phone.cfg.get("scale", 1)
-        args = {"x1": round(a.x1 * k), "y1": round(a.y1 * k), "x2": round(a.x2 * k), "y2": round(a.y2 * k), "ms": a.ms}
-        show(phone.send("swipe", args, wait=a.wait))
+        show(phone.send("swipe", {"x1": a.x1, "y1": a.y1, "x2": a.x2, "y2": a.y2, "ms": a.ms}, wait=a.wait))
     elif a.cmd == "type":
         show(phone.send("type", {"text": a.text}, wait=a.wait))
-    elif a.cmd == "key":
-        show(phone.send("key", {"name": a.name}, wait=a.wait))
-    elif a.cmd == "open":
-        show(phone.send("open", {"app": a.app}, wait=a.wait))
-    elif a.cmd == "name":
-        show(phone.send("name", {"name": a.value}, wait=a.wait))
     elif a.cmd == "media":
-        show(phone.send("media", {"url": a.url, "name": a.name, "sha256": a.sha256}, wait=max(a.wait, 180)))
+        show(send_media(phone, a.source, a.name, a.ext, a.wait))
 
 
 def main() -> int:

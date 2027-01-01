@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import com.zjh1934.phoneguard.BuildConfig
+import com.zjh1934.phoneguard.core.Coupon
 import com.zjh1934.phoneguard.core.Crypto
 import com.zjh1934.phoneguard.core.Grant
 import com.zjh1934.phoneguard.core.Rules
@@ -54,8 +55,8 @@ object Store {
             changed()
         }
 
-    /** 他亲手放行的应用：优先级高于任何下发名单 */
-    var allowed: Set<String>
+    /** 2.x 遗留：迁移时读一次 */
+    private var allowed: Set<String>
         get() = HashSet(p.getStringSet("allowed", emptySet()) ?: emptySet())
         set(v) {
             p.edit().putStringSet("allowed", HashSet(v)).apply()
@@ -83,20 +84,58 @@ object Store {
             changed()
         }
 
-    // ---- 口令匣 ----
-    data class Saved(val token: String, val addedAt: Long, val usedAt: Long)
-
-    var vault: List<Saved>
+    // ---- 卡券与申请 ----
+    var coupons: List<Coupon>
         get() {
-            val arr = runCatching { JSONArray(str("vault", "[]")) }.getOrDefault(JSONArray())
-            return (0 until arr.length()).map { arr.getJSONObject(it) }
-                .map { Saved(it.getString("t"), it.optLong("a"), it.optLong("u")) }
+            val arr = runCatching { JSONArray(str("coupons", "[]")) }.getOrDefault(JSONArray())
+            return (0 until arr.length()).map { arr.getJSONObject(it) }.map {
+                Coupon(
+                    id = it.getString("id"), title = it.optString("t", "放行券"), reason = it.optString("r"),
+                    scope = it.optString("s", "all"), minutes = it.optInt("m"), expiresAt = it.optLong("exp"),
+                    usedAt = it.optLong("u"), addedAt = it.optLong("a"), codeHash = it.optString("h"),
+                    claimed = it.optBoolean("c", true),
+                )
+            }
         }
         set(v) {
-            val arr = JSONArray(v.takeLast(60).map { JSONObject().put("t", it.token).put("a", it.addedAt).put("u", it.usedAt) })
-            put("vault", arr.toString())
+            val arr = JSONArray(
+                v.takeLast(80).map {
+                    JSONObject().put("id", it.id).put("t", it.title).put("r", it.reason).put("s", it.scope)
+                        .put("m", it.minutes).put("exp", it.expiresAt).put("u", it.usedAt).put("a", it.addedAt)
+                        .put("h", it.codeHash).put("c", it.claimed)
+                },
+            )
+            put("coupons", arr.toString())
             changed()
         }
+
+    /** 他在拦截页上发出的放行申请，AI 来取并答复 */
+    data class Ask(val id: String, val app: String, val label: String, val urgent: Boolean, val at: Long, val answer: String)
+
+    var asks: List<Ask>
+        get() {
+            val arr = runCatching { JSONArray(str("asks", "[]")) }.getOrDefault(JSONArray())
+            return (0 until arr.length()).map { arr.getJSONObject(it) }.map {
+                Ask(it.getString("id"), it.optString("app"), it.optString("label"), it.optBoolean("urgent"), it.optLong("at"), it.optString("answer"))
+            }
+        }
+        set(v) {
+            val arr = JSONArray(
+                v.takeLast(20).map {
+                    JSONObject().put("id", it.id).put("app", it.app).put("label", it.label)
+                        .put("urgent", it.urgent).put("at", it.at).put("answer", it.answer)
+                },
+            )
+            put("asks", arr.toString())
+            changed()
+        }
+
+    /** 最近一次还没答复的申请（半小时内） */
+    fun pendingAsk(): Ask? = asks.lastOrNull { it.answer.isEmpty() && System.currentTimeMillis() - it.at < 30 * 60_000L }
+
+    fun answerAsks(answer: String) {
+        asks = asks.map { if (it.answer.isEmpty()) it.copy(answer = answer) else it }
+    }
 
     var spent: Set<String>
         get() = HashSet(p.getStringSet("spent", emptySet()) ?: emptySet())
@@ -167,28 +206,44 @@ object Store {
         get() = str("done").split(',').filter { it.isNotEmpty() }
         set(v) = put("done", v.takeLast(200).joinToString(","))
 
-    // ---- 设置 ----
-    var herName: String
-        get() = str("name", "琳琳")
+    // ---- AI 授权与设置 ----
+    /** 总开关：开着时 AI 可以看当前屏幕、在后台屏里操作 */
+    var authorized: Boolean
+        get() = p.getBoolean("authorized", false)
         set(v) {
-            put("name", v.trim().ifEmpty { "琳琳" })
+            put("authorized", v)
             changed()
         }
 
-    var herText: String
+    /** 他点了停止后，这段时间内不接受操作 */
+    var stoppedUntil: Long
+        get() = p.getLong("stoppedUntil", 0L)
+        set(v) {
+            put("stoppedUntil", v)
+            changed()
+        }
+
+    var presence: Boolean
+        get() = p.getBoolean("presence", true)
+        set(v) {
+            put("presence", v)
+            changed()
+        }
+
+    var keepOnline: Boolean
+        get() = p.getBoolean("keepOnline", true)
+        set(v) {
+            put("keepOnline", v)
+            changed()
+        }
+
+    var message: String
         get() = str("herText")
         set(v) = put("herText", v)
 
-    var herAt: Long
+    var messageAt: Long
         get() = p.getLong("herAt", 0L)
         set(v) = put("herAt", v)
-
-    var spotCheck: Boolean
-        get() = p.getBoolean("spot", true)
-        set(v) {
-            put("spot", v)
-            changed()
-        }
 
     var payOps: Boolean
         get() = p.getBoolean("payOps", false)
@@ -223,10 +278,6 @@ object Store {
         get() = p.getBoolean("warnedOff", false)
         set(v) = put("warnedOff", v)
 
-    var nextShotAt: Long
-        get() = p.getLong("nextShot", 0L)
-        set(v) = put("nextShot", v)
-
     var updateCheckedAt: Long
         get() = p.getLong("updAt", 0L)
         set(v) = put("updAt", v)
@@ -234,6 +285,34 @@ object Store {
     var lineCursor: Int
         get() = p.getInt("line", 0)
         set(v) = p.edit().putInt("line", v).apply()
+
+    var peekAt: Long
+        get() = p.getLong("peekAt", 0L)
+        set(v) {
+            put("peekAt", v)
+            changed()
+        }
+
+    /** 2.x 的数据搬到 3.0：口令匣变卡券；「放行」名单并回受管名单里去掉 */
+    fun migrate() {
+        if (p.getBoolean("v3", false)) return
+        val old = runCatching { JSONArray(str("vault", "[]")) }.getOrDefault(JSONArray())
+        val moved = (0 until old.length()).mapNotNull { i ->
+            runCatching {
+                val saved = old.getJSONObject(i)
+                val body = JSONObject(String(Crypto.unb64u(saved.getString("t").split(".")[1]), Charsets.UTF_8))
+                Coupon(
+                    id = body.getString("id"), title = body.optString("t", "放行券"), reason = body.optString("r"),
+                    scope = body.optString("s", "all"), minutes = body.optInt("m"),
+                    expiresAt = body.optLong("exp") * 1000L, usedAt = saved.optLong("u"), addedAt = saved.optLong("a"),
+                )
+            }.getOrNull()
+        }
+        if (moved.isNotEmpty()) coupons = coupons + moved
+        val dropped = allowed
+        if (dropped.isNotEmpty()) managed = managed - dropped
+        p.edit().remove("vault").remove("allowed").remove("name").putBoolean("v3", true).apply()
+    }
 
     private fun today() = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
 

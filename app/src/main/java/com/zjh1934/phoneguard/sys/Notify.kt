@@ -9,21 +9,21 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import com.zjh1934.phoneguard.MainActivity
 import com.zjh1934.phoneguard.R
-import com.zjh1934.phoneguard.data.Store
 import java.util.concurrent.atomic.AtomicInteger
 
 object Notify {
     private const val GUARD = "guard"
     private const val HER = "her"
     private const val SESSION = "session"
-    private const val SESSION_ID = 7
+    private const val AUTHORIZE_ID = 7
+    private const val CONFIRM_ID = 8
     private val ids = AtomicInteger(100)
 
     fun channels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(GUARD, "守护状态", NotificationManager.IMPORTANCE_DEFAULT))
-        nm.createNotificationChannel(NotificationChannel(HER, "她的消息", NotificationManager.IMPORTANCE_HIGH))
-        nm.createNotificationChannel(NotificationChannel(SESSION, "遥控会话", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(HER, "AI 消息", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(SESSION, "AI 请求", NotificationManager.IMPORTANCE_HIGH))
     }
 
     private fun open(context: Context, page: String): PendingIntent = PendingIntent.getActivity(
@@ -53,36 +53,31 @@ object Notify {
         runCatching { context.getSystemService(NotificationManager::class.java).notify(id, notification) }
     }
 
-    fun info(context: Context, title: String, text: String) =
-        post(context, ids.incrementAndGet(), builder(context, GUARD, title, text, "home").build())
+    fun info(context: Context, title: String, text: String, page: String = "home") =
+        post(context, ids.incrementAndGet(), builder(context, GUARD, title, text, page).build())
 
-    fun message(context: Context, name: String, text: String) =
-        post(context, ids.incrementAndGet(), builder(context, HER, name, text, "home").build())
+    fun message(context: Context, text: String) =
+        post(context, ids.incrementAndGet(), builder(context, HER, "AI", text, "home").build())
 
-    fun sessionRequest(context: Context) {
-        val name = Store.herName
-        post(
-            context, SESSION_ID,
-            builder(context, SESSION, "${name}想操作你的手机", "同意后她能看屏幕、点和输入", "her")
-                .addAction(action(context, "同意", "accept"))
-                .addAction(action(context, "不要", "reject"))
-                .build(),
-        )
-    }
+    fun authorizeRequest(context: Context) = post(
+        context, AUTHORIZE_ID,
+        builder(context, SESSION, "允许 AI 操作手机？", "看当前屏幕、在后台屏里办事；发消息、付款前再问你", "ai")
+            .addAction(action(context, "同意", "auth_yes"))
+            .addAction(action(context, "不要", "auth_no"))
+            .build(),
+    )
 
-    fun sessionActive(context: Context) {
-        post(
-            context, SESSION_ID,
-            builder(context, SESSION, "${Store.herName}在操作手机", "熄屏、锁屏或点停止就结束", "her")
-                .setOngoing(true)
-                .setAutoCancel(false)
-                .setOnlyAlertOnce(true)
-                .addAction(action(context, "停止", "stop"))
-                .build(),
-        )
-    }
+    fun confirm(context: Context, word: String, app: String) = post(
+        context, CONFIRM_ID,
+        builder(context, SESSION, "AI 想在${app}点「$word」", "点允许它才能点", "ai")
+            .addAction(action(context, "允许", "confirm_yes"))
+            .addAction(action(context, "不允许", "confirm_no"))
+            .build(),
+    )
 
-    fun cancelSession(context: Context) {
-        context.getSystemService(NotificationManager::class.java).cancel(SESSION_ID)
-    }
+    fun cancelAuthorize(context: Context) =
+        context.getSystemService(NotificationManager::class.java).cancel(AUTHORIZE_ID)
+
+    fun cancelConfirm(context: Context) =
+        context.getSystemService(NotificationManager::class.java).cancel(CONFIRM_ID)
 }

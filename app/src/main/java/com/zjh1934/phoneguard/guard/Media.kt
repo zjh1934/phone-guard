@@ -11,7 +11,7 @@ import com.zjh1934.phoneguard.data.Store
 import java.io.File
 import java.util.Calendar
 
-/** 一段要播的视频：来自安装包或她后来下发的文件 */
+/** 一段要播的视频：来自安装包或 AI 后来下发的文件 */
 class Clip(
     private val asset: String?,
     private val file: File?,
@@ -30,7 +30,7 @@ class Clip(
 
 /**
  * 拦截页放哪条：文件名带 teas 的给「刚拦过又点开」，带 night 的给深夜，其余是日常。
- * 安装包里的来自仓库 media/intercept/，她远程下发的优先。
+ * 安装包里的来自仓库 media/intercept/，控制端下发的优先。
  */
 object Media {
     fun dir(context: Context) = File(context.filesDir, "media").apply { mkdirs() }
@@ -51,7 +51,7 @@ object Media {
         return if (custom.isFile) Clip(null, custom, muted = true, loop = true, then = null) else null
     }
 
-    /** 播一段带声音的台词；播完停在最后一帧（她下发过 idle 就接静音循环） */
+    /** 播一段带声音的台词；播完停在最后一帧（下发过 idle 就接静音循环） */
     fun next(context: Context, again: Boolean = false): Clip? {
         val all = videos(context)
         if (all.isEmpty()) return idle(context)

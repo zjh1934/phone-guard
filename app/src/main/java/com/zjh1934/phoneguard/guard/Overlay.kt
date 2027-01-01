@@ -29,7 +29,7 @@ import com.zjh1934.phoneguard.remote.Reports
 
 /**
  * 拦截页：无障碍浮层，直接盖在屏幕上（不需要悬浮窗权限，也不受后台弹出界面限制）。
- * 她的视频带声音播一段，之后静音循环；底部三个钮：知道 / 口令 / 申请。
+ * 视频带声音播一段；底部三个钮：知道 / 口令 / 申请。
  */
 class Overlay(private val service: GuardAccessibilityService) {
     private val wm = service.getSystemService(WindowManager::class.java)
@@ -184,41 +184,45 @@ class Overlay(private val service: GuardAccessibilityService) {
         val c: Context = service
         fun dp(v: Float) = Ui.dp(c, v)
         panel.removeAllViews()
-        val keys = Guard.keys(c)
         val now = System.currentTimeMillis()
-        val usable = Store.vault.filter { it.usedAt == 0L }.mapNotNull { saved ->
-            runCatching { Codes.verify(saved.token, keys, now) }.getOrNull()?.takeIf { it.id !in Store.spent }
-        }
+        val usable = Store.coupons.filter { it.usable(now) && (it.scope == "all" || it.scope == blockedId) }
+            .sortedBy { it.expiresAt }
         if (usable.isEmpty()) {
-            panel.addView(Ui.text(c, "口令匣是空的。她给了口令后，打开安守的「口令」页粘贴进来。", 14f, Color.LTGRAY))
+            panel.addView(Ui.text(c, "没有能用的券。AI 发来的会出现在这里；聊天里给的兑换码到「卡券」页输入。", 14f, Color.LTGRAY))
         } else {
             val list = Ui.column(c)
-            usable.forEach { code ->
-                val row = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(6f), 0, dp(6f)) }
+            usable.forEach { coupon ->
+                val ticket = LinearLayout(c).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(14f), dp(10f), dp(12f), dp(10f))
+                    background = Ui.shape(Color.argb(60, 255, 255, 255), dp(14f).toFloat())
+                }
+                val stub = Ui.text(c, "${coupon.minutes}\n分钟", 15f, Color.rgb(240, 168, 64), true).apply { gravity = Gravity.CENTER }
+                ticket.addView(stub, LinearLayout.LayoutParams(dp(52f), -2))
                 val words = Ui.column(c)
-                words.addView(Ui.text(c, code.title, 16f, Color.WHITE, true))
-                val who = if (code.scope == "all") "全部受管应用" else Apps.label(c, code.scope)
-                words.addView(Ui.text(c, "${code.minutes} 分钟 · $who", 12f, Color.LTGRAY))
-                row.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
-                val use = Ui.pill(c, "用", Color.rgb(217, 138, 31), Color.WHITE) { useCode(code.token) }
+                words.addView(Ui.text(c, coupon.title, 16f, Color.WHITE, true))
+                val who = if (coupon.scope == "all") "全部受管应用" else Apps.label(c, coupon.scope)
+                words.addView(Ui.text(c, who, 12f, Color.LTGRAY))
+                ticket.addView(words, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10f) })
+                val use = Ui.pill(c, "用", Color.rgb(217, 138, 31), Color.WHITE) { useCoupon(coupon.id) }
                 E2E.mark(use, "用")
-                row.addView(use)
-                list.addView(row)
+                ticket.addView(use)
+                list.addView(ticket, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8f) })
             }
             val scroll = ScrollView(c)
             scroll.addView(list)
-            panel.addView(scroll, LinearLayout.LayoutParams(-1, if (usable.size > 3) dp(220f) else -2))
+            panel.addView(scroll, LinearLayout.LayoutParams(-1, if (usable.size > 3) dp(240f) else -2))
         }
         panel.visibility = View.VISIBLE
     }
 
-    private fun useCode(token: String) {
+    private fun useCoupon(id: String) {
         try {
-            val id = blockedId
-            val code = Guard.use(service, token)
+            val target = blockedId
+            val coupon = Guard.use(service, id)
             dismiss()
-            Toast.makeText(service, "放行 ${code.minutes} 分钟", Toast.LENGTH_SHORT).show()
-            if (code.scope == "all" || code.scope == id) service.openApp(id)
+            Toast.makeText(service, "放行 ${coupon.minutes} 分钟", Toast.LENGTH_SHORT).show()
+            if (coupon.scope == "all" || coupon.scope == target) service.openApp(target)
         } catch (e: Codes.Invalid) {
             hint?.text = e.message
         }

@@ -12,6 +12,7 @@ import android.os.Looper
 import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowInsetsController
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -24,11 +25,12 @@ import com.zjh1934.phoneguard.guard.E2E
 import com.zjh1934.phoneguard.sys.Setup
 import com.zjh1934.phoneguard.sys.Shell
 import com.zjh1934.phoneguard.ui.Kit
+import com.zjh1934.phoneguard.ui.aiPage
 import com.zjh1934.phoneguard.ui.appsPage
-import com.zjh1934.phoneguard.ui.herPage
 import com.zjh1934.phoneguard.ui.homePage
 import com.zjh1934.phoneguard.ui.isXiaomi
-import com.zjh1934.phoneguard.ui.passPage
+import com.zjh1934.phoneguard.ui.logPage
+import com.zjh1934.phoneguard.ui.walletPage
 import rikka.shizuku.Shizuku
 import kotlin.concurrent.thread
 
@@ -40,16 +42,23 @@ class MainActivity : Activity() {
     var page = "home"
         private set
 
-    /** 应用页缓存，避免每次刷新都重新读图标 */
+    // 各页的现场，刷新时不丢
     var appCache: List<Apps.App>? = null
     val iconCache = HashMap<String, Drawable?>()
-    var gridPosition = 0
+    var listPosition = 0
+    var listOffset = 0
+    var walletInput = ""
+    var walletTab = 0
+    var logFilter = ""
 
     private val handler = Handler(Looper.getMainLooper())
-    private val refresh: () -> Unit = { render() }
+    private val refresh: () -> Unit = {
+        // 正在输兑换码时不重画，免得键盘收起、打的字丢掉
+        if (page != "wallet" || currentFocus !is EditText) render()
+    }
     private val tick = object : Runnable {
         override fun run() {
-            if (page == "home" || page == "her") render()
+            if (page == "home" || page == "ai") render()
             handler.postDelayed(this, 30_000)
         }
     }
@@ -73,7 +82,9 @@ class MainActivity : Activity() {
         root.addView(host, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(nav, LinearLayout.LayoutParams(-1, -2))
         root.setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            val bars = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime(),
+            )
             host.setPadding(bars.left, bars.top, bars.right, 0)
             nav.setPadding(bars.left, kit.dp(8), bars.right, bars.bottom + kit.dp(8))
             insets
@@ -149,8 +160,9 @@ class MainActivity : Activity() {
         val scroll = (host.getChildAt(0) as? ScrollView)?.takeIf { host.tag == page }?.scrollY ?: 0
         val view = when (page) {
             "apps" -> appsPage()
-            "pass" -> passPage()
-            "her" -> herPage()
+            "wallet" -> walletPage()
+            "ai" -> aiPage()
+            "logs" -> logPage()
             else -> homePage()
         }
         host.removeAllViews()
@@ -162,13 +174,14 @@ class MainActivity : Activity() {
 
     private fun renderNav() {
         nav.removeAllViews()
+        val current = if (page == "logs") "ai" else page
         listOf(
             Triple("home", "守护", R.drawable.nav_guard),
             Triple("apps", "应用", R.drawable.nav_apps),
-            Triple("pass", "口令", R.drawable.nav_pass),
-            Triple("her", Store.herName, R.drawable.nav_her),
+            Triple("wallet", "卡券", R.drawable.nav_pass),
+            Triple("ai", "AI", R.drawable.nav_ai),
         ).forEach { (key, label, icon) ->
-            val selected = key == page
+            val selected = key == current
             val item = kit.column().apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 setOnClickListener { show(key) }
@@ -185,8 +198,14 @@ class MainActivity : Activity() {
                     .apply { gravity = Gravity.CENTER_HORIZONTAL },
                 LinearLayout.LayoutParams(-1, -2),
             )
+            E2E.mark(item, "nav-$key")
             nav.addView(item, LinearLayout.LayoutParams(0, -2, 1f))
         }
+    }
+
+    @Deprecated("返回键：日志页回到 AI 页")
+    override fun onBackPressed() {
+        if (page == "logs") show("ai") else @Suppress("DEPRECATION") super.onBackPressed()
     }
 
     fun runOneTap() {

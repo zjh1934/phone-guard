@@ -4,10 +4,12 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import com.zjh1934.phoneguard.core.Codes
+import com.zjh1934.phoneguard.core.Coupon
 import com.zjh1934.phoneguard.core.Decision
 import com.zjh1934.phoneguard.core.Facts
 import com.zjh1934.phoneguard.core.Grant
 import com.zjh1934.phoneguard.core.RuleEngine
+import com.zjh1934.phoneguard.core.ShortCode
 import com.zjh1934.phoneguard.core.UEvent
 import com.zjh1934.phoneguard.core.Usage
 import com.zjh1934.phoneguard.core.Why
@@ -61,7 +63,7 @@ object Guard {
             day = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7,
             minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE),
             neverBlock = Apps.neverBlock(context),
-            allowed = Store.allowed,
+            allowed = emptySet(),
             managed = Store.managed,
             grants = Store.grants,
             pauseUntil = Store.pauseUntil,
@@ -97,27 +99,48 @@ object Guard {
         return list
     }
 
-    /** 从一段文字里取出口令放进口令匣 */
-    fun redeem(context: Context, text: String): Codes.Code {
-        val token = Codes.extract(text) ?: throw Codes.Invalid("没找到口令（口令以 AS1. 开头）")
-        val code = Codes.verify(token, keys(context), System.currentTimeMillis())
-        if (code.id in Store.spent) throw Codes.Invalid("这条口令已经用过了")
-        if (Store.vault.any { it.token == token }) throw Codes.Invalid("这条口令已经在口令匣里")
-        Store.vault = Store.vault + Store.Saved(token, System.currentTimeMillis(), 0L)
-        EventLog.add("pass", "收到口令「${code.title}」")
-        return code
+    private var misses = 0
+    private var missedAt = 0L
+
+    /** 手输或粘贴：8 位兑换码，或一段 AS1 长口令。返回到手的那张券 */
+    fun redeem(context: Context, input: String): Coupon {
+        val now = System.currentTimeMillis()
+        Codes.extract(input)?.let { token ->
+            val code = Codes.verify(token, keys(context), now)
+            if (code.id in Store.spent || Store.coupons.any { it.id == code.id }) throw Codes.Invalid("这张已经收过了")
+            val coupon = Coupon(code.id, code.title, code.reason, code.scope, code.minutes, code.expiresAt, addedAt = now)
+            Store.coupons = Store.coupons + coupon
+            EventLog.add("pass", "导入口令「${coupon.title}」")
+            return coupon
+        }
+        val short = ShortCode.normalize(input) ?: throw Codes.Invalid("兑换码是 8 位字母数字，或整段粘贴长口令")
+        if (misses >= 5 && now - missedAt < 60_000L) throw Codes.Invalid("输错太多次，过一分钟再试")
+        val hash = ShortCode.hash(short)
+        val found = Store.coupons.firstOrNull { !it.claimed && it.codeHash == hash }
+        if (found == null) {
+            misses++
+            missedAt = now
+            throw Codes.Invalid("兑换码不对，或者还没送到手机上")
+        }
+        if (found.expiresAt <= now) throw Codes.Invalid("这张已经过期")
+        misses = 0
+        val claimed = found.copy(claimed = true, addedAt = now)
+        Store.coupons = Store.coupons.map { if (it.id == found.id) claimed else it }
+        Store.answerAsks("coupon")
+        EventLog.add("pass", "兑换了「${claimed.title}」")
+        return claimed
     }
 
-    fun use(context: Context, token: String): Codes.Code {
+    fun use(context: Context, id: String): Coupon {
+        val coupon = Store.coupons.firstOrNull { it.id == id } ?: throw Codes.Invalid("找不到这张券")
         val now = System.currentTimeMillis()
-        val code = Codes.verify(token, keys(context), now)
-        if (code.id in Store.spent) throw Codes.Invalid("这条口令已经用过了")
-        Store.spent = Store.spent + code.id
-        Store.vault = Store.vault.map { if (it.token == token) it.copy(usedAt = now) else it }
-        Store.grants = Store.grants + Grant(code.scope, now + code.minutes * 60_000L, code.title)
-        val who = if (code.scope == "all") "受管应用" else Apps.label(context, code.scope)
-        EventLog.add("pass", "用了口令「${code.title}」：$who 放行 ${code.minutes} 分钟")
-        return code
+        if (!coupon.usable(now)) throw Codes.Invalid(if (coupon.usedAt > 0) "这张用过了" else "这张过期了")
+        Store.coupons = Store.coupons.map { if (it.id == id) it.copy(usedAt = now) else it }
+        Store.spent = Store.spent + id
+        Store.grants = Store.grants + Grant(coupon.scope, now + coupon.minutes * 60_000L, coupon.title)
+        val who = if (coupon.scope == "all") "受管应用" else Apps.label(context, coupon.scope)
+        EventLog.add("pass", "用了「${coupon.title}」：$who 放行 ${coupon.minutes} 分钟")
+        return coupon
     }
 
     fun focus(minutes: Int, byHer: Boolean) {
@@ -125,7 +148,7 @@ object Guard {
         val r = Store.rules
         if (until <= r.focusUntil && r.focusUntil > System.currentTimeMillis()) return
         Store.rules = r.copy(focusUntil = until, focusByHer = byHer)
-        EventLog.add("rule", (if (byHer) "${Store.herName}开了专注：" else "开了专注：") + "${RuleEngine.duration(minutes)}")
+        EventLog.add("rule", (if (byHer) "AI 开了专注：" else "开了专注：") + "${RuleEngine.duration(minutes)}")
     }
 
     fun emergency(minutes: Int) {

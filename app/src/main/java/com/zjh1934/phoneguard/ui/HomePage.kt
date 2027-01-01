@@ -5,18 +5,14 @@ import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
-import android.graphics.Outline
 import android.net.Uri
 import android.os.Build
 import android.os.CountDownTimer
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.CheckBox
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import com.zjh1934.phoneguard.GuardAccessibilityService
@@ -25,21 +21,25 @@ import com.zjh1934.phoneguard.core.RuleEngine
 import com.zjh1934.phoneguard.core.Schedule
 import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.data.Store
+import com.zjh1934.phoneguard.guard.Apps
 import com.zjh1934.phoneguard.guard.E2E
 import com.zjh1934.phoneguard.guard.Guard
+import com.zjh1934.phoneguard.remote.Reports
+import com.zjh1934.phoneguard.remote.VirtualScreen
 import com.zjh1934.phoneguard.sys.Setup
 import com.zjh1934.phoneguard.sys.Shell
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** 首页：现在拦不拦、AI 在干什么、手头的券、今天用了多少。常看常点的都在这一页。 */
 internal fun MainActivity.homePage(): View {
     val k = kit
     val facts = Guard.facts(this)
     val rules = Store.rules
     val window = RuleEngine.window(facts, rules)
     val running = GuardAccessibilityService.instance != null
-    val col = k.column().apply { setPadding(k.dp(22), k.dp(10), k.dp(22), k.dp(28)) }
+    val col = k.column().apply { setPadding(k.dp(20), k.dp(10), k.dp(20), k.dp(28)) }
 
     val head = k.row()
     head.addView(k.text("安守", 26f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
@@ -72,10 +72,11 @@ internal fun MainActivity.homePage(): View {
             dial.wordColor = k.p.accent
         }
         else -> {
+            val granted = facts.grants.maxByOrNull { it.until }
             dial.word = "放行中"
             dial.wordColor = k.p.safe
             val next = RuleEngine.minutesToNextStart(facts.day, facts.minute, rules)
-            dial.line = next?.let { (minutes, s) ->
+            dial.line = if (granted != null) "券到 ${Guard.clock(granted.until)}" else next?.let { (minutes, s) ->
                 val day = when (val d = (facts.minute + minutes) / 1440) {
                     0 -> ""
                     1 -> "明天 "
@@ -85,34 +86,24 @@ internal fun MainActivity.homePage(): View {
             } ?: "没有开着的时段"
         }
     }
-    col.addView(dial, LinearLayout.LayoutParams(-1, k.dp(290)))
-
-    val count = Store.managed.count { it !in Store.allowed }
-    col.addView(
-        k.text("受管应用 $count 个 · 改名单", 14f, k.p.brand, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, k.dp(4), 0, k.dp(8))
-            setOnClickListener { show("apps") }
-        },
-    )
+    col.addView(dial, LinearLayout.LayoutParams(-1, k.dp(250)))
 
     setupBlock(col)
-    herMessage(col)
+    aiStrip(col)
 
-    col.addView(k.section("现在专注"))
-    if (rules.focusUntil > facts.now) {
-        val note = if (rules.focusByHer) "${Store.herName}开的，到点放开" else "到点放开，提前放开要口令"
-        col.addView(k.item("专注到 ${Guard.clock(rules.focusUntil)}", note))
-    } else {
-        val row = k.row()
-        listOf(30, 60, 120).forEachIndexed { i, minutes ->
-            row.addView(
-                k.button(RuleEngine.duration(minutes), Tone.SOFT) { confirmFocus(minutes) },
-                LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = k.dp(10) },
-            )
+    if (window != null && facts.pauseUntil <= facts.now) {
+        val pending = Store.pendingAsk()
+        val label = if (pending != null) "申请已发出，等 AI 回应" else "向 AI 申请放行"
+        val ask = k.button(label, if (pending != null) Tone.SOFT else Tone.PRIMARY) {
+            toast(Reports.ask(this, "", urgent = false))
+            render()
         }
-        col.addView(row)
+        col.addView(ask, LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(12) })
     }
+
+    message(col)
+    couponStrip(col)
+    today(col, facts.usedTodayMin)
 
     val locked = window != null
     col.addView(k.section("时段"))
@@ -122,27 +113,105 @@ internal fun MainActivity.homePage(): View {
     }
     col.addView(k.item("＋ 添加时段", "比如睡前、上午做事时") { addSchedule() })
 
-    col.addView(k.section("每天时长"))
     val limit = if (rules.dailyLimitMin == 0) "不限" else RuleEngine.duration(rules.dailyLimitMin)
     val limitNote = when {
         rules.dailyLimitMin > 0 && !Setup.usageGranted(this) -> "需要开「使用情况访问」才算得出时长"
-        rules.limitByHer -> "${Store.herName}定的"
+        rules.limitByHer -> "AI 定的"
         else -> "受管应用合计，用完当天就拦"
     }
+    col.addView(k.divider())
     col.addView(k.item("每天最多", limitNote, k.text(limit, 15f, k.p.brand, true)) { chooseLimit(locked) })
 
-    col.addView(k.section("今天"))
-    col.addView(k.item("受管应用用了 ${RuleEngine.duration(facts.usedTodayMin)}", "拦下 ${Store.blocksToday} 次"))
-
-    if (locked && facts.pauseUntil <= facts.now) {
+    // 紧急解除只在连不上 AI 时给：平时放行由 AI 决定
+    val reachable = Store.paired && System.currentTimeMillis() - Store.linkOkAt < 10 * 60_000L
+    if (locked && facts.pauseUntil <= facts.now && !reachable) {
         col.addView(
-            k.button("紧急解除", Tone.DANGER) { confirmEmergency() },
+            k.button("连不上 AI：紧急解除", Tone.DANGER) { confirmEmergency() },
             LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(18) },
         )
     }
     return ScrollView(this).apply {
         isVerticalScrollBarEnabled = false
         addView(col)
+    }
+}
+
+/** 一句话说清 AI 现在的状态，和此刻能做的那一个动作 */
+private fun MainActivity.aiStrip(col: LinearLayout) {
+    val k = kit
+    val box = k.row().apply {
+        setPadding(k.dp(16), k.dp(12), k.dp(12), k.dp(12))
+        background = k.shape(k.p.surface, 18f, k.p.line)
+    }
+    val words = k.column()
+    val online = System.currentTimeMillis() - Store.linkOkAt < 2 * 60_000L
+    val (title, note) = when {
+        !Store.authorized -> "AI 还没授权" to "授权后能看屏幕、在后台办事"
+        VirtualScreen.open -> "AI 正在后台用${Apps.label(this, VirtualScreen.app)}" to "不占你的屏幕"
+        else -> "AI 待命" to (if (online) "在线" else "暂时连不上") +
+            if (Store.peekAt > 0) " · 上次看屏幕 ${Guard.clock(Store.peekAt)}" else ""
+    }
+    words.addView(k.text(title, 16f, bold = true))
+    words.addView(k.muted(note, 12f))
+    box.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+    val action = when {
+        !Store.authorized -> k.chip("授权", k.p.onBrand, k.p.brand) to { show("ai") }
+        VirtualScreen.open -> k.chip("查看", k.p.onBrand, k.p.brand) to { viewBackground() }
+        else -> k.chip("设置", k.p.ink, k.p.line) to { show("ai") }
+    }
+    action.first.setPadding(k.dp(14), k.dp(8), k.dp(14), k.dp(8))
+    action.first.setOnClickListener { action.second() }
+    box.addView(action.first)
+    col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(12) })
+}
+
+private fun MainActivity.message(col: LinearLayout) {
+    val text = Store.message
+    if (text.isEmpty()) return
+    val k = kit
+    val box = k.column().apply {
+        setPadding(k.dp(16), k.dp(12), k.dp(16), k.dp(12))
+        background = k.shape(k.p.safeSoft, 18f)
+    }
+    val at = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(Store.messageAt))
+    box.addView(k.muted("AI · $at", 12f))
+    box.addView(k.text(text, 15f))
+    col.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(12) })
+}
+
+private fun MainActivity.couponStrip(col: LinearLayout) {
+    val k = kit
+    val now = System.currentTimeMillis()
+    val usable = Store.coupons.filter { it.usable(now) }.sortedBy { it.expiresAt }
+    val head = k.row()
+    head.addView(k.section("卡券" + if (usable.isEmpty()) "" else " · ${usable.size} 张能用"), LinearLayout.LayoutParams(0, -2, 1f))
+    head.addView(k.text("全部 / 输兑换码 ›", 13f, k.p.brand, true).apply {
+        setPadding(0, k.dp(22), 0, k.dp(6))
+        setOnClickListener { show("wallet") }
+    })
+    col.addView(head)
+    if (usable.isEmpty()) {
+        col.addView(k.muted("手上没有券。要放行就向 AI 申请。"))
+        return
+    }
+    usable.take(2).forEach { coupon ->
+        col.addView(
+            ticket(coupon, "用") { confirmUse(coupon) },
+            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = k.dp(8) },
+        )
+    }
+}
+
+private fun MainActivity.today(col: LinearLayout, usedMin: Int) {
+    val k = kit
+    col.addView(k.section("今天"))
+    col.addView(k.text("受管应用 ${RuleEngine.duration(usedMin)} · 拦下 ${Store.blocksToday} 次", 16f))
+    val managed = Store.managed
+    val top = Guard.usageToday(this).entries.filter { it.key in managed && it.value >= 60_000L }
+        .sortedByDescending { it.value }.take(4)
+    val max = top.firstOrNull()?.value ?: 1L
+    top.forEach { (pkg, ms) ->
+        col.addView(usageLine(Apps.label(this, pkg), (ms / 60_000L).toInt(), ms.toFloat() / max))
     }
 }
 
@@ -205,44 +274,6 @@ internal fun isXiaomi() = listOf(Build.MANUFACTURER, Build.BRAND).any {
     it.equals("Xiaomi", true) || it.equals("Redmi", true) || it.equals("POCO", true)
 }
 
-/** 圆形头像 */
-internal fun MainActivity.portrait(size: Int): ImageView = ImageView(this).apply {
-    runCatching { assets.open("media/portrait.jpg").use { setImageBitmap(BitmapFactory.decodeStream(it)) } }
-    scaleType = ImageView.ScaleType.CENTER_CROP
-    outlineProvider = object : ViewOutlineProvider() {
-        override fun getOutline(view: View, outline: Outline) = outline.setOval(0, 0, view.width, view.height)
-    }
-    clipToOutline = true
-    layoutParams = LinearLayout.LayoutParams(size, size)
-}
-
-private fun MainActivity.herMessage(col: LinearLayout) {
-    val text = Store.herText
-    if (text.isEmpty()) return
-    val k = kit
-    val row = k.row().apply {
-        gravity = Gravity.TOP
-        setPadding(k.dp(14), k.dp(14), k.dp(14), k.dp(14))
-        background = k.shape(k.p.surface, 18f, k.p.line)
-    }
-    row.addView(portrait(k.dp(40)))
-    val words = k.column()
-    val at = SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(Date(Store.herAt))
-    words.addView(k.muted("${Store.herName} · $at", 12f))
-    words.addView(k.text(text, 15f))
-    row.addView(words, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = k.dp(12) })
-    col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(12) })
-}
-
-private fun MainActivity.confirmFocus(minutes: Int) {
-    AlertDialog.Builder(this)
-        .setTitle("专注 ${RuleEngine.duration(minutes)}？")
-        .setMessage("开始后受管应用都拦，到点自动放开；中途要放开得用口令。")
-        .setPositiveButton("开始") { _, _ -> Guard.focus(minutes, byHer = false) }
-        .setNegativeButton("算了", null)
-        .show()
-}
-
 private fun daysText(days: Int): String = when (days) {
     127 -> "每天"
     31 -> "工作日"
@@ -250,12 +281,12 @@ private fun daysText(days: Int): String = when (days) {
     else -> "周" + (0..6).filter { days and (1 shl it) != 0 }.joinToString("") { "一二三四五六日"[it].toString() }
 }
 
-private const val LOCKED = "现在是拦截时段，规则不能放宽；要用就走口令或紧急解除"
+private const val LOCKED = "现在是拦截时段，规则不能放宽；要用就走卡券或向 AI 申请"
 
 private fun MainActivity.scheduleRow(s: Schedule, locked: Boolean): View {
     val k = kit
     val note = "${RuleEngine.hm(s.startMin)} – ${RuleEngine.hm(s.endMin)} · ${daysText(s.days)}" +
-        if (s.byHer) " · ${Store.herName}定的" else ""
+        if (s.byHer) " · AI 定的" else ""
     val toggle = k.switch(s.on, enabled = !s.byHer) { on ->
         if (!on && locked) {
             toast(LOCKED)
@@ -267,7 +298,7 @@ private fun MainActivity.scheduleRow(s: Schedule, locked: Boolean): View {
     E2E.mark(toggle, "switch-${s.name}")
     return k.item(s.name, note, toggle) {
         when {
-            s.byHer -> toast("这是${Store.herName}定的，改不了")
+            s.byHer -> toast("这是AI 定的，改不了")
             locked -> toast(LOCKED)
             else -> editSchedule(s, isNew = false)
         }
@@ -357,7 +388,7 @@ private fun MainActivity.editSchedule(s: Schedule, isNew: Boolean) {
 private fun MainActivity.chooseLimit(locked: Boolean) {
     val rules = Store.rules
     if (rules.limitByHer) {
-        toast("这是${Store.herName}定的，改不了")
+        toast("这是AI 定的，改不了")
         return
     }
     val values = intArrayOf(0, 30, 60, 90, 120, 180)
@@ -381,7 +412,7 @@ private fun MainActivity.chooseLimit(locked: Boolean) {
 private fun MainActivity.confirmEmergency() {
     val dialog = AlertDialog.Builder(this)
         .setTitle("紧急解除 30 分钟？")
-        .setMessage("受管应用全部放行 30 分钟，会记下来给${Store.herName}看。")
+        .setMessage("受管应用全部放行 30 分钟，会记进日志，AI 看得到。")
         .setPositiveButton("解除") { _, _ -> Guard.emergency(30) }
         .setNegativeButton("算了", null)
         .show()

@@ -2,20 +2,31 @@ package com.zjh1934.phoneguard.remote
 
 import android.os.PowerManager
 import com.zjh1934.phoneguard.GuardAccessibilityService
+import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.data.Store
 import com.zjh1934.phoneguard.guard.E2E
-import com.zjh1934.phoneguard.guard.Session
 import org.json.JSONObject
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
-/** 和中继的长连接线程：亮屏时一直挂着等指令，熄屏几分钟看一次。 */
+/**
+ * 和中继的长轮询线程。亮屏时一直挂着；授权 AI 且开着「熄屏保持在线」时，熄屏也挂着（拿一个部分唤醒锁）。
+ */
 class Link(private val service: GuardAccessibilityService) : Thread("anshou-link") {
     @Volatile private var alive = true
     private val signal = Semaphore(0)
     private val replies = LinkedHashMap<String, JSONObject>()
     private var registeredAs = ""
+    private val wakeLock by lazy {
+        service.getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "anshou:link")
+            .apply { setReferenceCounted(false) }
+    }
+
+    private fun hold(on: Boolean) {
+        if (on) wakeLock.acquire(10 * 60_000L) else if (wakeLock.isHeld) wakeLock.release()
+    }
 
     fun wake() = signal.release()
 
@@ -46,12 +57,15 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
                     registeredAs = who
                     E2E.log("link:registered")
                 }
+                val awake = power.isInteractive
+                val online = Store.authorized && Store.keepOnline
+                hold(!awake && online)
                 val incoming = relay.poll()
                 Store.linkOkAt = System.currentTimeMillis()
                 Store.linkError = ""
                 backoff = 3_000L
                 if (incoming != null) handle(relay, incoming)
-                else if (!power.isInteractive && !Session.active) pause(4 * 60_000L)
+                else if (!power.isInteractive && !online) pause(4 * 60_000L)
             } catch (e: InterruptedException) {
                 // 守护关闭
             } catch (e: Throwable) {
@@ -62,6 +76,7 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
                 backoff = minOf(backoff * 2, 120_000L)
             }
         }
+        hold(false)
     }
 
     private fun handle(relay: Relay, incoming: Relay.Incoming) {
@@ -75,6 +90,8 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
             return
         }
         val body = incoming.body
+        val type = body?.optString("type").orEmpty()
+        val started = System.currentTimeMillis()
         val result = when {
             body == null -> failure(id, "bad_key", "解不开这条指令（配对码可能换过了）")
             abs(System.currentTimeMillis() / 1000 - body.optLong("ts")) > 900 ->
@@ -92,7 +109,11 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
         Store.controllerAt = System.currentTimeMillis()
         replies[id] = result
         while (replies.size > 20) replies.remove(replies.keys.first())
-        E2E.log("cmd:${body?.optString("type")} ok=${result.optBoolean("ok")}")
+        E2E.log("cmd:$type ok=${result.optBoolean("ok")}")
+        if (type != "ping") {
+            val outcome = if (result.optBoolean("ok")) "成功" else result.optJSONObject("error")?.optString("code")
+            EventLog.add("ai", "指令 $type：$outcome（${System.currentTimeMillis() - started} 毫秒）")
+        }
         relay.reply(id, result)
     }
 

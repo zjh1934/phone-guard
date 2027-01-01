@@ -1,7 +1,9 @@
 package com.zjh1934.phoneguard.remote
 
+import com.zjh1934.phoneguard.core.Chunks
 import com.zjh1934.phoneguard.core.Crypto
 import org.json.JSONObject
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -30,13 +32,34 @@ class Relay(private val base: String, private val deviceId: String, token: ByteA
         return Incoming(cmd.getString("cmd_id"), body)
     }
 
+    /** 回执超过一块就切开传：控制端网络差时，断一块只重取那一块 */
     fun reply(commandId: String, result: JSONObject) {
-        val (iv, ct) = Crypto.encrypt(key, result.toString().toByteArray(Charsets.UTF_8))
-        call(
-            "POST", "/v1/result",
-            JSONObject().put("device_id", deviceId).put("cmd_id", commandId)
-                .put("iv", Crypto.b64(iv)).put("ct", Crypto.b64(ct)),
-        )
+        val plain = result.toString().toByteArray(Charsets.UTF_8)
+        if (plain.size <= Chunks.SIZE) {
+            post(commandId, plain)
+            return
+        }
+        val parts = Chunks.split(plain)
+        parts.forEachIndexed { i, part -> post("$commandId.$i", part) }
+        val index = JSONObject().put("id", commandId).put("chunks", parts.size).put("sha256", Chunks.sha256(plain))
+        post(commandId, index.toString().toByteArray(Charsets.UTF_8))
+    }
+
+    private fun post(commandId: String, plain: ByteArray) {
+        val (iv, ct) = Crypto.encrypt(key, plain)
+        val body = JSONObject().put("device_id", deviceId).put("cmd_id", commandId)
+            .put("iv", Crypto.b64(iv)).put("ct", Crypto.b64(ct))
+        var failure: IOException? = null
+        repeat(4) { attempt ->
+            try {
+                call("POST", "/v1/result", body)
+                return
+            } catch (e: IOException) {
+                failure = e
+                Thread.sleep(1000L * (attempt + 1))
+            }
+        }
+        throw failure!!
     }
 
     private fun call(method: String, path: String, body: JSONObject?): JSONObject {

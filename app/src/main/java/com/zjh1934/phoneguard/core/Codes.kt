@@ -52,7 +52,7 @@ object Codes {
                 Signature.getInstance(alg).run { initVerify(key); update(signed); verify(sig) }
             }.getOrDefault(false)
         }
-        if (!ok) throw Invalid("签名不对，不是她签发的")
+        if (!ok) throw Invalid("签名不对，不是认过的控制端签发的")
         val json = runCatching { JSONObject(String(Crypto.unb64u(parts[1]), Charsets.UTF_8)) }
             .getOrElse { throw Invalid("口令内容损坏") }
         val code = Code(

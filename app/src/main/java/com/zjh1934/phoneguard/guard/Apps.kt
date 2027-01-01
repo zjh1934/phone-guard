@@ -27,7 +27,7 @@ object Apps {
         WECHAT, "com.eg.android.AlipayGphone",
         // 地图
         "com.autonavi.minimap", "com.baidu.BaiduMap", "com.tencent.map", "com.google.android.apps.maps",
-        // 她所在的应用
+        // AI 所在的应用
         "com.facebook.stella", "com.meta.ai",
     )
 

@@ -11,6 +11,12 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         prepare(this)
+        // 崩溃也记进日志，AI 和他都能看到
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { EventLog.add("err", "崩溃：${error.stackTraceToString().take(500)}") }
+            previous?.uncaughtException(thread, error)
+        }
         CheckJob.schedule(this)
     }
 
@@ -18,6 +24,7 @@ class App : Application() {
         fun prepare(context: Context) {
             Store.init(context)
             EventLog.init(context)
+            Store.migrate()
             Notify.channels(context)
         }
     }

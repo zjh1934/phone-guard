@@ -7,8 +7,10 @@ import android.content.pm.PackageInstaller
 import android.os.Build
 import com.zjh1934.phoneguard.App
 import com.zjh1934.phoneguard.BuildConfig
+import com.zjh1934.phoneguard.GuardAccessibilityService
 import com.zjh1934.phoneguard.data.EventLog
-import com.zjh1934.phoneguard.guard.Session
+import com.zjh1934.phoneguard.data.Store
+import com.zjh1934.phoneguard.remote.Confirms
 import kotlin.concurrent.thread
 
 /** 开机和自身更新后：恢复守护、重新排后台检查 */
@@ -31,14 +33,23 @@ class BootReceiver : BroadcastReceiver() {
     }
 }
 
-/** 通知栏上的同意 / 不要 / 停止 */
+/** 通知栏上的按钮 */
 class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         App.prepare(context)
+        val prompts = GuardAccessibilityService.instance?.prompts
         when (intent.action) {
-            "accept" -> Session.accept(context)
-            "reject" -> Session.reject(context)
-            "stop" -> Session.end(context, "他点了停止")
+            "auth_yes", "auth_no" -> {
+                val yes = intent.action == "auth_yes"
+                if (prompts != null) {
+                    prompts.decide(yes)
+                } else if (yes) {
+                    Store.authorized = true
+                }
+                Notify.cancelAuthorize(context)
+            }
+            "confirm_yes" -> Confirms.answer(context, true)
+            "confirm_no" -> Confirms.answer(context, false)
         }
     }
 }

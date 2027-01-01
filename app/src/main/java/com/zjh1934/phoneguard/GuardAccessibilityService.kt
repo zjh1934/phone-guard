@@ -13,21 +13,22 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.data.Store
 import com.zjh1934.phoneguard.guard.Apps
 import com.zjh1934.phoneguard.guard.E2E
 import com.zjh1934.phoneguard.guard.Guard
 import com.zjh1934.phoneguard.guard.Overlay
-import com.zjh1934.phoneguard.guard.Session
-import com.zjh1934.phoneguard.guard.SessionUi
-import com.zjh1934.phoneguard.guard.Spot
+import com.zjh1934.phoneguard.guard.Presence
+import com.zjh1934.phoneguard.guard.Prompts
 import com.zjh1934.phoneguard.remote.Link
+import com.zjh1934.phoneguard.remote.VirtualScreen
 
 /**
  * 守护本体。类名沿用旧版，覆盖安装后系统里开着的无障碍开关还认得它。
  *
- * 只做三件事：看前台换了什么应用、规则命中时盖上拦截页、承接遥控会话里的操作。
+ * 只做三件事：看主屏换了什么应用、规则命中时盖上拦截页、承接 AI 的看屏和后台屏操作。
  */
 class GuardAccessibilityService : AccessibilityService() {
 
@@ -40,8 +41,12 @@ class GuardAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     lateinit var overlay: Overlay
         private set
-    lateinit var sessionUi: SessionUi
+    lateinit var prompts: Prompts
         private set
+    lateinit var presence: Presence
+        private set
+    private var using = "" // 正在用的受管应用，记用了多久
+    private var usingSince = 0L
     private var link: Link? = null
     private var keyboards: Set<String> = emptySet()
     private var homes: Set<String> = emptySet()
@@ -59,8 +64,8 @@ class GuardAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
-                    Session.end(context, "熄屏")
                     overlay.dismiss()
+                    track("")
                     foreground = ""
                     foregroundPkg = ""
                 }
@@ -81,7 +86,8 @@ class GuardAccessibilityService : AccessibilityService() {
         App.prepare(this)
         instance = this
         overlay = Overlay(this)
-        sessionUi = SessionUi(this)
+        prompts = Prompts(this)
+        presence = Presence(this)
         keyboards = Apps.keyboards(this)
         homes = Apps.homes(this)
         val filter = IntentFilter().apply {
@@ -124,7 +130,20 @@ class GuardAccessibilityService : AccessibilityService() {
         onForeground(foreground)
     }
 
+    /** 记受管应用每次用了多久（给日志看他实际怎么用手机） */
+    private fun track(id: String) {
+        if (id == using) return
+        val now = SystemClock.elapsedRealtime()
+        val seconds = (now - usingSince) / 1000
+        if (using.isNotEmpty() && seconds >= 20) {
+            EventLog.add("use", "用了${Apps.label(this, using)} ${if (seconds >= 60) "${seconds / 60} 分钟" else "$seconds 秒"}")
+        }
+        using = if (id in Store.managed) id else ""
+        usingSince = now
+    }
+
     private fun onForeground(id: String) {
+        track(id)
         if (overlay.showing) {
             if (foregroundPkg == packageName) {
                 overlay.dismiss()
@@ -177,11 +196,13 @@ class GuardAccessibilityService : AccessibilityService() {
             if (getSystemService(PowerManager::class.java).isInteractive) {
                 val id = foreground
                 // 规则可能在用着用着的时候生效（到点、时长用完），所以要定时复查
-                val top = rootInActiveWindow?.packageName?.toString()
+                // 只看主屏的窗口：后台屏上的东西不算他在用
+                val top = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                    .maxByOrNull { it.layer }?.root?.packageName?.toString()
                 if (id.isNotEmpty() && (top == null || top == foregroundPkg)) check(id)
-                Spot.maybe(this@GuardAccessibilityService, id)
-                Session.checkIdle(this@GuardAccessibilityService)
             }
+            presence.tick()
+            VirtualScreen.checkIdle(this@GuardAccessibilityService)
             handler.postDelayed(this, 5_000)
         }
     }
@@ -200,14 +221,15 @@ class GuardAccessibilityService : AccessibilityService() {
 
     private fun shutdown() {
         if (instance !== this) return
-        Session.end(this, "守护关闭")
+        VirtualScreen.closeAsync(this)
         instance = null
         handler.removeCallbacksAndMessages(null)
         runCatching { unregisterReceiver(screenReceiver) }
         link?.quit()
         link = null
         overlay.dismiss()
-        sessionUi.clear()
+        prompts.clear()
+        presence.hide()
         EventLog.add("sys", "守护被关闭")
         Store.changed()
     }

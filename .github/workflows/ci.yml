@@ -80,7 +80,7 @@ jobs:
   e2e:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -90,9 +90,14 @@ jobs:
         with:
           name: debug-apk
       - name: 准备
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          pip install -q cryptography
+          pip install -q cryptography pillow
           npm i -g wrangler@4.172.1 >/dev/null
+          # 模拟器里要真的 Shizuku 才能测后台屏
+          gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk
+          ls -l shizuku.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
@@ -108,7 +113,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash -c 'timeout 900 bash scripts/e2e.sh > e2e.log 2>&1; code=$?; cat e2e.log; exit $code'
+          script: bash -c 'timeout 1200 bash scripts/e2e.sh > e2e.log 2>&1; code=$?; cat e2e.log; exit $code'
 
       - name: 截图传到 ci-preview
         if: always()
