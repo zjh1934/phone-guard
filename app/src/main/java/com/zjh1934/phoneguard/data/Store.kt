@@ -212,6 +212,11 @@ object Store {
         get() = str("replies")
         set(v) = put("replies", v)
 
+    /** 上次已记过的进程退出时刻，避免同一条退出原因反复记 */
+    var lastExitAt: Long
+        get() = p.getLong("exitAt", 0L)
+        set(v) = put("exitAt", v)
+
     // ---- AI 授权与设置 ----
     /** 总开关：开着时 AI 可以看当前屏幕、在后台屏里操作 */
     var authorized: Boolean

@@ -82,6 +82,13 @@ internal fun MainActivity.aiPage(): View {
         )
     }
 
+    if (!shizuku) {
+        col.addView(
+            k.button("Shizuku 已启动？重启安守接回") { Shell.restartApp(this) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = k.dp(10) },
+        )
+    }
+
     col.addView(k.section("连接"))
     col.addView(k.button("复制配对码给 AI") { copyPairing() })
     col.addView(k.muted("配对码只发给你的 AI：拿到它的人能看记录、发指令。", 12f).apply { setPadding(0, k.dp(8), 0, 0) })

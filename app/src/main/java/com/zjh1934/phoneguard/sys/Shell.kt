@@ -1,6 +1,11 @@
 package com.zjh1934.phoneguard.sys
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Intent
+import android.os.Process
+import android.os.SystemClock
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
@@ -51,6 +56,22 @@ object Shell {
         if (now - lastPoke < 10_000L) return
         lastPoke = now
         runCatching { ShizukuProvider.requestBinderForNonProviderProcess(context.applicationContext) }
+    }
+
+    /**
+     * Shizuku 晚于安守启动时 binder 不会自己送上门（虚拟机实测：监听和主动索要都不行）。
+     * 重启安守进程，ShizukuProvider 重新创建时就能接上。闹钟拉起主界面后自杀。
+     */
+    fun restartApp(context: Context) {
+        val intent = Intent(context, Class.forName("com.zjh1934.phoneguard.MainActivity"))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val pending = PendingIntent.getActivity(
+            context, 4022, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        context.getSystemService(AlarmManager::class.java)
+            ?.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 800, pending)
+        Process.killProcess(Process.myPid())
     }
 
     fun running(): Boolean {

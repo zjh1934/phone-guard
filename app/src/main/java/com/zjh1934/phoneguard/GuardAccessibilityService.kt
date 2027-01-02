@@ -1,6 +1,7 @@
 package com.zjh1934.phoneguard
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -106,9 +107,27 @@ class GuardAccessibilityService : AccessibilityService() {
         link = Link(this).also { it.start() }
         handler.post(ticker)
         Store.everOn = true
+        logLastExit()
         EventLog.add("sys", "守护开启")
         Store.changed()
         E2E.log("guard:connected")
+    }
+
+    /** 论坛请教学到的定位法：读系统记录的上次进程退出原因，分清被杀还是自崩 */
+    private fun logLastExit() {
+        runCatching {
+            val am = getSystemService(ActivityManager::class.java) ?: return
+            val info = am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() ?: return
+            if (info.timestamp <= Store.lastExitAt) return
+            Store.lastExitAt = info.timestamp
+            val reason = when (info.reason) {
+                1 -> "自退" ; 2 -> "信号杀" ; 3 -> "低内存" ; 4 -> "崩溃" ; 5 -> "原生崩溃"
+                6 -> "ANR" ; 7 -> "初始化失败" ; 8 -> "权限变更" ; 9 -> "过度耗资源"
+                10 -> "用户请求" ; 11 -> "依赖方死" ; 12 -> "其他" ; 13 -> "冻结" ; 14 -> "包状态变更"
+                else -> "原因${info.reason}"
+            }
+            EventLog.add("sys", "上次进程退出：$reason（${info.description ?: ""}）")
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
