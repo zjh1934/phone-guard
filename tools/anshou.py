@@ -326,6 +326,7 @@ def parser() -> argparse.ArgumentParser:
     ps.add_argument("--hours", type=float, default=48)
     ps.add_argument("--send", action="store_true", help="同时直接放进手机")
     sub.add_parser("say", help="给他发一句话").add_argument("text")
+    sub.add_parser("clipboard", help="把文字写进手机剪贴板（微信粘贴输入用）").add_argument("text")
     sub.add_parser("authorize", help="请他授权（看屏幕、后台操作）")
     pk = sub.add_parser("peek", help="看他当前屏幕（只看不动，需授权）")
     pk.add_argument("-o", "--out")
@@ -502,6 +503,8 @@ def run(a: argparse.Namespace) -> None:
         show(phone.send("coupon", args, wait=a.wait))
         if code:
             print(f"兑换码：{code[:4]}-{code[4:]}（发给他，在「卡券」页输入）")
+    elif a.cmd == "clipboard":
+        show(phone.send("clipboard", {"text": a.text}, wait=a.wait))
     elif a.cmd == "say":
         show(phone.send("say", {"text": a.text}, wait=a.wait))
     elif a.cmd in ("peek", "screen"):

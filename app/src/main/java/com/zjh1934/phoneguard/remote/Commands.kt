@@ -40,7 +40,7 @@ object Commands {
     private val MEDIA_NAME = Regex("presence(_[A-Za-z0-9-]{1,24})?|idle|line_[A-Za-z0-9_-]{1,32}")
 
     private val NEEDS_ACCESS = setOf(
-        "peek", "open", "screen", "tree", "tap", "long_press", "swipe", "type", "back", "enter", "close",
+        "peek", "open", "screen", "tree", "tap", "long_press", "swipe", "type", "back", "enter", "close", "clipboard",
     )
 
     fun run(service: GuardAccessibilityService, type: String, args: JSONObject): JSONObject {
@@ -58,6 +58,7 @@ object Commands {
             "coupon" -> coupon(service, args)
             "pass" -> pass(service, args)
             "say" -> say(service, args)
+            "clipboard" -> clipboard(service, args)
             "authorize" -> authorize(service)
             "trust" -> trust(args)
             "media" -> media(service, args)
@@ -244,6 +245,15 @@ object Commands {
         JSONObject().put("saved", coupon.title).put("minutes", coupon.minutes)
     } catch (e: Codes.Invalid) {
         throw Fail("bad_code", e.message.orEmpty())
+    }
+
+    /** 把文字写进系统剪贴板：微信这类 tree 为空、type 找不到输入框的应用靠长按粘贴输入 */
+    private fun clipboard(service: GuardAccessibilityService, args: JSONObject): JSONObject {
+        val text = args.getString("text").take(2000)
+        val cm = service.getSystemService(android.content.ClipboardManager::class.java)
+        cm.setPrimaryClip(android.content.ClipData.newPlainText("anshou", text))
+        val back = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(service)?.toString() }.getOrNull()
+        return JSONObject().put("set", back == text).put("len", text.length)
     }
 
     private fun say(service: GuardAccessibilityService, args: JSONObject): JSONObject {
