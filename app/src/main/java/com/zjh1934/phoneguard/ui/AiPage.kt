@@ -94,12 +94,47 @@ internal fun MainActivity.aiPage(): View {
     col.addView(k.muted("配对码只发给你的 AI：拿到它的人能看记录、发指令。", 12f).apply { setPadding(0, k.dp(8), 0, 0) })
     if (Store.paired) col.addView(k.button("换一个配对码", Tone.PLAIN) { confirmReset() })
 
-    col.addView(k.section("偏好"))
-    col.addView(k.item("操作时显示悬浮形象", "侧边，可拖动、可收起", k.switch(Store.presence) {
-        Store.presence = it
-        if (!it) GuardAccessibilityService.instance?.presence?.hide()
+    col.addView(k.section("悬浮窗"))
+    val cfg = Store.presenceCfg
+    fun save(next: com.zjh1934.phoneguard.core.PresenceCfg) {
+        Store.presenceCfg = next
+        if (!next.enabled) GuardAccessibilityService.instance?.presence?.hide()
+    }
+    col.addView(k.item("显示悬浮形象", "侧边，可拖动、双指缩放、长按出菜单", k.switch(cfg.enabled) {
+        save(cfg.copy(enabled = it))
     }))
     col.addView(k.divider())
+    col.addView(k.item("常驻显示", "没操作时也挂在侧边；关掉只在 AI 干活时出现", k.switch(cfg.resident) {
+        save(cfg.copy(resident = it))
+    }))
+    col.addView(k.divider())
+    col.addView(k.item("松手吸边", "拖完自动贴到最近的屏幕边", k.switch(cfg.snapEdge) {
+        save(cfg.copy(snapEdge = it))
+    }))
+    col.addView(k.divider())
+    col.addView(k.item("收起时半藏", "只露一条边，点一下弹回；关掉则完全消失", k.switch(cfg.tuck) {
+        save(cfg.copy(tuck = it))
+    }))
+    col.addView(k.divider())
+    col.addView(k.item("干活时绿边", "后台屏缩略图加状态边框", k.switch(cfg.statusGlow) {
+        save(cfg.copy(statusGlow = it))
+    }))
+    col.addView(k.divider())
+    col.addView(k.sliderRow("形象大小", 40, 200, cfg.widthDp, " dp") { save(cfg.copy(widthDp = it)) })
+    col.addView(k.sliderRow("后台缩略大小", 64, 240, cfg.thumbWidthDp, " dp") { save(cfg.copy(thumbWidthDp = it)) })
+    col.addView(k.sliderRow("透明度", 30, 100, (cfg.alpha * 100).toInt(), "%") { save(cfg.copy(alpha = it / 100.0)) })
+    col.addView(k.sliderRow("圆角", 0, 48, cfg.cornerDp, " dp") { save(cfg.copy(cornerDp = it)) })
+    val modeLabel = when (cfg.mode) { "presence" -> "只看形象"; "thumb" -> "只看后台"; else -> "自动切换" }
+    col.addView(k.item("形态", "AI 干活时自动变后台屏小画面", k.chip(modeLabel, k.p.onBrand, k.p.brand)) {
+        save(cfg.copy(mode = when (cfg.mode) { "auto" -> "presence"; "presence" -> "thumb"; else -> "auto" }))
+    })
+    col.addView(k.divider())
+    val idleLabel = when (cfg.idleHideSec) { 0 -> "不隐藏"; 60 -> "1 分钟"; 300 -> "5 分钟"; else -> "15 分钟" }
+    col.addView(k.item("闲置隐藏", "多久没操作自动藏起形象", k.chip(idleLabel, k.p.onBrand, k.p.brand)) {
+        save(cfg.copy(idleHideSec = when (cfg.idleHideSec) { 0 -> 60; 60 -> 300; 300 -> 900; else -> 0 }))
+    })
+
+    col.addView(k.section("偏好"))
     col.addView(k.item("熄屏也保持在线", "手机闲着 AI 也够得着，稍费电", k.switch(Store.keepOnline) {
         Store.keepOnline = it
         GuardAccessibilityService.instance?.wakeLink()

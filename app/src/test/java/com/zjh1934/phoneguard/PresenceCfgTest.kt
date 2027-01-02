@@ -52,6 +52,34 @@ class PresenceCfgTest {
     }
 
     @Test
+    fun snapTuckGlowMergeAndClamp() {
+        val cfg = PresenceCfg().merged(
+            JSONObject().put("snapEdge", false).put("tuck", false)
+                .put("peekDp", 999).put("statusGlow", false),
+        )
+        assertFalse(cfg.snapEdge)
+        assertFalse(cfg.tuck)
+        assertEquals(48, cfg.peekDp)
+        assertFalse(cfg.statusGlow)
+        val back = PresenceCfg.fromJson(cfg.toJson())
+        assertFalse(back.snapEdge)
+        assertEquals(48, back.peekDp)
+    }
+
+    @Test
+    fun boxHeightFollowsMaterialAspect() {
+        // 素材 3:4（宽高比 0.75），宽 72 → 高 96
+        assertEquals(96, PresenceCfg.boxHeightDp(72, 0.75, true, 50))
+        // 方图宽 100 → 高 100
+        assertEquals(100, PresenceCfg.boxHeightDp(100, 1.0, true, 50))
+        // 没锁定或比例未知 → 用配置高度
+        assertEquals(50, PresenceCfg.boxHeightDp(72, 0.75, false, 50))
+        assertEquals(50, PresenceCfg.boxHeightDp(72, 0.0, true, 50))
+        // 极端比例夹紧
+        assertEquals(300, PresenceCfg.boxHeightDp(200, 0.1, true, 50))
+    }
+
+    @Test
     fun jsonRoundTrip() {
         val cfg = PresenceCfg(enabled = false, mode = "thumb", material = "working", thumbFps = 10)
         val back = PresenceCfg.fromJson(cfg.toJson())

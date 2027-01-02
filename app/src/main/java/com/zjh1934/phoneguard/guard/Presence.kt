@@ -2,6 +2,8 @@ package com.zjh1934.phoneguard.guard
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.animation.ValueAnimator
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -19,6 +21,8 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.media.MediaMetadataRetriever
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -47,6 +51,9 @@ class Presence(private val service: GuardAccessibilityService) {
     private var signature = ""
     private var lastPing = 0L
     private var folded = false
+    private var tucked = false
+    private var aspectCacheKey = ""
+    private var aspectCache = 0.0
     private var expanded = false
     private var menuOpen = false
     private var lastFrameAt = 0L
@@ -75,7 +82,7 @@ class Presence(private val service: GuardAccessibilityService) {
     fun ping() {
         main.post {
             val now = SystemClock.elapsedRealtime()
-            if (now - lastPing > 90_000L) folded = false
+            if (now - lastPing > 90_000L) { folded = false; tucked = false }
             lastPing = now
             refresh()
         }
@@ -120,7 +127,7 @@ class Presence(private val service: GuardAccessibilityService) {
         }
         val material = materialFile(cfg)
         val sig = listOf(
-            cfg.toJson().toString(), form.name, expanded, menuOpen,
+            cfg.toJson().toString(), form.name, expanded, menuOpen, tucked,
             material?.absolutePath.orEmpty(), material?.lastModified() ?: 0L,
         ).joinToString("|")
         if (view != null && sig == signature) {
@@ -165,7 +172,8 @@ class Presence(private val service: GuardAccessibilityService) {
         val screenH = metrics.heightPixels
 
         val (boxW, boxH) = when {
-            form == Form.PRESENCE -> dp(cfg.widthDp.toFloat()) to dp(cfg.heightDp.toFloat())
+            form == Form.PRESENCE -> dp(cfg.widthDp.toFloat()) to
+                dp(PresenceCfg.boxHeightDp(cfg.widthDp, materialAspect(material), cfg.aspectLock, cfg.heightDp).toFloat())
             expanded -> {
                 val w = (screenW * cfg.expandedScale).toInt()
                 val ratio = VirtualScreen.space().let { it.height.toFloat() / 540f }
@@ -181,9 +189,15 @@ class Presence(private val service: GuardAccessibilityService) {
         val row = LinearLayout(service).apply { gravity = Gravity.CENTER_VERTICAL }
         val menu = Ui.column(service).apply { visibility = if (menuOpen) View.VISIBLE else View.GONE }
         val fold = Ui.pill(service, "收起", Color.rgb(41, 56, 52), Color.WHITE) {
-            folded = true
+            if (cfg.tuck) tucked = true else folded = true
             menuOpen = false
             refresh()
+        }
+        val smaller = Ui.pill(service, "－ 小一点", Color.rgb(41, 56, 52), Color.WHITE) {
+            menuOpen = false; resize(cfg, form, 0.85)
+        }
+        val bigger = Ui.pill(service, "＋ 大一点", Color.rgb(41, 56, 52), Color.WHITE) {
+            menuOpen = false; resize(cfg, form, 1.18)
         }
         val switch = Ui.pill(
             service,
@@ -196,7 +210,9 @@ class Presence(private val service: GuardAccessibilityService) {
         }
         val halt = Ui.pill(service, "停止", Color.rgb(184, 67, 47), Color.WHITE) { stop() }
         E2E.mark(halt, "停止")
-        menu.addView(fold)
+        menu.addView(smaller)
+        menu.addView(bigger, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
+        menu.addView(fold, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(switch, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(halt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         // 菜单开在哪边看盒子贴哪边：贴右开左边，贴左开右边，不被屏幕切掉
@@ -245,6 +261,9 @@ class Presence(private val service: GuardAccessibilityService) {
         }
         box.clipToOutline = true
         box.alpha = cfg.alpha.toFloat()
+        if (cfg.statusGlow && form == Form.THUMB) {
+            box.foreground = Ui.shape(Color.TRANSPARENT, dp(cfg.cornerDp.toFloat()).toFloat(), Color.rgb(46, 160, 90), dp(2f))
+        }
         row.addView(box, LinearLayout.LayoutParams(boxW, boxH))
         if (!menuOnLeft) {
             row.addView(menu, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
@@ -255,15 +274,21 @@ class Presence(private val service: GuardAccessibilityService) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
         )
         p.gravity = Gravity.TOP or Gravity.END
-        p.x = posX
+        p.x = if (tucked && !menuOpen) {
+            // 半收起：贴边只露 peekDp 一条，点它弹回
+            val onRight = posX + totalW / 2 <= screenW / 2
+            if (onRight) -(totalW - dp(cfg.peekDp.toFloat())) else screenW - dp(cfg.peekDp.toFloat())
+        } else posX
         p.y = ((savedPos?.second ?: cfg.posY) * screenH).toInt()
-        clamp(p, totalW, boxH, screenW, screenH)
+        if (!tucked) clamp(p, totalW, boxH, screenW, screenH)
         params = p
 
         var startX = 0f
         var startY = 0f
         var originX = 0
         var originY = 0
+        var pinchStart = 0f
+        var pinchScale = 1f
         val gesture = HoldGesture(dp(6f).toFloat())
         val longPress = Runnable {
             if (gesture.timeout() == HoldGesture.Kind.Hold) {
@@ -281,7 +306,25 @@ class Presence(private val service: GuardAccessibilityService) {
                     gesture.down()
                     main.postDelayed(longPress, 450)
                 }
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    if (event.pointerCount == 2) {
+                        pinchStart = hypot(
+                            event.getX(0) - event.getX(1), event.getY(0) - event.getY(1),
+                        )
+                        pinchScale = 1f
+                        main.removeCallbacks(longPress)
+                    }
+                }
                 MotionEvent.ACTION_MOVE -> {
+                    if (event.pointerCount == 2 && pinchStart > 0f) {
+                        val now = hypot(
+                            event.getX(0) - event.getX(1), event.getY(0) - event.getY(1),
+                        )
+                        pinchScale = (now / pinchStart).coerceIn(0.5f, 2f)
+                        row.scaleX = pinchScale
+                        row.scaleY = pinchScale
+                        return@setOnTouchListener true
+                    }
                     val dx = event.rawX - startX
                     val dy = event.rawY - startY
                     if (gesture.move(hypot(dx, dy)) == HoldGesture.Kind.Drag) {
@@ -294,20 +337,52 @@ class Presence(private val service: GuardAccessibilityService) {
                         runCatching { wm.updateViewLayout(row, p) }
                     }
                 }
+                MotionEvent.ACTION_POINTER_UP -> {
+                    if (pinchStart > 0f && pinchScale != 1f) {
+                        row.scaleX = 1f
+                        row.scaleY = 1f
+                        resize(cfg, form, pinchScale.toDouble())
+                        pinchStart = 0f
+                        pinchScale = 1f
+                    }
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     main.removeCallbacks(longPress)
                     when {
-                        gesture.kind == HoldGesture.Kind.Drag -> Store.setPresencePos(
-                            form.name.lowercase(),
-                            (p.x / metrics.density).toInt(),
-                            p.y.toDouble() / screenH,
-                        )
+                        gesture.kind == HoldGesture.Kind.Drag -> {
+                            val save = {
+                                Store.setPresencePos(
+                                    form.name.lowercase(),
+                                    (p.x / metrics.density).toInt(),
+                                    p.y.toDouble() / screenH,
+                                )
+                            }
+                            if (cfg.snapEdge && !expanded) {
+                                // 松手吸到最近的边（Mika 弹簧吸附的轻量版）
+                                val inset = dp(cfg.edgeInsetDp.toFloat())
+                                val rightX = inset
+                                val leftX = maxOf(inset, screenW - totalW - inset)
+                                val target = if (p.x + totalW / 2 <= screenW / 2) rightX else leftX
+                                ValueAnimator.ofInt(p.x, target).apply {
+                                    duration = 240
+                                    interpolator = DecelerateInterpolator()
+                                    addUpdateListener {
+                                        p.x = it.animatedValue as Int
+                                        runCatching { wm.updateViewLayout(row, p) }
+                                    }
+                                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                                        override fun onAnimationEnd(a: android.animation.Animator) = save()
+                                    })
+                                    start()
+                                }
+                            } else save()
+                        }
                         gesture.kind == HoldGesture.Kind.Hold -> Unit
                         event.actionMasked == MotionEvent.ACTION_UP -> {
-                            if (form == Form.THUMB) {
-                                expanded = !expanded
-                            } else {
-                                menuOpen = !menuOpen
+                            when {
+                                tucked -> tucked = false
+                                form == Form.THUMB -> expanded = !expanded
+                                else -> menuOpen = !menuOpen
                             }
                             refresh()
                         }
@@ -324,6 +399,43 @@ class Presence(private val service: GuardAccessibilityService) {
                 main.post(frameTicker)
             }
         }
+    }
+
+    /** 双指缩放/菜单大小按钮：按形态改对应尺寸字段，存配置立即生效 */
+    private fun resize(cfg: PresenceCfg, form: Form, factor: Double) {
+        Store.presenceCfg = when {
+            form == Form.THUMB && expanded -> cfg.copy(
+                expandedScale = (cfg.expandedScale * factor).coerceIn(0.4, 0.95),
+            )
+            form == Form.THUMB -> cfg.copy(
+                thumbWidthDp = (cfg.thumbWidthDp * factor).toInt().coerceIn(64, 240),
+            )
+            else -> cfg.copy(widthDp = (cfg.widthDp * factor).toInt().coerceIn(40, 200))
+        }
+    }
+
+    /** 素材真实宽高比（宽/高），读不到返回 0；按路径+修改时间缓存 */
+    private fun materialAspect(file: File?): Double {
+        if (file == null) return 0.0
+        val key = file.absolutePath + ":" + file.lastModified()
+        if (key == aspectCacheKey) return aspectCache
+        val aspect = runCatching {
+            if (file.extension == "mp4") {
+                val r = MediaMetadataRetriever()
+                r.setDataSource(file.absolutePath)
+                val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toDouble() ?: 0.0
+                val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toDouble() ?: 0.0
+                r.release()
+                if (h > 0) w / h else 0.0
+            } else {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, opts)
+                if (opts.outHeight > 0) opts.outWidth.toDouble() / opts.outHeight else 0.0
+            }
+        }.getOrDefault(0.0)
+        aspectCacheKey = key
+        aspectCache = aspect
+        return aspect
     }
 
     /** 夹紧在屏内：贴边不切一半，拖也拖不出去 */

@@ -24,6 +24,10 @@ data class PresenceCfg(
     val thumbShortSide: Int = 360,
     val thumbWidthDp: Int = 108,
     val expandedScale: Double = 0.7,
+    val snapEdge: Boolean = true,
+    val tuck: Boolean = true,
+    val peekDp: Int = 18,
+    val statusGlow: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("version", VERSION)
@@ -44,6 +48,10 @@ data class PresenceCfg(
         .put("thumbShortSide", thumbShortSide)
         .put("thumbWidthDp", thumbWidthDp)
         .put("expandedScale", expandedScale)
+        .put("snapEdge", snapEdge)
+        .put("tuck", tuck)
+        .put("peekDp", peekDp)
+        .put("statusGlow", statusGlow)
 
     /** 把控制端给的部分字段合并进来；不认识的字段忽略，数值逐个夹紧 */
     fun merged(patch: JSONObject): PresenceCfg {
@@ -65,6 +73,10 @@ data class PresenceCfg(
             thumbShortSide = patch.optInt("thumbShortSide", thumbShortSide).coerceIn(180, 720),
             thumbWidthDp = patch.optInt("thumbWidthDp", thumbWidthDp).coerceIn(64, 240),
             expandedScale = patch.optDouble("expandedScale", expandedScale).coerceIn(0.4, 0.95),
+            snapEdge = patch.optBoolean("snapEdge", snapEdge),
+            tuck = patch.optBoolean("tuck", tuck),
+            peekDp = patch.optInt("peekDp", peekDp).coerceIn(8, 48),
+            statusGlow = patch.optBoolean("statusGlow", statusGlow),
         )
         // 比例锁定：只改了宽或只改了高时，另一边按原比例跟随
         if (next.aspectLock) {
@@ -83,6 +95,15 @@ data class PresenceCfg(
     companion object {
         const val VERSION = 1
         val MODES = setOf("auto", "presence", "thumb")
+
+        /**
+         * 形象盒子高度：比例锁定时跟着素材真实长宽比走（整张放得下、不裁不拉伸，
+         * Mika 小窗同款思路），素材比例未知或没锁定时用配置高度。
+         */
+        fun boxHeightDp(widthDp: Int, materialAspect: Double, aspectLock: Boolean, heightDp: Int): Int =
+            if (aspectLock && materialAspect > 0.05 && materialAspect < 20.0) {
+                (widthDp / materialAspect).toInt().coerceIn(40, 300)
+            } else heightDp
 
         fun fromJson(json: JSONObject?): PresenceCfg =
             if (json == null) PresenceCfg() else PresenceCfg().merged(json)

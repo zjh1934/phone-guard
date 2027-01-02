@@ -10,6 +10,7 @@ import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 
@@ -110,6 +111,28 @@ class Kit(val context: Context) {
             intArrayOf(p.accent, p.muted),
         )
         setOnCheckedChangeListener { _, value -> onChange(value) }
+    }
+
+    /** 滑杆行：标题 + 当前值 + 滑杆，松手才回调（避免拖动中反复重建页面） */
+    fun sliderRow(title: String, min: Int, max: Int, value: Int, unit: String, onDone: (Int) -> Unit): LinearLayout {
+        val col = column().apply { setPadding(0, dp(10f), 0, dp(10f)) }
+        val head = row()
+        head.addView(text(title, 16f), LinearLayout.LayoutParams(0, -2, 1f))
+        val label = muted("$value$unit")
+        head.addView(label)
+        col.addView(head)
+        col.addView(SeekBar(context).apply {
+            this.max = max - min
+            progress = value - min
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                    label.text = "${progress + min}$unit"
+                }
+                override fun onStartTrackingTouch(bar: SeekBar) = Unit
+                override fun onStopTrackingTouch(bar: SeekBar) = onDone(bar.progress + min)
+            })
+        }, LinearLayout.LayoutParams(-1, -2))
+        return col
     }
 
     /** 一行设置：左边标题和说明，右边放一个控件 */
