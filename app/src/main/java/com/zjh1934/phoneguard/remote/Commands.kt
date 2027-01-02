@@ -40,7 +40,7 @@ object Commands {
     private val MEDIA_NAME = Regex("presence(_[A-Za-z0-9-]{1,24})?|idle|line_[A-Za-z0-9_-]{1,32}")
 
     private val NEEDS_ACCESS = setOf(
-        "peek", "open", "screen", "tree", "tap", "long_press", "swipe", "type", "back", "enter", "close", "clipboard",
+        "peek", "open", "screen", "tree", "tap", "long_press", "swipe", "type", "back", "enter", "close", "clipboard", "paste",
     )
 
     fun run(service: GuardAccessibilityService, type: String, args: JSONObject): JSONObject {
@@ -80,6 +80,12 @@ object Commands {
                 guardMoney(service)
                 gate(service, "回车发送")
                 VirtualScreen.key(service, 66)
+                done(service)
+            }
+            "paste" -> {
+                // KEYCODE_PASTE 直发：微信这类无障碍树为空的应用，
+                // 长按不出菜单时靠它把剪贴板贴进已聚焦的输入框
+                VirtualScreen.key(service, 279)
                 done(service)
             }
             "close" -> {
