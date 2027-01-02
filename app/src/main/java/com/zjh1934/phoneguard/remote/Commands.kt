@@ -250,10 +250,10 @@ object Commands {
     /** 把文字写进系统剪贴板：微信这类 tree 为空、type 找不到输入框的应用靠长按粘贴输入 */
     private fun clipboard(service: GuardAccessibilityService, args: JSONObject): JSONObject {
         val text = args.getString("text").take(2000)
-        val cm = service.getSystemService(android.content.ClipboardManager::class.java)
-        cm.setPrimaryClip(android.content.ClipData.newPlainText("anshou", text))
-        val back = runCatching { cm.primaryClip?.getItemAt(0)?.coerceToText(service)?.toString() }.getOrNull()
-        return JSONObject().put("set", back == text).put("len", text.length)
+        val result = com.zjh1934.phoneguard.sys.Shell.setClipboard(service, text)
+            ?: return JSONObject().put("set", false).put("error", "no_shizuku")
+        return JSONObject().put("set", result == "ok").put("len", text.length)
+            .apply { if (result != "ok") put("error", result) }
     }
 
     private fun say(service: GuardAccessibilityService, args: JSONObject): JSONObject {

@@ -14,5 +14,7 @@ interface IShell {
     void vDestroy() = 4;
     /** 协议版本握手：旧 shell 进程没有这个方法，调用会失败，App 据此提示重启 Shizuku */
     int version() = 5;
+    /** 以 shell 身份写系统剪贴板（App 后台写会被系统拦），返回 ok 或 err:原因 */
+    String setClipboard(String text) = 6;
     void destroy() = 16777114;
 }

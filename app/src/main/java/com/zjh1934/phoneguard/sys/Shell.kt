@@ -124,6 +124,12 @@ object Shell {
             .getOrElse { "err:old_shell" }
     }
 
+    /** 以 shell 身份写剪贴板，返回 ok / err:原因 / null（Shizuku 不可用） */
+    fun setClipboard(context: Context, text: String): String? {
+        val shell = connect(context) ?: return null
+        return runCatching { shell.setClipboard(text) }.getOrElse { "err:old_shell" }
+    }
+
     fun destroyDisplay(context: Context) {
         connect(context)?.let { runCatching { it.vDestroy() } }
     }

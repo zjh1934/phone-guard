@@ -1,5 +1,6 @@
 package com.zjh1934.phoneguard.sys
 
+import android.content.ClipData
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -58,6 +59,37 @@ class ShellService : IShell.Stub {
         display?.release()
         display = null
     }
+
+    /**
+     * 以 shell 身份经 IClipboard 写剪贴板（scrcpy 同款路子）：
+     * App 在后台 setPrimaryClip 会被系统拦，shell 身份不受限。
+     * 方法签名随系统版本变化，按参数个数反射试。
+     */
+    override fun setClipboard(text: String): String = runCatching {
+        val binder = Class.forName("android.os.ServiceManager")
+            .getMethod("getService", String::class.java).invoke(null, "clipboard") as IBinder
+        val cb = Class.forName("android.content.IClipboard\$Stub")
+            .getMethod("asInterface", IBinder::class.java).invoke(null, binder)
+        val clip = ClipData.newPlainText("anshou", text)
+        val pkg = "com.android.shell"
+        val user = android.os.Process.myUid() / 100000
+        val set = cb.javaClass.methods.first { it.name == "setPrimaryClip" }
+        when (set.parameterCount) {
+            4 -> set.invoke(cb, clip, pkg, null, user)
+            3 -> set.invoke(cb, clip, pkg, user)
+            else -> set.invoke(cb, clip, pkg)
+        }
+        val get = cb.javaClass.methods.firstOrNull { it.name == "getPrimaryClip" }
+        val back = get?.let {
+            val got = when (it.parameterCount) {
+                3 -> it.invoke(cb, pkg, null, user)
+                2 -> it.invoke(cb, pkg, user)
+                else -> it.invoke(cb, pkg)
+            } as? ClipData
+            got?.takeIf { c -> c.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+        }
+        if (back == text) "ok" else "err:readback"
+    }.getOrElse { "err:${it.cause?.javaClass?.simpleName ?: it.javaClass.simpleName}" }
 
     override fun destroy() {
         vDestroy()
