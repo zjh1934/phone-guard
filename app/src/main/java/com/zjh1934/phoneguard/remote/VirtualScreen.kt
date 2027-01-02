@@ -405,9 +405,11 @@ object VirtualScreen {
     /** 往当前输入框填字；密码框一律不填。成功返回 null */
     fun type(service: AccessibilityService, text: String): String? {
         requireOpen()
-        val node = roots(service).firstNotNullOfOrNull { it.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }
+        // 只填已聚焦的框；没聚焦时若全屏只有一个输入框才用它，多个就让 AI 先点明哪个，免得填错地方
+        val focused = roots(service).firstNotNullOfOrNull { it.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }
             ?.takeIf { it.isEditable }
-            ?: return "没找到已聚焦的输入框，先 tap 一下输入框再 type"
+        val node = focused ?: nodes(service).filter { it.isEditable && it.isVisibleToUser }
+            .singleOrNull() ?: return "没找到已聚焦的输入框，先 tap 一下输入框再 type"
         if (node.isPassword) return "密码框不代填"
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
