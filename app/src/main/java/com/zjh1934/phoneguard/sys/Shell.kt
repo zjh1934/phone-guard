@@ -8,6 +8,7 @@ import android.os.IBinder
 import android.view.Surface
 import com.zjh1934.phoneguard.BuildConfig
 import rikka.shizuku.Shizuku
+import rikka.shizuku.ShizukuProvider
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -39,6 +40,17 @@ object Shell {
             Shizuku.addBinderReceivedListenerSticky { service = null }
             Shizuku.addBinderDeadListener { service = null }
         }
+    }
+
+    @Volatile private var lastPoke = 0L
+
+    /** Shizuku 服务晚于安守启动时，主动向它要 binder，不用强停安守重开。节流 10 秒一次。 */
+    fun poke(context: Context) {
+        if (running()) return
+        val now = System.currentTimeMillis()
+        if (now - lastPoke < 10_000L) return
+        lastPoke = now
+        runCatching { ShizukuProvider.requestBinderForNonProviderProcess(context.applicationContext) }
     }
 
     fun running(): Boolean {

@@ -50,7 +50,7 @@ object Setup {
         .put("notifications", notifications(context))
         .put("battery_unrestricted", batteryFree(context))
         .put("self_heal", canSecure(context))
-        .put("shizuku", Shell.granted())
+        .put("shizuku", Shell.apply { poke(context) }.granted())
 
     /** 有「写安全设置」权限时直接打开守护；rebind 用于开关开着但服务没起来的情况 */
     fun enableA11y(context: Context, rebind: Boolean = false): Boolean {

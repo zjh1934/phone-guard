@@ -92,6 +92,7 @@ object VirtualScreen {
         if (displayId > 0 && manager.getDisplay(displayId) != null) return displayId
         dropFrames()
         displayId = -1
+        Shell.poke(service)
         if (!Shell.granted()) {
             throw Commands.Fail("no_shizuku", "后台屏要靠 Shizuku：让他启动 Shizuku，在安守里点过一键开通")
         }

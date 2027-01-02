@@ -19,7 +19,9 @@ import json
 import os
 import re
 import secrets
+import shutil
 import socket
+import subprocess
 import ssl
 import sys
 import time
@@ -78,6 +80,9 @@ class Phone:
     # ---------- 传输 ----------
 
     def _once(self, method: str, path: str, body: dict | None) -> dict:
+        # 有 curl 就走 curl：某些代理环境会截断 urllib 的响应（大回执尤甚），curl 不受影响
+        if shutil.which("curl"):
+            return self._once_curl(method, path, body)
         ts = int(time.time())
         req = urllib.request.Request(
             self.relay + path,
@@ -94,6 +99,24 @@ class Phone:
         )
         with urllib.request.urlopen(req, timeout=40) as res:
             return json.loads(res.read() or b"{}")
+
+    def _once_curl(self, method: str, path: str, body: dict | None) -> dict:
+        ts = int(time.time())
+        auth = hmac.new(self.verifier, f"{self.device}.{ts}".encode(), hashlib.sha256).hexdigest()
+        cmd = ["curl", "-sS", "--max-time", "40", "-X", method,
+               "-H", "Content-Type: application/json", "-H", "User-Agent: anshou-cli",
+               "-H", f"X-RB-Ts: {ts}", "-H", f"X-RB-Auth: {auth}",
+               "-w", "\n%{http_code}"]
+        if body is not None:
+            cmd += ["--data-binary", json.dumps(body)]
+        cmd.append(self.relay + path)
+        out = subprocess.run(cmd, capture_output=True, timeout=50)
+        if out.returncode != 0:
+            raise ConnectionError(out.stderr.decode(errors="replace")[:200] or "curl 失败")
+        text, _, code = out.stdout.decode(errors="replace").rpartition("\n")
+        if int(code or 0) >= 400:
+            raise urllib.error.HTTPError(path, int(code), text[:200], None, None)
+        return json.loads(text or "{}")
 
     def http(self, method: str, path: str, body: dict | None = None, tries: int = 6) -> dict:
         """网络断、下载到一半断、中继 5xx 都重试；4xx 直接报错。"""
