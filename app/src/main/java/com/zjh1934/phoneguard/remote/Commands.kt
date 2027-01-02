@@ -88,6 +88,15 @@ object Commands {
                 VirtualScreen.key(service, 279)
                 done(service)
             }
+            "restart" -> {
+                // 远端重启安守：Shizuku 服务重启后 binder 送不回来时，
+                // 不用机主点按钮，控制端一条指令自愈接回
+                val reply = JSONObject().put("restarting", true)
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                    com.zjh1934.phoneguard.sys.Shell.restartApp(service)
+                }, 600)
+                reply
+            }
             "close" -> {
                 VirtualScreen.close(service)
                 JSONObject().put("closed", true)

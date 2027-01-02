@@ -124,6 +124,7 @@ class GuardAccessibilityService : AccessibilityService() {
                 1 -> "自退" ; 2 -> "信号杀" ; 3 -> "低内存" ; 4 -> "崩溃" ; 5 -> "原生崩溃"
                 6 -> "ANR" ; 7 -> "初始化失败" ; 8 -> "权限变更" ; 9 -> "过度耗资源"
                 10 -> "用户请求" ; 11 -> "依赖方死" ; 12 -> "其他" ; 13 -> "冻结" ; 14 -> "包状态变更"
+                15 -> "包更新" ; 16 -> "包更新"
                 else -> "原因${info.reason}"
             }
             EventLog.add("sys", "上次进程退出：$reason（${info.description ?: ""}）")

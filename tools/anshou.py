@@ -348,6 +348,7 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("back", help="后台屏返回")
     sub.add_parser("enter", help="后台屏回车（发送类，需他确认）")
     sub.add_parser("paste", help="后台屏粘贴剪贴板（微信输入用）")
+    sub.add_parser("restart", help="远端重启安守（Shizuku 接回自愈）")
     sub.add_parser("close", help="关掉后台屏")
     md = sub.add_parser("media", help="换素材：文件或 https 链接 + presence / presence_xxx / idle / line_xxx")
     md.add_argument("source")
@@ -448,7 +449,7 @@ def run(a: argparse.Namespace) -> None:
         return
 
     phone = Phone(home)
-    if a.cmd in ("status", "apps", "tree", "update", "authorize", "back", "enter", "close", "paste"):
+    if a.cmd in ("status", "apps", "tree", "update", "authorize", "back", "enter", "close", "paste", "restart"):
         show(phone.send(a.cmd, wait=a.wait))
     elif a.cmd == "retry":
         last = home / "last.json"
