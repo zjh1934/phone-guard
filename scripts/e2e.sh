@@ -204,7 +204,7 @@ for i in range(12):
 frames[0].save("presence-test.webp", save_all=True, append_images=frames[1:], duration=90, loop=0)
 PY
 check "分块上传悬浮形象" "${CLI[@]}" media presence-test.webp presence
-check "悬浮窗配置可调" says widthDp "${CLI[@]}" presence --set widthDp=96
+check "悬浮窗配置可调" says widthDp presence --set widthDp=96
 check "操作一下切到后台屏缩略" "${CLI[@]}" swipe 270 600 270 800
 shot 12-presence 2
 check "点缩略放大" press 后台屏
