@@ -74,18 +74,45 @@ class ShellService : IShell.Stub {
         val pkg = "com.android.shell"
         val user = android.os.Process.myUid() / 100000
         val set = cb.javaClass.methods.first { it.name == "setPrimaryClip" }
-        when (set.parameterCount) {
-            4 -> set.invoke(cb, clip, pkg, null, user)
-            3 -> set.invoke(cb, clip, pkg, user)
-            else -> set.invoke(cb, clip, pkg)
+        val types = set.parameterTypes
+        val args = arrayOfNulls<Any>(types.size)
+        for (i in types.indices) {
+            args[i] = when {
+                types[i] == ClipData::class.java -> clip
+                types[i] == String::class.java -> pkg
+                types[i] == Int::class.javaPrimitiveType -> user
+                types[i].name == "android.content.AttributionSource" ->
+                    runCatching {
+                        val b = Class.forName("android.content.AttributionSource\$Builder")
+                            .getConstructor(Int::class.javaPrimitiveType)
+                            .newInstance(android.os.Process.myUid())
+                        b.javaClass.getMethod("setPackageName", String::class.java).invoke(b, pkg)
+                        b.javaClass.getMethod("build").invoke(b)
+                    }.getOrNull()
+                else -> null
+            }
         }
+        set.invoke(cb, *args)
         val get = cb.javaClass.methods.firstOrNull { it.name == "getPrimaryClip" }
         val back = get?.let {
-            val got = when (it.parameterCount) {
-                3 -> it.invoke(cb, pkg, null, user)
-                2 -> it.invoke(cb, pkg, user)
-                else -> it.invoke(cb, pkg)
-            } as? ClipData
+            val gtypes = it.parameterTypes
+            val gargs = arrayOfNulls<Any>(gtypes.size)
+            for (i in gtypes.indices) {
+                gargs[i] = when {
+                    gtypes[i] == String::class.java -> pkg
+                    gtypes[i] == Int::class.javaPrimitiveType -> user
+                    gtypes[i].name == "android.content.AttributionSource" ->
+                        runCatching {
+                            val b = Class.forName("android.content.AttributionSource\$Builder")
+                                .getConstructor(Int::class.javaPrimitiveType)
+                                .newInstance(android.os.Process.myUid())
+                            b.javaClass.getMethod("setPackageName", String::class.java).invoke(b, pkg)
+                            b.javaClass.getMethod("build").invoke(b)
+                        }.getOrNull()
+                    else -> null
+                }
+            }
+            val got = it.invoke(cb, *gargs) as? ClipData
             got?.takeIf { c -> c.itemCount > 0 }?.getItemAt(0)?.text?.toString()
         }
         if (back == text) "ok" else "err:readback"
