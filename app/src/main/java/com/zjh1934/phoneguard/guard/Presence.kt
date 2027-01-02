@@ -180,7 +180,8 @@ class Presence(private val service: GuardAccessibilityService) {
                 w to minOf((w * ratio).toInt(), (screenH * 0.85f).toInt())
             }
             else -> {
-                val w = dp(cfg.thumbWidthDp.toFloat())
+                // 操作中：缩到侧边小窗，不挡他看手机；点一下展开看后台
+                val w = dp((if (cfg.operatingMini) cfg.miniWidthDp else cfg.thumbWidthDp).toFloat())
                 val ratio = VirtualScreen.space().let { it.height.toFloat() / 540f }
                 w to (w * ratio).toInt()
             }
@@ -208,12 +209,25 @@ class Presence(private val service: GuardAccessibilityService) {
             expanded = false
             Store.presenceCfg = cfg.copy(mode = if (form == Form.THUMB) "presence" else "thumb")
         }
+        val cycle = Ui.pill(service, "换形象", Color.rgb(41, 56, 52), Color.WHITE) {
+            menuOpen = false
+            val names = Media.dir(service).listFiles()
+                ?.mapNotNull { f ->
+                    f.name.removePrefix("presence_").substringBefore('.')
+                        .takeIf { f.name.startsWith("presence_") && it.isNotEmpty() }
+                }?.distinct()?.sorted().orEmpty()
+            if (names.isNotEmpty()) {
+                val i = names.indexOf(cfg.material)
+                Store.presenceCfg = cfg.copy(material = names[(i + 1) % names.size], mode = "presence")
+            }
+        }
         val halt = Ui.pill(service, "停止", Color.rgb(184, 67, 47), Color.WHITE) { stop() }
         E2E.mark(halt, "停止")
         menu.addView(smaller)
         menu.addView(bigger, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(fold, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(switch, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
+        menu.addView(cycle, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(halt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         // 菜单开在哪边看盒子贴哪边：贴右开左边，贴左开右边，不被屏幕切掉
         val savedPos = Store.presencePos(form.name.lowercase())

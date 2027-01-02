@@ -28,6 +28,8 @@ data class PresenceCfg(
     val tuck: Boolean = true,
     val peekDp: Int = 18,
     val statusGlow: Boolean = true,
+    val operatingMini: Boolean = true,
+    val miniWidthDp: Int = 56,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("version", VERSION)
@@ -52,6 +54,8 @@ data class PresenceCfg(
         .put("tuck", tuck)
         .put("peekDp", peekDp)
         .put("statusGlow", statusGlow)
+        .put("operatingMini", operatingMini)
+        .put("miniWidthDp", miniWidthDp)
 
     /** 把控制端给的部分字段合并进来；不认识的字段忽略，数值逐个夹紧 */
     fun merged(patch: JSONObject): PresenceCfg {
@@ -77,6 +81,8 @@ data class PresenceCfg(
             tuck = patch.optBoolean("tuck", tuck),
             peekDp = patch.optInt("peekDp", peekDp).coerceIn(8, 48),
             statusGlow = patch.optBoolean("statusGlow", statusGlow),
+            operatingMini = patch.optBoolean("operatingMini", operatingMini),
+            miniWidthDp = patch.optInt("miniWidthDp", miniWidthDp).coerceIn(36, 96),
         )
         // 比例锁定：只改了宽或只改了高时，另一边按原比例跟随
         if (next.aspectLock) {

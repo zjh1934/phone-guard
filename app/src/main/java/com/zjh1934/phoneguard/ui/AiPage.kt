@@ -120,6 +120,10 @@ internal fun MainActivity.aiPage(): View {
         save(cfg.copy(statusGlow = it))
     }))
     col.addView(k.divider())
+    col.addView(k.item("操作时缩到侧边", "AI 干活时只留小窗，点一下展开看后台", k.switch(cfg.operatingMini) {
+        save(cfg.copy(operatingMini = it))
+    }))
+    col.addView(k.divider())
     col.addView(k.sliderRow("形象大小", 40, 200, cfg.widthDp, " dp") { save(cfg.copy(widthDp = it)) })
     col.addView(k.sliderRow("后台缩略大小", 64, 240, cfg.thumbWidthDp, " dp") { save(cfg.copy(thumbWidthDp = it)) })
     col.addView(k.sliderRow("透明度", 30, 100, (cfg.alpha * 100).toInt(), "%") { save(cfg.copy(alpha = it / 100.0)) })
