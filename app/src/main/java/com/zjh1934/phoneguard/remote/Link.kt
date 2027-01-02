@@ -16,7 +16,12 @@ import kotlin.math.abs
 class Link(private val service: GuardAccessibilityService) : Thread("anshou-link") {
     @Volatile private var alive = true
     private val signal = Semaphore(0)
-    private val replies = LinkedHashMap<String, JSONObject>()
+    private val replies = LinkedHashMap<String, JSONObject>().apply {
+        runCatching {
+            val saved = JSONObject(Store.lastReplies.ifEmpty { "{}" })
+            saved.keys().forEach { put(it, saved.getJSONObject(it)) }
+        }
+    }
     private var registeredAs = ""
     private val wakeLock by lazy {
         service.getSystemService(PowerManager::class.java)
@@ -86,7 +91,8 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
             return
         }
         if (id in Store.doneCommands) {
-            relay.reply(id, failure(id, "duplicate", "这条指令执行过了"))
+            // 执行过但回执丢了（多半是守护重启）：如实报，不假装没执行
+            relay.reply(id, failure(id, "duplicate", "这条指令执行过了，回执已过期；用 status 对一下现状"))
             return
         }
         val body = incoming.body
@@ -108,7 +114,12 @@ class Link(private val service: GuardAccessibilityService) : Thread("anshou-link
         Store.doneCommands = Store.doneCommands + id
         Store.controllerAt = System.currentTimeMillis()
         replies[id] = result
-        while (replies.size > 20) replies.remove(replies.keys.first())
+        while (replies.size > 5) replies.remove(replies.keys.first())
+        runCatching {
+            val saved = JSONObject()
+            replies.forEach { (k, v) -> if (v.toString().length < 60_000) saved.put(k, v) }
+            Store.lastReplies = saved.toString()
+        }
         E2E.log("cmd:$type ok=${result.optBoolean("ok")}")
         if (type != "ping") {
             val outcome = if (result.optBoolean("ok")) "成功" else result.optJSONObject("error")?.optString("code")

@@ -33,6 +33,7 @@ object Ui {
     /** 两个字的圆钮 */
     fun round(context: Context, label: String, fill: Int, onClick: () -> Unit) =
         text(context, label, 18f, Color.WHITE, true).apply {
+            contentDescription = label
             gravity = Gravity.CENTER
             background = ripple(shape(fill, dp(context, 40f).toFloat(), Color.WHITE, dp(context, 1.5f)))
             setOnClickListener { onClick() }

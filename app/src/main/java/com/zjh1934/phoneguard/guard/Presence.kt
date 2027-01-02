@@ -199,7 +199,18 @@ class Presence(private val service: GuardAccessibilityService) {
         menu.addView(fold)
         menu.addView(switch, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(halt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
-        row.addView(menu, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8f) })
+        // 菜单开在哪边看盒子贴哪边：贴右开左边，贴左开右边，不被屏幕切掉
+        val savedPos = Store.presencePos(form.name.lowercase())
+        val posX = dp((savedPos?.first ?: cfg.edgeInsetDp).toFloat())
+        val menuOnLeft = screenW - posX - boxW / 2 > screenW / 2
+        menu.measure(
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val totalW = boxW + if (menuOpen) menu.measuredWidth + dp(8f) else 0
+        if (menuOnLeft) {
+            row.addView(menu, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8f) })
+        }
 
         val box = FrameLayout(service)
         val content: View = if (form == Form.THUMB) {
@@ -235,16 +246,18 @@ class Presence(private val service: GuardAccessibilityService) {
         box.clipToOutline = true
         box.alpha = cfg.alpha.toFloat()
         row.addView(box, LinearLayout.LayoutParams(boxW, boxH))
+        if (!menuOnLeft) {
+            row.addView(menu, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8f) })
+        }
 
         val p = WindowManager.LayoutParams(
             -2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
         )
         p.gravity = Gravity.TOP or Gravity.END
-        val saved = Store.presencePos(form.name.lowercase())
-        p.x = dp((saved?.first ?: cfg.edgeInsetDp).toFloat())
-        p.y = ((saved?.second ?: cfg.posY) * screenH).toInt()
-        clamp(p, boxW, boxH, screenW, screenH)
+        p.x = posX
+        p.y = ((savedPos?.second ?: cfg.posY) * screenH).toInt()
+        clamp(p, totalW, boxH, screenW, screenH)
         params = p
 
         var startX = 0f
@@ -277,7 +290,7 @@ class Presence(private val service: GuardAccessibilityService) {
                     if (gesture.kind == HoldGesture.Kind.Drag) {
                         p.x = originX - dx.toInt()
                         p.y = originY + dy.toInt()
-                        clamp(p, boxW, boxH, screenW, screenH)
+                        clamp(p, totalW, boxH, screenW, screenH)
                         runCatching { wm.updateViewLayout(row, p) }
                     }
                 }

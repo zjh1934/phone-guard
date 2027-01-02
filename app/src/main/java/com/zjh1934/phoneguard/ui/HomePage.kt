@@ -38,7 +38,7 @@ internal fun MainActivity.homePage(): View {
     val facts = Guard.facts(this)
     val rules = Store.rules
     val window = RuleEngine.window(facts, rules)
-    val running = GuardAccessibilityService.instance != null
+    val running = Setup.a11yEnabled(this)
     val col = k.column().apply { setPadding(k.dp(20), k.dp(10), k.dp(20), k.dp(28)) }
 
     val head = k.row()
@@ -219,7 +219,7 @@ private fun MainActivity.setupBlock(col: LinearLayout) {
     val k = kit
     class Need(val title: String, val note: String, val done: Boolean, val go: () -> Unit)
     val needs = listOf(
-        Need("无障碍", "拦截和遥控都靠它", Setup.a11yEnabled(this) && GuardAccessibilityService.instance != null) {
+        Need("无障碍", "拦截和遥控都靠它", Setup.a11yEnabled(this)) {
             openSettings(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         },
         Need("使用情况访问", "按时长拦要用", Setup.usageGranted(this)) {

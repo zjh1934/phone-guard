@@ -48,6 +48,7 @@ class GuardAccessibilityService : AccessibilityService() {
     private var using = "" // 正在用的受管应用，记用了多久
     private var usingSince = 0L
     private var link: Link? = null
+    private var selfHomeAt = 0L // 最近一次我们自己按「回桌面」的时刻
     private var keyboards: Set<String> = emptySet()
     private var homes: Set<String> = emptySet()
     private var ticks = 0
@@ -72,8 +73,8 @@ class GuardAccessibilityService : AccessibilityService() {
                 @Suppress("DEPRECATION")
                 Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> {
                     val reason = intent.getStringExtra("reason")
-                    // 拦截时我们自己按的「回桌面」也会发这个广播，所以刚弹出的两秒内不理
-                    val late = SystemClock.elapsedRealtime() - overlay.shownAt > 2_000
+                    // 拦截时我们自己按的「回桌面」也会发这个广播，宽限期内不理（慢机器上广播能迟到好几秒）
+                    val late = SystemClock.elapsedRealtime() - selfHomeAt > 10_000
                     if (late && (reason == "homekey" || reason == "recentapps")) overlay.dismiss()
                 }
                 else -> link?.wake()
@@ -150,8 +151,8 @@ class GuardAccessibilityService : AccessibilityService() {
                 return
             }
             if (foregroundPkg in homes) {
-                // 拦截时的「回桌面」也会到这里；过了一会儿再到桌面，说明是他自己划走的
-                if (SystemClock.elapsedRealtime() - overlay.shownAt > 2_000) overlay.dismiss()
+                // 拦截时的「回桌面」也会到这里，慢机器上能迟到好几秒；宽限期外再到桌面才是他自己划走的
+                if (SystemClock.elapsedRealtime() - selfHomeAt > 10_000) overlay.dismiss()
                 return
             }
             if (id != overlay.blockedId && !Guard.decide(this, id).blocked) {
@@ -168,6 +169,7 @@ class GuardAccessibilityService : AccessibilityService() {
         if (overlay.showing && overlay.blockedId == id) return
         val d = Guard.decide(this, id)
         if (!d.blocked) return
+        selfHomeAt = SystemClock.elapsedRealtime()
         performGlobalAction(if (id == Apps.FINDER) GLOBAL_ACTION_BACK else GLOBAL_ACTION_HOME)
         overlay.show(id, d)
         Store.countBlock()
@@ -199,7 +201,7 @@ class GuardAccessibilityService : AccessibilityService() {
                 // 只看主屏的窗口：后台屏上的东西不算他在用
                 val top = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
                     .maxByOrNull { it.layer }?.root?.packageName?.toString()
-                if (id.isNotEmpty() && (top == null || top == foregroundPkg)) check(id)
+                if (id.isNotEmpty() && foregroundPkg !in homes && (top == null || top == foregroundPkg)) check(id)
             }
             presence.tick()
             VirtualScreen.checkIdle(this@GuardAccessibilityService)

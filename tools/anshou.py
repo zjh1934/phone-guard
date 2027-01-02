@@ -86,6 +86,8 @@ class Phone:
             headers={
                 "Content-Type": "application/json",
                 "User-Agent": "anshou-cli",
+                "Accept-Encoding": "identity",
+                "Connection": "close",
                 "X-RB-Ts": str(ts),
                 "X-RB-Auth": hmac.new(self.verifier, f"{self.device}.{ts}".encode(), hashlib.sha256).hexdigest(),
             },

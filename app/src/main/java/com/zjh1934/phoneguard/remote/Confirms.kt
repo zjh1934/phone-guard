@@ -41,6 +41,18 @@ object Confirms {
         return Verdict.WAITING
     }
 
+    /** 后台屏关了，待确认的动作作废，卡和通知一起收掉 */
+    @Synchronized
+    fun clearPending(context: Context) {
+        if (pending == null) return
+        pending = null
+        val app = context.applicationContext
+        main.post {
+            GuardAccessibilityService.instance?.prompts?.hideConfirm()
+            Notify.cancelConfirm(app)
+        }
+    }
+
     @Synchronized
     fun answer(context: Context, yes: Boolean) {
         val current = pending ?: return

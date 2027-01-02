@@ -23,9 +23,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.concurrent.thread
 
-private fun linkStatus(): Pair<String, Boolean> {
+private fun MainActivity.linkStatus(): Pair<String, Boolean> {
     if (!Store.paired) return "还没配对" to false
-    if (GuardAccessibilityService.instance == null) return "守护没开，连不上" to false
+    if (!Setup.a11yEnabled(this)) return "守护没开，连不上" to false
     val ok = Store.linkOkAt
     return when {
         System.currentTimeMillis() - ok < 90_000L -> "在线" to true

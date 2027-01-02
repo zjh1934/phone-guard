@@ -207,6 +207,11 @@ object Store {
         get() = str("done").split(',').filter { it.isNotEmpty() }
         set(v) = put("done", v.takeLast(200).joinToString(","))
 
+    /** 最近几条指令的回执原文：守护重启后控制端重发同一条时，把原回执再发一遍 */
+    var lastReplies: String
+        get() = str("replies")
+        set(v) = put("replies", v)
+
     // ---- AI 授权与设置 ----
     /** 总开关：开着时 AI 可以看当前屏幕、在后台屏里操作 */
     var authorized: Boolean

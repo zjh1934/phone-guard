@@ -29,7 +29,22 @@ object Shell {
         }
     }
 
-    fun running(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+    @Volatile private var listening = false
+
+    /** Shizuku 服务比安守晚启动时，binder 到了要能接上，不用强停安守 */
+    fun ensureBinderListener() {
+        if (listening) return
+        listening = true
+        runCatching {
+            Shizuku.addBinderReceivedListenerSticky { service = null }
+            Shizuku.addBinderDeadListener { service = null }
+        }
+    }
+
+    fun running(): Boolean {
+        ensureBinderListener()
+        return runCatching { Shizuku.pingBinder() }.getOrDefault(false)
+    }
 
     fun granted(): Boolean = running() && runCatching {
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED

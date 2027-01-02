@@ -17,6 +17,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import com.zjh1934.phoneguard.core.Space
 import com.zjh1934.phoneguard.data.EventLog
+import com.zjh1934.phoneguard.data.Store
 import com.zjh1934.phoneguard.sys.Shell
 import org.json.JSONArray
 import org.json.JSONObject
@@ -66,7 +67,10 @@ object VirtualScreen {
 
     /** 后台屏开/关/失效时通知（悬浮窗切形态用） */
     fun observe(listener: () -> Unit) = listeners.add(listener)
-    private fun notifyChanged() = listeners.forEach { runCatching { it() } }
+    private fun notifyChanged() {
+        listeners.forEach { runCatching { it() } }
+        Store.changed() // 首页/AI 页的「正在后台用」靠它即时刷新
+    }
 
     fun latestFrame(): Bitmap? = latest
 
@@ -402,8 +406,8 @@ object VirtualScreen {
     fun type(service: AccessibilityService, text: String): String? {
         requireOpen()
         val node = roots(service).firstNotNullOfOrNull { it.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) }
-            ?: nodes(service).firstOrNull { it.isEditable && it.isVisibleToUser }
-            ?: return "没找到输入框"
+            ?.takeIf { it.isEditable }
+            ?: return "没找到已聚焦的输入框，先 tap 一下输入框再 type"
         if (node.isPassword) return "密码框不代填"
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -418,6 +422,7 @@ object VirtualScreen {
         Shell.destroyDisplay(context)
         displayId = -1
         app = ""
+        Confirms.clearPending(context)
         dropFrames()
         EventLog.add("ai", "后台屏关了")
         notifyChanged()
