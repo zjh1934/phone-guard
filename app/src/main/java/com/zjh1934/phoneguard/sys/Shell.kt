@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import android.view.Surface
 import com.zjh1934.phoneguard.BuildConfig
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CountDownLatch
@@ -62,11 +63,18 @@ object Shell {
         return (raw.substringBefore('\n').toIntOrNull() ?: -1) to raw.substringAfter('\n', "")
     }
 
-    fun createDisplay(context: Context, width: Int, height: Int, dpi: Int): String? =
-        connect(context)?.let { runCatching { it.vCreate(width, height, dpi) }.getOrNull() }
-
-    fun frame(context: Context, width: Int, quality: Int): ByteArray? =
-        connect(context)?.let { runCatching { it.vFrame(width, quality) }.getOrNull() }
+    /**
+     * 建后台屏，画面进 App 传过去的 surface。
+     * 先握手协议版本：旧 shell 进程（更新前残留的）没有 version()，对不上就明确报
+     * err:old_shell，让上层提示机主重启 Shizuku 服务，不静默失败。
+     */
+    fun createDisplay(context: Context, width: Int, height: Int, dpi: Int, surface: Surface): String? {
+        val shell = connect(context) ?: return null
+        val protocol = runCatching { shell.version() }.getOrNull()
+        if (protocol == null || protocol < PROTOCOL) return "err:old_shell"
+        return runCatching { shell.vCreate(width, height, dpi, surface) }
+            .getOrElse { "err:old_shell" }
+    }
 
     fun destroyDisplay(context: Context) {
         connect(context)?.let { runCatching { it.vDestroy() } }

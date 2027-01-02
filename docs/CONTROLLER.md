@@ -1,4 +1,4 @@
-# 控制端手册（安守 3.0）
+# 控制端手册（安守 3.1）
 
 给在另一端跑的 AI（或人）：`tools/anshou.py`，只依赖 `pip install cryptography`。
 3.0 的指令和 2.x 不一样，旧脚本别再用。
@@ -57,12 +57,42 @@ back / enter / close
 
 用完 `close`；10 分钟没操作会自动关。
 
+## 悬浮窗（形象 / 后台屏缩略）
+
+屏幕侧边的悬浮窗双形态：没操作时是常驻形象；AI 在后台屏干活时自动变成那块屏的
+实时缩略画面，他点一下放大、再点收回；长按出菜单（收起 / 切形态 / 停止），可拖动。
+
+大小、位置、形态、素材这些都不写死，远端一条指令改、立即生效：
+
+```
+presence                                  看当前配置全量（status 里也带）
+presence --set widthDp=96                 形象画框宽（比例锁定时高自动跟随）
+presence --set mode=auto                  auto=干活切缩略、闲时形象；presence/thumb 强制
+presence --set material=working           用哪套形象素材（空=默认 presence）
+presence --set resident=true idleHideSec=0  常驻、永不自动藏（idleHideSec>0 闲置这么久藏）
+presence --set thumbWidthDp=120 thumbFps=8  缩略窗大小与帧率
+presence --set enabled=false              关掉悬浮窗
+```
+
+可调参数：enabled、resident、idleHideSec(0-3600)、widthDp(40-200)、heightDp(40-300)、
+aspectLock、edgeInsetDp(0-64)、posY(0-1)、cornerDp(0-48)、alpha(0.3-1)、
+scaleType(fit/crop)、material、mode(auto/presence/thumb)、thumbFps(1-15)、
+thumbShortSide(180-720)、thumbWidthDp(64-240)、expandedScale(0.4-0.95)。超范围自动夹紧。
+
 ## 素材
 
 ```
-media presence.webp presence      操作时屏幕侧边的悬浮形象（webp/gif/png/mp4，透明底用 webp）
-media https://…/a.mp4 line_night  拦截页视频（文件名带 night 深夜播，带 teas 重复打开时播）
+media presence.webp presence          默认形象（webp/gif/png/jpg/mp4，透明底用 webp）
+media working.webp presence_working   多套形象，presence --set material=working 切换
+media https://…/a.mp4 line_night      拦截页视频（文件名带 night 深夜播，带 teas 重复打开时播）
+media-list / media-delete presence_working
 ```
+
+拦截页下发过 line_* 后只播下发的，不再和内置视频混播。
+下发形象素材后悬浮窗立即换新，不用等下次操作。
+
+**升级到 3.1 后第一次开后台屏**：画面通路换了（帧直接进安守进程），Shizuku 里
+残留的旧服务对不上会报 `old_shell`——让机主在 Shizuku 里停止并重新启动服务再试。
 
 ## 没收到回执
 

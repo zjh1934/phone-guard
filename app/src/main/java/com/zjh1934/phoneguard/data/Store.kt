@@ -8,6 +8,7 @@ import com.zjh1934.phoneguard.BuildConfig
 import com.zjh1934.phoneguard.core.Coupon
 import com.zjh1934.phoneguard.core.Crypto
 import com.zjh1934.phoneguard.core.Grant
+import com.zjh1934.phoneguard.core.PresenceCfg
 import com.zjh1934.phoneguard.core.Rules
 import com.zjh1934.phoneguard.core.RulesJson
 import org.json.JSONArray
@@ -223,12 +224,40 @@ object Store {
             changed()
         }
 
+    /** 悬浮窗总开关（旧字段，与 presenceCfg.enabled 同步） */
     var presence: Boolean
-        get() = p.getBoolean("presence", true)
+        get() = presenceCfg.enabled
         set(v) {
-            put("presence", v)
+            presenceCfg = presenceCfg.copy(enabled = v)
+        }
+
+    /** 悬浮窗配置：远端可调，JSON 字符串存一份，改完立即通知窗口刷新 */
+    var presenceCfg: PresenceCfg
+        get() {
+            val saved = str("presenceCfg")
+            if (saved.isEmpty()) return PresenceCfg(enabled = p.getBoolean("presence", true))
+            return runCatching { PresenceCfg.fromJson(JSONObject(saved)) }.getOrDefault(PresenceCfg())
+        }
+        set(v) {
+            put("presenceCfg", v.toJson().toString())
+            put("presence", v.enabled)
             changed()
         }
+
+    /** 悬浮窗拖动后的位置（距右边缘 dp、纵向比例），按形态分别记 */
+    fun presencePos(form: String): Pair<Int, Double>? {
+        val raw = str("presencePos_$form")
+        if (raw.isEmpty()) return null
+        val parts = raw.split(':')
+        if (parts.size != 2) return null
+        val x = parts[0].toIntOrNull() ?: return null
+        val y = parts[1].toDoubleOrNull() ?: return null
+        return x to y.coerceIn(0.0, 1.0)
+    }
+
+    fun setPresencePos(form: String, xDp: Int, yRatio: Double) {
+        put("presencePos_$form", "$xDp:${yRatio.coerceIn(0.0, 1.0)}")
+    }
 
     var keepOnline: Boolean
         get() = p.getBoolean("keepOnline", true)

@@ -40,10 +40,10 @@ object Media {
     private fun videos(context: Context): List<Video> {
         val custom = dir(context).listFiles { f -> f.name.startsWith("line_") && f.name.endsWith(".mp4") }
             ?.map { Video(it.name, null, it) }.orEmpty()
-        val builtIn = context.assets.list("intercept").orEmpty()
+        if (custom.isNotEmpty()) return custom // 下发过就只播下发的，不再与内置混播
+        return context.assets.list("intercept").orEmpty()
             .filter { it.endsWith(".mp4") }
             .map { Video(it, "intercept/$it", null) }
-        return custom + builtIn
     }
 
     private fun idle(context: Context): Clip? {

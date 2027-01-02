@@ -2,11 +2,17 @@ package com.zjh1934.phoneguard.remote
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.graphics.Bitmap
 import android.graphics.Path
+import android.graphics.PixelFormat
 import android.content.Context
 import android.graphics.Rect
 import android.hardware.display.DisplayManager
+import android.media.ImageReader
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import com.zjh1934.phoneguard.core.Space
@@ -14,6 +20,9 @@ import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.sys.Shell
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -21,6 +30,9 @@ import kotlin.concurrent.thread
 /**
  * AI 用的后台屏（虚拟屏，经 Shizuku 创建）。应用在这里打开，点按滑动只作用在这块屏，
  * 不碰机主正在用的主屏。长时间不用自动关掉。
+ *
+ * 画面通路与 Mika 同款：ImageReader 在 App 自己进程，shell 只拿 Surface 建屏，
+ * 帧直接落本地出 Bitmap——悬浮窗缩略和控制端截图都从这里取，不再跨进程拉 JPEG。
  */
 object VirtualScreen {
     private const val WIDTH = 1080
@@ -30,10 +42,33 @@ object VirtualScreen {
         private set
     @Volatile var app = ""
         private set
-    @Volatile private var lastUsed = 0L
+    @Volatile var lastUsed = 0L
+        private set
     private var height = 2400
 
     val open get() = displayId > 0
+
+    // ---- 帧（App 进程 ImageReader） ----
+    private var reader: ImageReader? = null
+    private var frameThread: HandlerThread? = null
+    @Volatile private var latest: Bitmap? = null
+    @Volatile var latestAt = 0L
+        private set
+    @Volatile private var lastConvertAt = 0L
+    @Volatile private var forceConvert = false
+
+    /** 悬浮窗缩略要的帧规格：短边像素与帧率，由 Presence 按配置写入；没人看时低频保底供截图 */
+    @Volatile var previewShortSide = 360
+    @Volatile var previewFps = 5
+    @Volatile var previewWanted = false
+
+    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+
+    /** 后台屏开/关/失效时通知（悬浮窗切形态用） */
+    fun observe(listener: () -> Unit) = listeners.add(listener)
+    private fun notifyChanged() = listeners.forEach { runCatching { it() } }
+
+    fun latestFrame(): Bitmap? = latest
 
     /** 控制端坐标（宽 540）和后台屏真实像素的换算 */
     fun space() = Space(WIDTH, height)
@@ -51,6 +86,7 @@ object VirtualScreen {
     fun ensure(context: Context): Int {
         val manager = context.getSystemService(DisplayManager::class.java)
         if (displayId > 0 && manager.getDisplay(displayId) != null) return displayId
+        dropFrames()
         displayId = -1
         if (!Shell.granted()) {
             throw Commands.Fail("no_shizuku", "后台屏要靠 Shizuku：让他启动 Shizuku，在安守里点过一键开通")
@@ -58,16 +94,97 @@ object VirtualScreen {
         val (realW, realH) = realSize(context)
         height = (WIDTH.toLong() * realH / realW).toInt()
         val dpi = context.resources.displayMetrics.densityDpi * WIDTH / realW
-        val result = Shell.createDisplay(context, WIDTH, height, dpi)
-            ?: throw Commands.Fail("no_shizuku", "连不上 Shizuku 服务")
-        if (!result.startsWith("ok:")) {
+        // 帧先在本进程备好，再把 Surface 交给 shell 建屏
+        val images = ImageReader.newInstance(WIDTH, height, PixelFormat.RGBA_8888, 3)
+        val looper = HandlerThread("anshou-frame").apply { start() }
+        images.setOnImageAvailableListener({ onImage(it) }, Handler(looper.looper))
+        val result = Shell.createDisplay(context, WIDTH, height, dpi, images.surface)
+        if (result == null || !result.startsWith("ok:")) {
+            images.close()
+            looper.quitSafely()
+            if (result == null) throw Commands.Fail("no_shizuku", "连不上 Shizuku 服务")
+            if (result == "err:old_shell") {
+                EventLog.add("err", "后台屏建不出来：shell 进程还是旧版")
+                throw Commands.Fail(
+                    "old_shell",
+                    "Shizuku 里跑的还是更新前的旧服务：让机主在 Shizuku 里停止并重新启动服务（或重启 Shizuku），再试",
+                )
+            }
             EventLog.add("err", "后台屏建不出来：$result")
             throw Commands.Fail("vd_failed", "后台屏建不出来：${result.removePrefix("err:")}")
         }
+        reader = images
+        frameThread = looper
         displayId = result.split(':')[1].toInt()
         touch()
         EventLog.add("ai", "建好后台屏（$result）")
+        notifyChanged()
         return displayId
+    }
+
+    /** 帧线程：只留最新一帧，按悬浮窗要的帧率/清晰度转 Bitmap；没人看时低频保底 */
+    private fun onImage(source: ImageReader) {
+        val image = runCatching { source.acquireLatestImage() }.getOrNull() ?: return
+        try {
+            val now = SystemClock.elapsedRealtime()
+            val fps = if (previewWanted) previewFps.coerceIn(1, 30) else 2
+            if (!forceConvert && now - lastConvertAt < 1000L / fps) return
+            lastConvertAt = now
+            forceConvert = false
+            val plane = image.planes[0]
+            val buffer = plane.buffer.apply { rewind() }
+            val padded = plane.rowStride / plane.pixelStride
+            val need = padded * image.height * 4
+            val pixels = if (buffer.remaining() >= need) buffer else ByteBuffer.allocateDirect(need).apply {
+                put(buffer)
+                rewind()
+            }
+            val full = Bitmap.createBitmap(padded, image.height, Bitmap.Config.ARGB_8888)
+            full.copyPixelsFromBuffer(pixels)
+            val cut = if (padded == image.width) full else Bitmap.createBitmap(full, 0, 0, image.width, image.height)
+            val shortSide = minOf(cut.width, cut.height)
+            // 保底 540：控制端截图按 540 宽读图，缩略窗自己再缩小显示
+            val target = maxOf(previewShortSide.coerceIn(180, 1080), 540)
+            val scaled = if (shortSide > target) {
+                Bitmap.createScaledBitmap(cut, cut.width * target / shortSide, cut.height * target / shortSide, true)
+            } else {
+                cut
+            }
+            if (scaled !== cut) cut.recycle()
+            if (cut !== full && scaled !== full) full.recycle()
+            latest = scaled
+            latestAt = now
+        } catch (_: Throwable) {
+            // 单帧坏了丢掉，下一帧再来
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun dropFrames() {
+        reader?.close()
+        reader = null
+        frameThread?.quitSafely()
+        frameThread = null
+        latest = null
+        latestAt = 0L
+    }
+
+    /** 屏还在不在：Shizuku 掉线/display 失效时清状态并通知悬浮窗切回形象，不冻帧装活 */
+    fun alive(context: Context): Boolean {
+        if (!open) return false
+        val manager = context.getSystemService(DisplayManager::class.java)
+        if (manager.getDisplay(displayId) != null) return true
+        synchronized(this) {
+            if (open && manager.getDisplay(displayId) == null) {
+                displayId = -1
+                app = ""
+                dropFrames()
+                EventLog.add("err", "后台屏没了（Shizuku 可能掉线）")
+                notifyChanged()
+            }
+        }
+        return false
     }
 
     fun hasClone(context: Context, pkg: String): Boolean =
@@ -95,16 +212,31 @@ object VirtualScreen {
         if (!open) throw Commands.Fail("no_screen", "后台屏还没开，先 open 一个应用")
     }
 
+    /** 控制端截图：从 App 侧最新帧编码 JPEG；帧太旧就催一帧新的等它到 */
     fun frame(context: Context, width: Int, quality: Int): ByteArray {
         requireOpen()
-        var bytes = Shell.frame(context, width, quality)
-        if (bytes == null || bytes.isEmpty()) {
-            Thread.sleep(800)
-            bytes = Shell.frame(context, width, quality)
+        if (!alive(context)) throw Commands.Fail("no_screen", "后台屏没了（Shizuku 可能掉线），重新 open")
+        var bitmap = latest
+        if (bitmap == null || SystemClock.elapsedRealtime() - latestAt > 2_000) {
+            forceConvert = true
+            val deadline = SystemClock.elapsedRealtime() + 1_500
+            while (SystemClock.elapsedRealtime() < deadline) {
+                Thread.sleep(60)
+                bitmap = latest
+                if (bitmap != null && SystemClock.elapsedRealtime() - latestAt <= 2_000) break
+            }
         }
-        if (bytes == null || bytes.isEmpty()) throw Commands.Fail("no_frame", "后台屏还没画面")
+        val shot = bitmap ?: throw Commands.Fail("no_frame", "后台屏还没画面")
+        val out = ByteArrayOutputStream()
+        val scaled = if (shot.width > width) {
+            Bitmap.createScaledBitmap(shot, width, shot.height * width / shot.width, true)
+        } else {
+            shot
+        }
+        scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+        if (scaled !== shot) scaled.recycle()
         touch()
-        return bytes
+        return out.toByteArray()
     }
 
     /** 调试包自测用：强制走无障碍手势，模拟小米上 shell 点不了的情况 */
@@ -286,7 +418,9 @@ object VirtualScreen {
         Shell.destroyDisplay(context)
         displayId = -1
         app = ""
+        dropFrames()
         EventLog.add("ai", "后台屏关了")
+        notifyChanged()
     }
 
     fun closeAsync(context: Context) {

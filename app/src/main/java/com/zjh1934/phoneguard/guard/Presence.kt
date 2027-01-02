@@ -12,141 +12,351 @@ import android.graphics.RectF
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.zjh1934.phoneguard.GuardAccessibilityService
+import com.zjh1934.phoneguard.core.PresenceCfg
 import com.zjh1934.phoneguard.data.EventLog
 import com.zjh1934.phoneguard.data.Store
 import com.zjh1934.phoneguard.remote.VirtualScreen
-import kotlin.math.abs
+import java.io.File
+import kotlin.math.hypot
 
 /**
- * AI 操作时屏幕侧边的悬浮形象：可拖动，点一下出「收起 / 停止」。
- * 形象由控制端下发（presence.webp / gif / png / mp4），没下发时是一个安静的小圆环。
+ * 屏幕侧边的悬浮窗，双形态：
+ * - 常驻形象：没操作时琳琳挂在那儿（素材由控制端下发，视频/动画/图片都行）
+ * - 虚拟屏缩略：AI 在后台屏干活时变成那块屏的实时小画面，点一下放大、再点收回
+ * 大小、位置、形态、素材等全部走 Store.presenceCfg，远端可调、改完立即生效。
+ * 可拖动（位置按形态分别记），长按出菜单：收起 / 切形态 / 停止。
  */
 class Presence(private val service: GuardAccessibilityService) {
     private val wm = service.getSystemService(WindowManager::class.java)
     private val main = Handler(Looper.getMainLooper())
+
     private var view: LinearLayout? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var thumbView: ImageView? = null
+    private var signature = ""
     private var lastPing = 0L
     private var folded = false
+    private var expanded = false
+    private var menuOpen = false
+    private var lastFrameAt = 0L
+
+    init {
+        Store.observe { refresh() }
+        VirtualScreen.observe { main.post { refresh() } }
+        main.post { refresh() }
+    }
+
+    private enum class Form { PRESENCE, THUMB }
+
+    private fun form(cfg: PresenceCfg): Form {
+        val screenLive = VirtualScreen.open
+        return when (cfg.mode) {
+            "presence" -> Form.PRESENCE
+            "thumb" -> if (screenLive) Form.THUMB else Form.PRESENCE
+            else -> {
+                val active = System.currentTimeMillis() - VirtualScreen.lastUsed < ACTIVE_MS
+                if (screenLive && active) Form.THUMB else Form.PRESENCE
+            }
+        }
+    }
 
     /** AI 每动一下调用一次（任意线程） */
     fun ping() {
         main.post {
             val now = SystemClock.elapsedRealtime()
-            if (now - lastPing > IDLE_MS) folded = false
+            if (now - lastPing > 90_000L) folded = false
             lastPing = now
-            if (Store.presence && !folded) show()
+            refresh()
         }
     }
 
+    /** 服务每 5 秒叫一次：闲置隐藏、形态过期、屏失效都靠它收尾 */
     fun tick() {
-        if (view != null && SystemClock.elapsedRealtime() - lastPing > IDLE_MS) hide()
+        main.post {
+            if (VirtualScreen.open) VirtualScreen.alive(service)
+            refresh()
+        }
     }
 
     fun hide() {
+        main.post {
+            removeWindow()
+            folded = true
+        }
+    }
+
+    /** 配置/形态/素材变了就重画；没变什么都不做（Store 任何变化都会叫到这里） */
+    fun refresh() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { refresh() }
+            return
+        }
+        val cfg = Store.presenceCfg
+        val form = form(cfg)
+        if (form == Form.PRESENCE) expanded = false
+        val interactive = service.getSystemService(PowerManager::class.java).isInteractive
+        val idleLong = cfg.idleHideSec > 0 && lastPing > 0 &&
+            SystemClock.elapsedRealtime() - lastPing > cfg.idleHideSec * 1000L
+        val shouldShow = cfg.enabled && interactive && !folded &&
+            (cfg.resident || lastPing > 0) && !(idleLong && form == Form.PRESENCE)
+        VirtualScreen.previewWanted = shouldShow && form == Form.THUMB
+        VirtualScreen.previewFps = if (expanded) maxOf(cfg.thumbFps, 15) else cfg.thumbFps
+        VirtualScreen.previewShortSide = if (expanded) 720 else cfg.thumbShortSide
+        if (!shouldShow) {
+            removeWindow()
+            signature = ""
+            return
+        }
+        val material = materialFile(cfg)
+        val sig = listOf(
+            cfg.toJson().toString(), form.name, expanded, menuOpen,
+            material?.absolutePath.orEmpty(), material?.lastModified() ?: 0L,
+        ).joinToString("|")
+        if (view != null && sig == signature) {
+            if (form == Form.THUMB) pushFrame()
+            return
+        }
+        signature = sig
+        show(cfg, form, material)
+    }
+
+    private fun removeWindow() {
         view?.let { runCatching { wm.removeViewImmediate(it) } }
         view = null
+        params = null
+        thumbView = null
+        main.removeCallbacks(frameTicker)
     }
 
     private fun stop() {
         Store.stoppedUntil = System.currentTimeMillis() + 5 * 60_000L
         VirtualScreen.closeAsync(service)
         EventLog.add("ai", "他点了停止")
-        hide()
+        folded = true
+        removeWindow()
+        signature = ""
+    }
+
+    private fun materialFile(cfg: PresenceCfg): File? {
+        val dir = Media.dir(service)
+        val prefix = if (cfg.material.isEmpty()) "presence." else "presence_${cfg.material}."
+        return dir.listFiles { f -> f.name.startsWith(prefix) && !f.name.endsWith(".part") }
+            ?.firstOrNull()
+            ?: dir.listFiles { f -> f.name.startsWith("presence.") && !f.name.endsWith(".part") }?.firstOrNull()
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun show() {
-        if (view != null) return
+    private fun show(cfg: PresenceCfg, form: Form, material: File?) {
+        removeWindow()
         fun dp(v: Float) = Ui.dp(service, v)
+        val metrics = service.resources.displayMetrics
+        val screenW = metrics.widthPixels
+        val screenH = metrics.heightPixels
+
+        val (boxW, boxH) = when {
+            form == Form.PRESENCE -> dp(cfg.widthDp.toFloat()) to dp(cfg.heightDp.toFloat())
+            expanded -> {
+                val w = (screenW * cfg.expandedScale).toInt()
+                val ratio = VirtualScreen.space().let { it.height.toFloat() / 540f }
+                w to minOf((w * ratio).toInt(), (screenH * 0.85f).toInt())
+            }
+            else -> {
+                val w = dp(cfg.thumbWidthDp.toFloat())
+                val ratio = VirtualScreen.space().let { it.height.toFloat() / 540f }
+                w to (w * ratio).toInt()
+            }
+        }
+
         val row = LinearLayout(service).apply { gravity = Gravity.CENTER_VERTICAL }
-        val menu = Ui.column(service).apply { visibility = View.GONE }
+        val menu = Ui.column(service).apply { visibility = if (menuOpen) View.VISIBLE else View.GONE }
         val fold = Ui.pill(service, "收起", Color.rgb(41, 56, 52), Color.WHITE) {
             folded = true
-            hide()
+            menuOpen = false
+            refresh()
+        }
+        val switch = Ui.pill(
+            service,
+            if (form == Form.THUMB) "看形象" else "看后台",
+            Color.rgb(41, 56, 52), Color.WHITE,
+        ) {
+            menuOpen = false
+            expanded = false
+            Store.presenceCfg = cfg.copy(mode = if (form == Form.THUMB) "presence" else "thumb")
         }
         val halt = Ui.pill(service, "停止", Color.rgb(184, 67, 47), Color.WHITE) { stop() }
         E2E.mark(halt, "停止")
         menu.addView(fold)
+        menu.addView(switch, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         menu.addView(halt, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8f) })
         row.addView(menu, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8f) })
-        val figure = figure(service)
-        E2E.mark(figure, "形象")
-        row.addView(figure, LinearLayout.LayoutParams(dp(72f), dp(96f)))
 
-        val params = WindowManager.LayoutParams(
+        val box = FrameLayout(service)
+        val content: View = if (form == Form.THUMB) {
+            ImageView(service).apply {
+                scaleType = ImageView.ScaleType.FIT_XY
+                setBackgroundColor(Color.rgb(16, 24, 22))
+                VirtualScreen.latestFrame()?.let { setImageBitmap(it) }
+                thumbView = this
+            }
+        } else {
+            figure(cfg, material)
+        }
+        E2E.mark(content, if (form == Form.THUMB) "后台屏" else "形象")
+        box.addView(content, FrameLayout.LayoutParams(-1, -1))
+        if (form == Form.THUMB && VirtualScreen.app.isNotEmpty()) {
+            val label = Ui.text(service, Apps.label(service, VirtualScreen.app), 11f, Color.WHITE, true).apply {
+                setPadding(dp(8f), dp(3f), dp(8f), dp(3f))
+                background = Ui.shape(Color.argb(170, 16, 24, 22), dp(10f).toFloat())
+            }
+            box.addView(
+                label,
+                FrameLayout.LayoutParams(-2, -2).apply {
+                    gravity = Gravity.BOTTOM or Gravity.START
+                    leftMargin = dp(6f)
+                    bottomMargin = dp(6f)
+                },
+            )
+        }
+        box.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) =
+                outline.setRoundRect(0, 0, v.width, v.height, dp(cfg.cornerDp.toFloat()).toFloat())
+        }
+        box.clipToOutline = true
+        box.alpha = cfg.alpha.toFloat()
+        row.addView(box, LinearLayout.LayoutParams(boxW, boxH))
+
+        val p = WindowManager.LayoutParams(
             -2, -2, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
         )
-        params.gravity = Gravity.TOP or Gravity.END
-        params.x = dp(4f)
-        params.y = service.resources.displayMetrics.heightPixels / 3
+        p.gravity = Gravity.TOP or Gravity.END
+        val saved = Store.presencePos(form.name.lowercase())
+        p.x = dp((saved?.first ?: cfg.edgeInsetDp).toFloat())
+        p.y = ((saved?.second ?: cfg.posY) * screenH).toInt()
+        clamp(p, boxW, boxH, screenW, screenH)
+        params = p
+
         var startX = 0f
         var startY = 0f
         var originX = 0
         var originY = 0
-        var moved = false
-        figure.setOnTouchListener { _, event ->
+        val gesture = HoldGesture(dp(6f).toFloat())
+        val longPress = Runnable {
+            if (gesture.timeout() == HoldGesture.Kind.Hold) {
+                menuOpen = !menuOpen
+                refresh()
+            }
+        }
+        box.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
                     startY = event.rawY
-                    originX = params.x
-                    originY = params.y
-                    moved = false
+                    originX = p.x
+                    originY = p.y
+                    gesture.down()
+                    main.postDelayed(longPress, 450)
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - startX
                     val dy = event.rawY - startY
-                    if (abs(dx) > dp(6f) || abs(dy) > dp(6f)) moved = true
-                    if (moved) {
-                        params.x = (originX - dx).toInt()
-                        params.y = (originY + dy).toInt()
-                        runCatching { wm.updateViewLayout(row, params) }
+                    if (gesture.move(hypot(dx, dy)) == HoldGesture.Kind.Drag) {
+                        main.removeCallbacks(longPress)
+                    }
+                    if (gesture.kind == HoldGesture.Kind.Drag) {
+                        p.x = originX - dx.toInt()
+                        p.y = originY + dy.toInt()
+                        clamp(p, boxW, boxH, screenW, screenH)
+                        runCatching { wm.updateViewLayout(row, p) }
                     }
                 }
-                MotionEvent.ACTION_UP -> if (!moved) {
-                    menu.visibility = if (menu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    main.removeCallbacks(longPress)
+                    when {
+                        gesture.kind == HoldGesture.Kind.Drag -> Store.setPresencePos(
+                            form.name.lowercase(),
+                            (p.x / metrics.density).toInt(),
+                            p.y.toDouble() / screenH,
+                        )
+                        gesture.kind == HoldGesture.Kind.Hold -> Unit
+                        event.actionMasked == MotionEvent.ACTION_UP -> {
+                            if (form == Form.THUMB) {
+                                expanded = !expanded
+                            } else {
+                                menuOpen = !menuOpen
+                            }
+                            refresh()
+                        }
+                    }
                 }
             }
             true
         }
-        if (runCatching { wm.addView(row, params) }.isSuccess) view = row
+        if (runCatching { wm.addView(row, p) }.isSuccess) {
+            view = row
+            if (form == Form.THUMB) {
+                lastFrameAt = 0L
+                main.removeCallbacks(frameTicker)
+                main.post(frameTicker)
+            }
+        }
     }
 
-    private fun figure(context: Context): View {
-        val dir = Media.dir(context)
-        val file = dir.listFiles { f -> f.name.startsWith("presence.") && !f.name.endsWith(".part") }?.firstOrNull()
-        val rounded = object : ViewOutlineProvider() {
-            override fun getOutline(v: View, outline: Outline) =
-                outline.setRoundRect(0, 0, v.width, v.height, Ui.dp(context, 18f).toFloat())
+    /** 夹紧在屏内：贴边不切一半，拖也拖不出去 */
+    private fun clamp(p: WindowManager.LayoutParams, boxW: Int, boxH: Int, screenW: Int, screenH: Int) {
+        p.x = p.x.coerceIn(0, maxOf(0, screenW - boxW))
+        p.y = p.y.coerceIn(0, maxOf(0, screenH - boxH))
+    }
+
+    private val frameTicker = object : Runnable {
+        override fun run() {
+            if (view == null || thumbView == null) return
+            if (VirtualScreen.open && !VirtualScreen.alive(service)) {
+                refresh()
+                return
+            }
+            pushFrame()
+            val fps = VirtualScreen.previewFps.coerceIn(1, 30)
+            main.postDelayed(this, 1000L / fps)
         }
+    }
+
+    private fun pushFrame() {
+        val at = VirtualScreen.latestAt
+        if (at == lastFrameAt) return
+        lastFrameAt = at
+        VirtualScreen.latestFrame()?.let { thumbView?.setImageBitmap(it) }
+    }
+
+    private fun figure(cfg: PresenceCfg, file: File?): View {
+        val scale = if (cfg.scaleType == "crop") ImageView.ScaleType.CENTER_CROP else ImageView.ScaleType.FIT_CENTER
         if (file != null && file.extension == "mp4") {
-            return VideoStage(context).apply {
+            return VideoStage(service).apply {
                 play(Clip(null, file, muted = true, loop = true, then = null))
-                outlineProvider = rounded
-                clipToOutline = true
             }
         }
         if (file != null) {
             val drawable = runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(file)) }.getOrNull()
             if (drawable != null) {
-                return ImageView(context).apply {
+                return ImageView(service).apply {
                     setImageDrawable(drawable)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    scaleType = scale
                     (drawable as? AnimatedImageDrawable)?.start()
                 }
             }
         }
-        return Orb(context)
+        return Orb(service)
     }
 
     private class Orb(context: Context) : View(context) {
@@ -175,6 +385,34 @@ class Presence(private val service: GuardAccessibilityService) {
     }
 
     private companion object {
-        const val IDLE_MS = 90_000L
+        /** 后台屏最近这么久内有操作，auto 形态就显示缩略 */
+        const val ACTIVE_MS = 5 * 60_000L
+    }
+}
+
+/**
+ * 点按 / 拖动 / 长按三者互斥判别：移过触摸阈值=拖、按住不动满时限=长按、否则=点按。
+ * 搬自 Mika（wangzan101/Mika，Apache-2.0，见仓库 NOTICE），逻辑未改。
+ */
+class HoldGesture(private val slopPx: Float) {
+    enum class Kind { Tap, Drag, Hold }
+
+    var kind = Kind.Tap
+        private set
+
+    fun down(): Kind {
+        kind = Kind.Tap
+        return kind
+    }
+
+    /** 手指此刻离按下处 [dist] 像素。 */
+    fun move(dist: Float): Kind {
+        if (kind == Kind.Tap && dist > slopPx) kind = Kind.Drag
+        return kind
+    }
+
+    fun timeout(): Kind {
+        if (kind == Kind.Tap) kind = Kind.Hold
+        return kind
     }
 }

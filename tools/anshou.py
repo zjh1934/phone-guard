@@ -322,10 +322,15 @@ def parser() -> argparse.ArgumentParser:
     sub.add_parser("back", help="后台屏返回")
     sub.add_parser("enter", help="后台屏回车（发送类，需他确认）")
     sub.add_parser("close", help="关掉后台屏")
-    md = sub.add_parser("media", help="换素材：文件或 https 链接 + presence / idle / line_xxx")
+    md = sub.add_parser("media", help="换素材：文件或 https 链接 + presence / presence_xxx / idle / line_xxx")
     md.add_argument("source")
     md.add_argument("name")
-    md.add_argument("--ext", help="链接时指定：mp4 / webp / gif / png")
+    md.add_argument("--ext", help="链接时指定：mp4 / webp / gif / png / jpg")
+    sub.add_parser("media-list", help="列手机上的素材")
+    sub.add_parser("media-delete", help="删一套素材（presence / presence_xxx / idle / line_xxx）").add_argument("name")
+    pr = sub.add_parser("presence", help="悬浮窗配置：不带参数看全量，--set 改（立即生效）")
+    pr.add_argument("--set", nargs="+", dest="sets", metavar="键=值",
+                    help="如 widthDp=96 idleHideSec=0 mode=auto material=working resident=true")
     sub.add_parser("update", help="让手机检查并安装新版本")
     sub.add_parser("retry", help="取上一条指令的结果（没收到回执时用）")
     return p
@@ -365,6 +370,19 @@ def send_media(phone: Phone, source: str, name: str, ext: str | None, wait: floa
         result = phone.send("media", args, wait=wait)
         print(f"  已传 {i + 1}/{parts}", file=sys.stderr)
     return result
+
+
+def parse_value(value: str):
+    if value.lower() in ("true", "false"):
+        return value.lower() == "true"
+    try:
+        return int(value)
+    except ValueError:
+        pass
+    try:
+        return float(value)
+    except ValueError:
+        return value
 
 
 def run(a: argparse.Namespace) -> None:
@@ -482,6 +500,18 @@ def run(a: argparse.Namespace) -> None:
         show(phone.send("type", {"text": a.text}, wait=a.wait))
     elif a.cmd == "media":
         show(send_media(phone, a.source, a.name, a.ext, a.wait))
+    elif a.cmd == "media-list":
+        show(phone.send("media", {"op": "list"}, wait=a.wait))
+    elif a.cmd == "media-delete":
+        show(phone.send("media", {"op": "delete", "name": a.name}, wait=a.wait))
+    elif a.cmd == "presence":
+        args = {}
+        for item in a.sets or []:
+            if "=" not in item:
+                raise Problem(f"写法不对：{item}（要 键=值）")
+            key, value = item.split("=", 1)
+            args[key] = parse_value(value)
+        show(phone.send("presence_cfg", args, wait=a.wait))
 
 
 def main() -> int:

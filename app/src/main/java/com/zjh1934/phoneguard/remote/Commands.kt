@@ -37,6 +37,8 @@ import java.util.UUID
 object Commands {
     class Fail(val code: String, message: String) : Exception(message)
 
+    private val MEDIA_NAME = Regex("presence(_[A-Za-z0-9-]{1,24})?|idle|line_[A-Za-z0-9_-]{1,32}")
+
     private val NEEDS_ACCESS = setOf(
         "peek", "open", "screen", "tree", "tap", "long_press", "swipe", "type", "back", "enter", "close",
     )
@@ -59,6 +61,7 @@ object Commands {
             "authorize" -> authorize(service)
             "trust" -> trust(args)
             "media" -> media(service, args)
+            "presence_cfg" -> presenceCfg(args)
             "update" -> JSONObject().put("message", Updater.checkAndInstall(service))
             "peek" -> peek(service, args)
             "open" -> open(service, args)
@@ -121,6 +124,7 @@ object Commands {
             .put("managed", JSONArray(Store.managed.toList()))
             .put("requests", Reports.requests())
             .put("coupons", Reports.coupons())
+            .put("presence_cfg", Store.presenceCfg.toJson())
             .put("health", Setup.health(service))
     }
 
@@ -269,15 +273,53 @@ object Commands {
         return JSONObject().put("trusted", true)
     }
 
-    /** 换素材：idle / line_xxx（拦截页视频）或 presence（悬浮形象）。给 https 链接，或分块直传 */
+    /** 悬浮窗配置：无参回全量；带参部分合并（逐字段夹紧），存好立即刷新窗口，回合并后全量 */
+    private fun presenceCfg(args: JSONObject): JSONObject {
+        if (args.length() > 0) {
+            Store.presenceCfg = Store.presenceCfg.merged(args)
+            EventLog.add("sys", "AI 调整了悬浮窗配置")
+        }
+        return JSONObject().put("presence_cfg", Store.presenceCfg.toJson())
+    }
+
+    /**
+     * 素材：presence / presence_<名>（悬浮形象多套，配置 material 选当前套）、
+     * idle / line_xxx（拦截页视频）。给 https 链接，或分块直传。
+     * op=list 列素材，op=delete 删一套（带 name）。
+     */
     private fun media(service: GuardAccessibilityService, args: JSONObject): JSONObject {
+        val dir = Media.dir(service)
+        when (args.optString("op")) {
+            "list" -> {
+                val list = JSONArray()
+                dir.listFiles { f -> !f.name.endsWith(".part") }?.sortedBy { it.name }?.forEach {
+                    list.put(JSONObject().put("name", it.name).put("bytes", it.length()))
+                }
+                return JSONObject().put("media", list)
+            }
+            "delete" -> {
+                val name = args.getString("name")
+                if (!MEDIA_NAME.matches(name)) throw Fail("bad_args", "名字要是 presence、presence_xxx、idle 或 line_xxx")
+                var removed = 0
+                dir.listFiles { f -> f.name.startsWith("$name.") }?.forEach { if (it.delete()) removed++ }
+                if (name.startsWith("presence")) {
+                    android.os.Handler(service.mainLooper).post { service.presence.refresh() }
+                }
+                EventLog.add("sys", "AI 删了素材 $name（$removed 个文件）")
+                return JSONObject().put("deleted", name).put("files", removed)
+            }
+        }
         val name = args.getString("name")
         val ext = args.optString("ext", "mp4").lowercase()
-        if (!Regex("presence|idle|line_[A-Za-z0-9_-]{1,32}").matches(name)) throw Fail("bad_args", "名字要是 presence、idle 或 line_xxx")
-        if (ext !in setOf("mp4", "webp", "gif", "png") || (name != "presence" && ext != "mp4")) {
-            throw Fail("bad_args", "拦截页只收 mp4；悬浮形象收 webp / gif / png / mp4")
+        if (!MEDIA_NAME.matches(name)) throw Fail("bad_args", "名字要是 presence、presence_xxx、idle 或 line_xxx")
+        val isPresence = name == "presence" || name.startsWith("presence_")
+        if (isPresence) {
+            if (ext !in setOf("mp4", "webp", "gif", "png", "jpg", "jpeg")) {
+                throw Fail("bad_args", "悬浮形象收 webp / gif / png / jpg / mp4")
+            }
+        } else if (ext != "mp4") {
+            throw Fail("bad_args", "拦截页只收 mp4")
         }
-        val dir = Media.dir(service)
         val temp = File(dir, "$name.$ext.part")
         if (args.has("url")) {
             download(args.getString("url"), temp)
@@ -295,9 +337,12 @@ object Commands {
             temp.delete()
             throw Fail("bad_file", "文件校验不对")
         }
-        if (name == "presence") dir.listFiles { f -> f.name.startsWith("presence.") && f != temp }?.forEach { it.delete() }
+        // 同一套只留一个文件（换扩展名时清掉旧的）；presence. 与 presence_xxx. 互不干扰
+        dir.listFiles { f -> f.name.startsWith("$name.") && f != temp }?.forEach { it.delete() }
         if (!temp.renameTo(File(dir, "$name.$ext"))) throw Fail("internal", "保存失败")
-        if (name == "presence") android.os.Handler(service.mainLooper).post { service.presence.hide() } // 下次操作用新形象
+        if (isPresence) {
+            android.os.Handler(service.mainLooper).post { service.presence.refresh() }
+        }
         EventLog.add("sys", "AI 换了素材 $name.$ext")
         return JSONObject().put("saved", "$name.$ext").put("sha256", digest)
     }

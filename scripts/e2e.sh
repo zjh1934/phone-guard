@@ -29,6 +29,12 @@ press() {
   if [ -z "$xy" ]; then echo "没找到按钮 $1"; return 1; fi
   adb shell input tap $xy
 }
+longpress() {
+  local xy
+  xy=$(e2elog | grep "btn:$1 " | tail -1 | awk '{print $(NF-1), $NF}')
+  if [ -z "$xy" ]; then echo "没找到按钮 $1"; return 1; fi
+  adb shell input swipe $xy $xy 700
+}
 says() { "${CLI[@]}" "${@:2}" 2>&1 | tee "$WORK/last.out" | grep -q -- "$1"; }
 page() { adb shell am start -n $PKG/.MainActivity --es page "$1" >/dev/null; sleep 2; }
 home_screen() { adb shell am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null; sleep 2; }
@@ -185,7 +191,7 @@ check "手势点后台屏" "${CLI[@]}" tap --text 普通按钮
 sleep 1
 check "手势点到了" says 点了普通按钮 tree
 
-echo "== 悬浮形象与停止"
+echo "== 悬浮窗双形态与停止"
 python3 - <<'PY'
 from PIL import Image, ImageDraw
 frames = []
@@ -198,9 +204,15 @@ for i in range(12):
 frames[0].save("presence-test.webp", save_all=True, append_images=frames[1:], duration=90, loop=0)
 PY
 check "分块上传悬浮形象" "${CLI[@]}" media presence-test.webp presence
-check "操作一下唤出形象" "${CLI[@]}" swipe 270 600 270 800
+check "悬浮窗配置可调" says widthDp "${CLI[@]}" presence --set widthDp=96
+check "操作一下切到后台屏缩略" "${CLI[@]}" swipe 270 600 270 800
 shot 12-presence 2
-check "点形象" press 形象
+check "点缩略放大" press 后台屏
+sleep 1
+shot 13-presence-expanded 1
+check "再点收回" press 后台屏
+sleep 1
+check "长按出菜单" longpress 后台屏
 sleep 1
 shot 13-presence-menu 1
 check "点停止" press 停止

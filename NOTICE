@@ -1,0 +1,17 @@
+安守（phone-guard）
+
+本项目包含来自以下开源项目的代码，依其许可使用：
+
+Mika (https://github.com/wangzan101/Mika)
+Copyright 2026 wangzan101
+Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0)
+
+- app/src/main/java/com/zjh1934/phoneguard/guard/Presence.kt 中的 HoldGesture
+  （点按/拖动/长按互斥判别）搬自 Mika 的 OverlayHost.kt，逻辑未改。
+- 后台虚拟屏画面通路（ImageReader 在 App 进程、shell 只拿 Surface 建屏）
+  参照 Mika 的 AgentDisplay 做法实现。
+
+Shizuku (https://github.com/RikkaApps/Shizuku-API)，MIT License，
+经 Gradle 依赖引入，未拷贝源码。
+
+中继协议参考 rootremon/RekanBridge（MIT）。
