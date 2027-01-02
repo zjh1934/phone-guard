@@ -29,7 +29,9 @@ coupon --minutes 30 --title 做饭奖励             给 8 位兑换码，发给
 coupon --minutes 30 --title 做饭奖励 --direct    直接进他的卡包
 pass --minutes 30 --title 奖励                   中继不通时：打印长口令，聊天发给他粘贴
 say "文字"                      手机上弹一条你的话
-clipboard "文字"                写进手机剪贴板（微信长按粘贴输入用，需授权）
+clipboard "文字"                写进手机剪贴板（shell 身份，微信粘贴输入用，需授权）
+paste                          把剪贴板贴进后台屏已聚焦输入框（微信定版链路：clipboard→点输入框→paste→截图验发送键→点发送）
+restart                        远端重启安守（Shizuku 重启后接回自愈，不用机主点按钮）
 ```
 
 ## 看他当前屏幕（需授权）
