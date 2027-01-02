@@ -304,9 +304,11 @@ class Presence(private val service: GuardAccessibilityService) {
         var pinchStart = 0f
         var pinchScale = 1f
         val gesture = HoldGesture(dp(6f).toFloat())
+        val menuAutoClose = Runnable { if (menuOpen) { menuOpen = false; refresh() } }
         val longPress = Runnable {
             if (gesture.timeout() == HoldGesture.Kind.Hold) {
                 menuOpen = !menuOpen
+                if (menuOpen) main.postDelayed(menuAutoClose, 6000)
                 refresh()
             }
         }
